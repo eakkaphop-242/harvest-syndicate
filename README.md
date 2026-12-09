@@ -239,6 +239,10 @@ harvest-syndicate/
 │   │   ├── feature_rfc.md          # เทมเพลตเสนอ/ถกฟีเจอร์ที่ยังไม่จบ
 │   │   ├── permission_request.md   # ขออนุญาตใช้งานสำหรับคนที่ไม่ได้ร่วมพัฒนา
 │   │   └── balance_issue.md        # เทมเพลตปรับสมดุลเศรษฐกิจและความเสี่ยง
+│   ├── workflows/
+│   │   ├── ci.yml                  # CI ทุก PR: pnpm typecheck + verify-docs (ต้องผ่านก่อน Merge)
+│   │   └── claude.yml              # Claude agent: สั่งงานด้วย @claude ใน Issue/PR (เปิด PR เท่านั้น)
+│   ├── dependabot.yml              # อัปเดต dependency รายเดือนแบบรวม PR
 │   └── pull_request_template.md
 ├── art/                            # ไฟล์ต้นฉบับงานภาพ .aseprite (Git LFS) — ทีม UX/Art
 ├── public/game/                    # ไฟล์ที่เกมโหลดจริง: sprites, tilesets, maps (Tiled), audio — เสิร์ฟที่ /game/

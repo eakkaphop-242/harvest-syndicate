@@ -77,7 +77,7 @@ src/
 2. Auth: บัญชี/session token ผูกกับ `playerId` ใน `MessageContext` (เกณฑ์กัน Alt-Account ตามมติ `Q4` อยู่ใน `BALANCE.antiAlt`)
 3. Rate limit ต่อ socket/บัญชี + จำกัดขนาด payload
 4. สคริปต์รายงาน Meta รายสัปดาห์ (`scripts/weekly-meta.sql`) จาก `economy_ledger`/`telemetry_events`
-5. ชุดทดสอบ service (Vitest) + CI รัน `typecheck` และ `verify-docs`
+5. ชุดทดสอบ service (Vitest) — CI รัน `typecheck` และ `verify-docs` มีแล้วที่ `.github/workflows/ci.yml` (เพิ่ม `pnpm test` เมื่อมี Vitest)
 6. FE: โครง scene/UI + client ของ protocol กลาง (ออกแบบหลังเอกสารนี้)
 
 ---

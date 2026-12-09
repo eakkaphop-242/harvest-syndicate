@@ -1,0 +1,33 @@
+# ตรวจทุก PR/commit เข้า main: typecheck + เอกสารตรงกัน (AGENTS.md ข้อ 4, docs/tech/19 หัวข้อ 5)
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Verify docs (Feature Map ↔ README + Markdown links)
+        run: pnpm verify-docs

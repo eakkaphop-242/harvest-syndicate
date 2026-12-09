@@ -1,0 +1,18 @@
+# อัปเดต dependency รายเดือน รวมเป็น PR เดียวต่อระบบ (ลด PR รก) — security update มาแยกทันทีเมื่อมีช่องโหว่
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

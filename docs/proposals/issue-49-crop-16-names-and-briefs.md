@@ -630,9 +630,14 @@ Avoid: 3D render, realism, photo, blur, soft gradients, anti-aliasing, painterly
 Icon sheet on a 32x32 grid: (1) generic spoiled rotten crop bundle (slumped olive-green and muted-purple mushy vegetable lump with tiny green stink curls and two tiny cartoon flies, light-hearted not gross), (2) spoilage warning corner overlay icon (small green stink cloud with a wilted leaf droplet for the top-right corner of a 32x32 slot), (3) withered dried plant on one soil tile for season change (pale tan curled dry leaves that still contrast against dark soil). One item per cell, strong silhouette, 1-pixel outline.
 ```
 
-### 8.2 ป้ายคุณภาพ 3 ขั้น (Shared Quality Overlay — หมายเหตุครบชุด `doc 23`)
+### 8.2 ป้ายดาวคุณภาพ 1★–5★ (Shared Quality Overlay — อัปเดตตาม #69)
 
-- ปกติ = ไม่มีป้าย · เงิน (`×1.25`) = ป้ายดาว/ริบบิ้นเงินมุมซ้ายล่าง (`32×32` พื้นโปร่งใส) · ทอง (`×1.5`) = ป้ายดาว/ริบบิ้นทองมุมซ้ายล่าง (`32×32` พื้นโปร่งใส) — วางมุมซ้ายล่างไม่ทับตัวเลขจำนวนกอง (มุมขวาล่าง) และไม่ทับ Overlay ใกล้เน่า (มุมขวาบน)
+> คุณภาพเปลี่ยนจาก 3 ขั้นเป็น **5 ดาว ×1 / ×1.15 / ×1.3 / ×1.5 / ×2** (มติ 2026-12-10 · [`docs/core/14`](../core/14-time-and-core-decisions.md) ข้อ 1.1) → ใช้ sprite ผักเดิมทุกชนิด + **ไอคอนดาว 1 ชุดใช้ร่วมกัน** ไม่ต้องวาดผักแยกตามดาว
+
+- **1★** = ไม่มีป้าย · **2★–4★** = ป้ายดาวเล็กมุมซ้ายล่าง (`32×32` พื้นโปร่งใส) แสดงจำนวนดาวหรือสีไล่ระดับ (เช่น ทองแดง → เงิน → ทอง) · **5★** = ป้ายเด่นสุด (สีพิเศษ + ประกาย 1–2 พิกเซล) เพราะเป็นของอวดที่ผูกกับฉายา (`E2`) และสถิติเมือง (`F4`)
+- วางมุมซ้ายล่าง ไม่ทับตัวเลขจำนวนกอง (มุมขวาล่าง) และไม่ทับ Overlay ใกล้เน่า (มุมขวาบน) · ต้องอ่านออกใต้ Night Tint
+- ไอคอนที่ต้องทำ: **4 ชิ้น** (2★, 3★, 4★, 5★) — เปิดเป็น Art Asset Issue เดียว
+- ⚠️ ข้อสังเกตจากรีวิว #67: ต้นหอม, กระเทียม, กวางตุ้ง, ไชเท้า โทนขาว + เขียวคล้ายกัน → ตอนตรวจด่าน 3 ให้วางไอคอน 4 ชนิดนี้เรียงกันใต้ Night Tint ถ้าแยกไม่ออกให้สลับตัวเลือกจากตาราง 48 ชนิด
 
 ---
 

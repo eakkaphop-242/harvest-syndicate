@@ -71,7 +71,7 @@ description: >-
 ### 6. บันทึก
 - ผลวิจัย (ตารางอ้างอิง + ลิงก์ + ตารางแปลงสเกล + ผลกระทบ) → `docs/references/<เลข>-<หัวข้อ>-references.md` (ทีมทำเอง) หรือ **ข้อเสนอจากทีม → `docs/proposals/<หัวข้อ>.md`** + เพิ่มแถวใน [`docs/proposals/README.md`](../../../docs/proposals/README.md)
 - เคาะแล้ว → เปลี่ยนสถานะใน `docs/proposals/README.md` เป็น ✅ พร้อมเลข PR มติ (❌ ถ้าไม่เอา)
-- มติ → เอกสารระบบนั้น + `docs/core/01-open-questions.md`/README ตาม `spec-and-feature-sync` · ตัวเลขเข้า `balance-config.ts` **เฉพาะที่เคาะแล้ว** พร้อมอ้างเอกสาร
+- มติ → เอกสารระบบนั้น + `docs/core/14` + `docs/core/28` (เกต/Open Questions/ประกาศมติ) + `docs/core/01-open-questions.md` ตาม `spec-and-feature-sync` · ตัวเลขเข้า `balance-config.ts` **เฉพาะที่เคาะแล้ว** พร้อมอ้างเอกสาร
 
 ## รูปแบบรายงานก่อนถาม (ย่อ)
 ```markdown

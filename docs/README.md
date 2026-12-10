@@ -1,12 +1,13 @@
 # สารบัญเอกสาร (Docs Index)
 
 เอกสารแยกโฟลเดอร์ตามประเภท แต่ **เลขหน้าไฟล์ (`00`–`23`) คงเดิม** — เวลาเอกสารอ้าง "ดู `17`" หรือ `docs/12` ให้หาเลขนั้นในตารางนี้
-เพิ่มเอกสารใหม่: ใช้เลขถัดไป วางในโฟลเดอร์ที่ตรงประเภท และเพิ่มแถวในตารางนี้ + ผังโครงสร้างใน [`README.md`](../README.md) (ลิงก์ทุกตัวถูกตรวจโดย `verify-docs.py`)
+เพิ่มเอกสารใหม่: ใช้เลขถัดไป วางในโฟลเดอร์ที่ตรงประเภท และเพิ่มแถวในตารางนี้ + ผังโครงสร้างด้านล่างของไฟล์นี้ (ลิงก์ทุกตัวถูกตรวจโดย `verify-docs.py`)
 
 | เลข | ไฟล์ | เรื่อง |
 | :--- | :--- | :--- |
 | **`core/`** | | **ภาพรวม & การตัดสินใจ — อ่านก่อน** |
-| 00 | [`00-feature-map.md`](core/00-feature-map.md) | แตกฟีเจอร์ทั้งหมด Domain A–I พร้อมสถานะ (ต้องตรงกับ README) |
+| 28 | [`28-project-status-and-decision-log.md`](core/28-project-status-and-decision-log.md) | **หน้าสถานะโปรเจกต์:** จำนวนฟีเจอร์, เกตก่อนเริ่มโค้ด, สถานะ Open Questions, Milestone, ประวัติประกาศมติ (ย้ายมาจาก README) |
+| 00 | [`00-feature-map.md`](core/00-feature-map.md) | แตกฟีเจอร์ทั้งหมด Domain A–I พร้อมสถานะ (จำนวนต้องตรงกับ `28`) |
 | 01 | [`01-open-questions.md`](core/01-open-questions.md) | คำถามที่ทีมต้องเคาะ Q1–Q13 + Impact Guide |
 | 13 | [`13-domain-dependency-matrix.md`](core/13-domain-dependency-matrix.md) | ผลกระทบข้ามระบบเวลาเคาะ Domain |
 | 14 | [`14-time-and-core-decisions.md`](core/14-time-and-core-decisions.md) | Decision Record: เวลาเซิร์ฟเวอร์, บิล 24 ชม., ขโมยช้า |
@@ -41,3 +42,49 @@
 | **งานภาพ (ทีม UX ดูแล)** | | |
 | 05 | [`05-art-controls-ui-spec.md`](05-art-controls-ui-spec.md) | สเปกภาพ การควบคุม UI |
 | — | [`art-direction/index.html`](art-direction/index.html) | Art Direction Board 8 แนวภาพ |
+
+---
+
+## โครงสร้าง Repository (ย้ายมาจาก README)
+
+```text
+harvest-syndicate/
+├── .gitignore
+├── .gitattributes                  # ตั้งค่า Git LFS สำหรับไฟล์ Binary/Assets
+├── AGENTS.md                       # กฎกลางสำหรับ AI ทุกตัวและทีมงาน (Core Guardrails + Impact Rules)
+├── CONTRIBUTING.md                 # กติกา PR-Only Workflow (ห้าม Push ตรง main — ต้องเปิด PR เข้ามา Review)
+├── LICENSE                         # เงื่อนไข: งานอาสา ไม่แสวงหากำไร ไม่ใช่โอเพนซอร์ส — คนนอกต้องขออนุญาตก่อนใช้
+├── CONTRIBUTORS.md                 # เครดิตผู้ร่วมพัฒนา (เพิ่มตอน Merge PR)
+├── README.md
+├── .agents/skills/                 # Workspace Skills (domain-structure-analyzer, domain-lock-impact, spec-and-feature-sync, balance-and-exploit-check, feature-proposal, reference-research)
+├── docs/                           # ดูสารบัญที่ docs/README.md
+│   ├── README.md                   # สารบัญเอกสารทั้งหมด (หาไฟล์จากเลขได้ที่นี่)
+│   ├── core/                       # ภาพรวม & การตัดสินใจ: 00 Feature Map, 01 Open Questions, 13 Dependency Matrix, 14 Decision Record, 20 Design Review, 21 Build Matrix, 28 สถานะโปรเจกต์ & ประกาศมติ
+│   ├── game-design/                # สเปกระบบเกม: 03, 04, 06, 08, 09, 10, 11, 15, 16, 17, 18
+│   ├── benchmarks/                 # เทียบเกมอ้างอิง: 02 Hay Day, 07 Stardew Valley
+│   ├── tech/                       # สถาปัตยกรรม: 12 Tech Stack & Art Pipeline, 19 Tech Foundation (+ มติโครงสร้าง), 26 Architecture Review
+│   ├── references/                 # ไฟล์อ้างอิง: 22 AI Art Prompt Guide (ภาพ AI ใช้เป็น concept/mood เท่านั้น), 23 Gemini Asset Brief Pack (กติกาภาพที่ล็อกแล้ว + บรีฟ/ref ทีละชิ้น → วาดเอง + checklist), 27 ข้อมูลเวลาโต/ราคาพืชจากเกมอื่น
+│   ├── proposals/                # ข้อเสนอที่รอเจ้าของงานเคาะ (ไม่ใช่มติ) ทำตาม reference-research — สารบัญ + สถานะที่ proposals/README.md
+│   ├── assets/                     # ภาพใน README/Wiki: keyart-ai-concept.jpg (AI concept) + cover-concept.svg (แบบร่าง pixel 32px Hi-bit จาก scripts/make-cover.py)
+│   ├── 05-art-controls-ui-spec.md  # สเปกภาพ/การควบคุม/UI (ทีม UX ดูแล)
+│   └── art-direction/index.html    # Art Direction Board: ตัวอย่างแนวภาพ 8 แบบให้ทีมโหวต (ทีม UX ดูแล)
+├── .github/
+│   ├── ISSUE_TEMPLATE/
+│   │   ├── feature_rfc.md          # เทมเพลตเสนอ/ถกฟีเจอร์ที่ยังไม่จบ
+│   │   ├── permission_request.md   # ขออนุญาตใช้งานสำหรับคนที่ไม่ได้ร่วมพัฒนา
+│   │   ├── balance_issue.md        # เทมเพลตปรับสมดุลเศรษฐกิจและความเสี่ยง
+│   │   ├── idea.md                 # 💡 กล่องไอเดีย: จดไว้ก่อน แล้วคัดเป็นรอบ (MVP / หลัง MVP / ตัด)
+│   │   └── art_asset.md            # 1 asset = 1 Issue: บรีฟ Gemini + ref + checklist ตรวจ (ดู docs/references/23)
+│   └── pull_request_template.md
+├── art/                            # ไฟล์ต้นฉบับงานภาพ .aseprite (Git LFS) — ทีม UX/Art
+├── public/game/                    # ไฟล์ที่เกมโหลดจริง: sprites, tilesets, maps (Tiled), audio — เสิร์ฟที่ /game/
+├── scripts/                        # สคริปต์ทีม: sync Wiki, สร้างภาพปก, seed, รายงาน Meta รายสัปดาห์ (เพิ่มตามเฟส)
+├── src/                            # Single Unified TS App (ไม่ต้องแยก Deploy FE/BE) — แต่ละโฟลเดอร์มี README จองที่ตามเฟส
+│   ├── shared/                     # balance-config.ts (ตัวเลขบาลานซ์จุดเดียว), Zod schemas, สูตรเศรษฐกิจ
+│   ├── server/                     # core/ (config, module, registry) + modules/<domain>/ (ชื่อโมดูลจองตามเฟสใน modules/README.md) + rooms/ + db/schema/
+│   └── client/                     # Vite + Phaser 3 + Preact — scenes/ net/ ui/ systems/ (สร้างตอนเริ่ม M1)
+├── package.json                    # โปรเจกต์เดียว รัน dev/build จบในที่เดียว (pnpm)
+├── docker-compose.yml              # PostgreSQL 16 สำหรับ dev (ไม่มี Redis)
+├── drizzle/                        # ไฟล์ migration ของ DB (สร้างด้วย pnpm db:generate)
+├── drizzle.config.ts / vite.config.ts / tsconfig*.json / .env.example
+```

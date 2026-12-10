@@ -43,8 +43,18 @@
    - **ก่อนขอให้เจ้าของงาน/ทีมเคาะตัวเลขหรือกติกาใดๆ** ให้ใช้ Skill `reference-research` ก่อนเสมอ: หาอ้างอิงจากเกมอื่น ≥3 เกม (มีลิงก์) → แปลงเข้าสเกลเวลาเกมเรา → ไล่ผลกระทบ → **ตรวจซ้ำค่าอ้างอิงก่อนแนะนำ (รวมข้อเสนอของทีมใน `docs/proposals/`)** → ค่อยเสนอตัวเลือก พร้อมแหล่งที่ใช้ตรวจ *(มติเจ้าของงาน 2026-12-10)*
    - เมื่อออกแบบสูตรเศรษฐกิจ, ภาษี, จำนำ, รางวัล, ขโมย, หรือคุก ให้ใช้ Skill `balance-and-exploit-check` เพื่อกันการปั๊มไอดีรอง (Alt-farming) และการกดผู้เล่นใหม่จนเลิก
 4. **เอกสารต้องตรงกัน 100% (Single Source of Truth):**
-   - ทุกครั้งที่เพิ่ม/ลบ/แก้ฟีเจอร์หรือสถานะใน `docs/core/00-feature-map.md` ต้องอัปเดต [`README.md`](README.md) ให้จำนวนรวมและตารางสถานะตรงกันเสมอ โดยใช้ Skill `spec-and-feature-sync` และรันสคริปต์ตรวจสอบ
-   - **เมื่อทีมเข้ามาเคาะ/ตัดสินใจเรื่องใดก็ตาม (ปิด Open Question, เปลี่ยนตัวเลข/กติกา, เพิ่ม-ตัดฟีเจอร์, เปลี่ยน Tech Stack, เพิ่มไฟล์ `docs/`)** ต้องแก้ [`README.md`](README.md) ใน **PR เดียวกัน** เสมอ อย่างน้อย: ตารางสถานะ Open Questions, แถวฟีเจอร์ที่เกี่ยวข้อง, จำนวนรวม/ผังโครงสร้าง Repo และ Milestone ที่กระทบ — PR ที่เคาะอะไรแต่ไม่แตะ README ถือว่ายังไม่พร้อม Merge
+   - **ที่อยู่ของข้อมูล (หาให้เจอก่อนแก้):**
+     | ข้อมูล | ไฟล์ |
+     | :--- | :--- |
+     | ฟีเจอร์ทุกตัว + สถานะ (source of truth) | [`docs/core/00-feature-map.md`](docs/core/00-feature-map.md) |
+     | ตัวเลข/กติกาที่เคาะแล้ว | [`docs/core/14-time-and-core-decisions.md`](docs/core/14-time-and-core-decisions.md) ข้อ 1.1 + [`src/shared/balance-config.ts`](src/shared/balance-config.ts) |
+     | สถานะโปรเจกต์: จำนวนฟีเจอร์, เกตก่อนเริ่มโค้ด, สถานะ Open Questions, Milestone, ประวัติประกาศมติ | [`docs/core/28-project-status-and-decision-log.md`](docs/core/28-project-status-and-decision-log.md) |
+     | คำถามที่เปิดอยู่ (ฉบับเต็ม) | [`docs/core/01-open-questions.md`](docs/core/01-open-questions.md) |
+     | ข้อเสนอที่รอเคาะ | [`docs/proposals/README.md`](docs/proposals/README.md) |
+     | สารบัญเอกสาร + โครงสร้าง repo | [`docs/README.md`](docs/README.md) |
+   - [`README.md`](README.md) เป็น **หน้าภาพรวม + ลิงก์เท่านั้น** (มติเจ้าของงาน 2026-12-10) — **ห้ามใส่เนื้อหางาน/ตารางฟีเจอร์/ประกาศมติลง README** ให้ใส่ในไฟล์ตามตารางบนแล้วลิงก์ · `verify-docs.py` บังคับ README ≤ 20KB และต้องลิงก์เอกสารหลักครบ
+   - ทุกครั้งที่เพิ่ม/ลบ/แก้ฟีเจอร์หรือสถานะใน `docs/core/00-feature-map.md` ต้องอัปเดตจำนวนรวมใน `docs/core/28` ข้อ 1 ให้ตรง โดยใช้ Skill `spec-and-feature-sync` และรันสคริปต์ตรวจสอบ
+   - **เมื่อทีมเข้ามาเคาะ/ตัดสินใจเรื่องใดก็ตาม (ปิด Open Question, เปลี่ยนตัวเลข/กติกา, เพิ่ม-ตัดฟีเจอร์, เปลี่ยน Tech Stack, เพิ่มไฟล์ `docs/`)** ต้องแก้ใน **PR เดียวกัน** เสมอ: เอกสารระบบนั้น + `docs/core/14` (ตัวเลข/กติกา) + `docs/core/28` (เกต, สถานะ Open Questions, Milestone, ประกาศมติ) + `docs/core/00` (ถ้าสถานะฟีเจอร์เปลี่ยน) + `docs/README.md` (ถ้าเพิ่ม/ย้ายไฟล์) — **README แก้เฉพาะเมื่อสรุปย่อ "สถานะตอนนี้" หรือลิงก์เอกสารหลักเปลี่ยน** · PR ที่เคาะอะไรแต่ไม่แตะ `docs/core/28` ถือว่ายังไม่พร้อม Merge
 5. **โครงสร้างโค้ด (เมื่อเริ่มเขียนโค้ดจริงใน Milestone 1+):**
    - สูตรคำนวณตลาด, ภาษี, เวลาโลก, และ Data Schemas ต้องอยู่ที่ `src/shared/` เท่านั้น ห้ามก๊อปปี้สูตรแยก Client/Server
    - ระบบเงิน/คลัง/ที่ดิน/ประมูล ต้องใช้ PostgreSQL Transaction เสมอ และบันทึก `telemetry_events` เพื่อใช้สรุป Meta รายสัปดาห์

@@ -19,6 +19,6 @@
 - [ ] ผลงานใน PR นี้ผมสร้างเอง หรือมีสิทธิ์ส่ง และยอมรับเงื่อนไขใน `LICENSE` (ขอให้ใส่ชื่อผมใน `CONTRIBUTORS.md` ตอน Merge)
 - [ ] ไม่ได้ Push ตรงเข้า `main` (แตก Branch ตาม `CONTRIBUTING.md`)
 - [ ] เช็กผลกระทบข้าม Domain (`domain-lock-impact`) และสมดุล (`balance-and-exploit-check`) แล้ว
-- [ ] อัปเดต `docs/core/00-feature-map.md`, `docs/core/01-open-questions.md`, และ `README.md` ให้ตรงกันแล้ว (ถ้าเกี่ยวข้อง)
-- [ ] **ถ้า PR นี้เคาะ/ตัดสินใจอะไร ได้แก้ `README.md` ใน PR นี้แล้ว** (สถานะ Open Questions, แถวฟีเจอร์, จำนวนรวม, ผังโครงสร้าง, Milestone)
+- [ ] อัปเดต `docs/core/00-feature-map.md`, `docs/core/01-open-questions.md` และจำนวนรวมใน `docs/core/28` ให้ตรงกันแล้ว (ถ้าเกี่ยวข้อง)
+- [ ] **ถ้า PR นี้เคาะ/ตัดสินใจอะไร ได้แก้ `docs/core/14` (ตัวเลข) + `docs/core/28` (เกต/Open Questions/Milestone/ประกาศมติ) ใน PR นี้แล้ว** · README แก้เฉพาะเมื่อสรุปย่อหรือลิงก์เอกสารหลักเปลี่ยน (ห้ามใส่เนื้อหางาน)
 - [ ] รัน `python3 .agents/skills/spec-and-feature-sync/scripts/verify-docs.py` ผ่าน `OK` แล้ว

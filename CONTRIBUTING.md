@@ -25,8 +25,8 @@
    - ใช้ Workspace Skills ใน `.agents/skills/` (`domain-structure-analyzer`, `domain-lock-impact`, `balance-and-exploit-check`, `feature-proposal` — เสนอฟีเจอร์/เคาะแบบเลือกตอบ)
    - ระบุใน PR ให้ชัดเจนว่า **กระทบ Domain ไหนบ้าง** และ **กันช่องโหว่ Alt-Account (`Q4`) ยังไง**
 3. **ตรวจความตรงกันของเอกสาร:**
-   - หากเพิ่ม/แก้ฟีเจอร์หรือสถานะใน `docs/core/00-feature-map.md` ต้องอัปเดต `README.md` ให้ตรงกัน (Skill `spec-and-feature-sync`)
-   - **ถ้า PR นี้เคาะ/ตัดสินใจอะไร** (ปิด Open Question, เปลี่ยนตัวเลขหรือกติกา, เพิ่ม-ตัดฟีเจอร์, เปลี่ยน Tech Stack, เพิ่มไฟล์ `docs/`) ต้องแก้ `README.md` ใน PR เดียวกันด้วยเสมอ: ตารางสถานะ Open Questions, แถวฟีเจอร์ที่เกี่ยวข้อง, จำนวนรวม, ผังโครงสร้าง Repo และ Milestone
+   - หากเพิ่ม/แก้ฟีเจอร์หรือสถานะใน `docs/core/00-feature-map.md` ต้องอัปเดตจำนวนรวมใน `docs/core/28-project-status-and-decision-log.md` ให้ตรงกัน (Skill `spec-and-feature-sync`)
+   - **ถ้า PR นี้เคาะ/ตัดสินใจอะไร** (ปิด Open Question, เปลี่ยนตัวเลขหรือกติกา, เพิ่ม-ตัดฟีเจอร์, เปลี่ยน Tech Stack, เพิ่มไฟล์ `docs/`) ต้องแก้ใน PR เดียวกัน: เอกสารระบบนั้น + `docs/core/14` (ตัวเลข) + `docs/core/28` (เกต/สถานะ Open Questions/Milestone/ประกาศมติ) + `docs/README.md` (ถ้าเพิ่มไฟล์) · **README เป็นหน้าภาพรวม + ลิงก์เท่านั้น ห้ามใส่เนื้อหางาน**
    - รันคำสั่งตรวจสอบก่อน Push เสมอ:
      ```bash
      python3 .agents/skills/spec-and-feature-sync/scripts/verify-docs.py

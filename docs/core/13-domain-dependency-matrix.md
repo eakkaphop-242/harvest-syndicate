@@ -55,4 +55,4 @@
 2. **Wealth Sink & Newbie Impact:** ระบบนี้ช่วยให้คนรวยเก่งขึ้นจนกดคนใหม่ถาวร หรือช่วยดึงเงิน/การจ้างงานกลับไปหาผู้เล่นใหม่?
 3. **Cozy vs Hardcore Balance (`Q3`):** ถ้าผู้เล่นสาย Casual โดนผลกระทบจากระบบนี้ 1 ครั้ง เขาจะหัวเสียจนเลิกเล่นหรือยังพอรับมือได้?
 4. **Authoritative & Time Sync (`G1`, `A1`):** Server (`Colyseus`/`PostgreSQL`) เป็นคนตรวจสอบเงื่อนไขทั้งหมดใช่ไหม และทำงานถูกต้องเมื่อเวลาไม่หยุดเดินใน Multiplayer หรือเปล่า?
-5. **Cross-Doc Sync:** อัปเดต [00-feature-map.md](00-feature-map.md), [01-open-questions.md](01-open-questions.md) และ [README.md](../../README.md) ให้ตัวเลขและสถานะตรงกันแล้วหรือยัง?
+5. **Cross-Doc Sync:** อัปเดต [00-feature-map.md](00-feature-map.md), [01-open-questions.md](01-open-questions.md) และ [28-project-status-and-decision-log.md](28-project-status-and-decision-log.md) ให้ตัวเลขและสถานะตรงกันแล้วหรือยัง?

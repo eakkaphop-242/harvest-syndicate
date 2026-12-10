@@ -17,7 +17,7 @@ description: >-
 ปัญหาที่ Skill นี้แก้: เวลาเสนอฟีเจอร์ใหม่ เรามักคิดแค่ "กติกา" แต่ลืมว่าต้องสร้างอะไรเพิ่มอีก (ร้าน, NPC, UI, อาคาร, แมปภายใน, ของในร้าน, งานภาพ) และไม่รู้ว่ากระทบระบบไหน
 Skill นี้บังคับให้ไล่ครบทุก **"พื้นผิวที่ต้องสร้าง" (Build Surface)** แล้วแปลงทุกจุดที่ยังไม่ตัดสินใจเป็น **คำถามแบบเลือกตอบ** ให้ทีมกดเลือกได้เลย
 
-ใช้ร่วมกับ `domain-lock-impact` (ผลกระทบข้าม Domain), `balance-and-exploit-check` (ตัวเลข/ช่องโหว่) และ `spec-and-feature-sync` (ซิงก์ README)
+ใช้ร่วมกับ `domain-lock-impact` (ผลกระทบข้าม Domain), `balance-and-exploit-check` (ตัวเลข/ช่องโหว่) และ `spec-and-feature-sync` (ซิงก์ Feature Map ↔ `docs/core/28`)
 
 ## ขั้นตอน
 
@@ -65,11 +65,11 @@ Skill นี้บังคับให้ไล่ครบทุก **"พื�
 - ถ้าผู้ใช้ยังไม่ตอบ หรือเป็นเรื่องที่ทีมต้องโหวต ให้ **เขียนคำถามลงเอกสาร** (ขั้นตอนที่ 4) ไว้ให้ทีมเลือกทีหลัง
 
 ### 4. บันทึกผล (Single Source of Truth)
-- `docs/core/00-feature-map.md` + `README.md`: แถวฟีเจอร์ (ใหม่ = `เสนอเพิ่ม`) และจำนวนรวม
+- `docs/core/00-feature-map.md`: แถวฟีเจอร์ (ใหม่ = `เสนอเพิ่ม`) + จำนวนรวมใน `docs/core/28` ข้อ 1
 - `docs/core/01-open-questions.md`: หัวข้อ Q ใช้ [`references/question-template.md`](references/question-template.md) — มี **Build Checklist** + **คำถามแบบเลือกตอบ** + **Impact Guide**
   - ข้อที่ตอบแล้ว: ใส่ ✅ หน้าตัวเลือกที่เลือก และระบุ "มติเจ้าของงาน รอทีมยืนยัน" หรือ "มติทีม (วันที่)"
 - `docs/core/13-domain-dependency-matrix.md`: แถว Domain ที่กระทบ
-- ถ้าเป็นเรื่องที่ทำให้ Design Review ผ่าน/ไม่ผ่าน ให้แก้ตารางสถานะดีไซน์ใน `README.md`
+- ถ้าเป็นเรื่องที่ทำให้ Design Review ผ่าน/ไม่ผ่าน ให้แก้ตารางเกตใน `docs/core/28` ข้อ 2
 - รัน `python3 .agents/skills/spec-and-feature-sync/scripts/verify-docs.py` แล้วเปิด PR (ห้าม Push ตรง `main`)
 
 ### 5. สรุปให้ทีม (Output)
@@ -84,10 +84,10 @@ Skill นี้บังคับให้ไล่ครบทุก **"พื�
 
 ใช้เมื่อทีมอยากรู้ว่า "ทั้งเกม/ทั้งเฟสต้องสร้างอะไรบ้าง" — รันทีละเฟส (`M1` → `M4`) ไม่ต้องทำ 57 ฟีเจอร์รวดเดียว
 
-1. **เลือกชุดฟีเจอร์:** ตามเฟสใน `src/server/modules/README.md` + `README.md` (Milestone) หรือตาม Domain
+1. **เลือกชุดฟีเจอร์:** ตามเฟสใน `src/server/modules/README.md` + `docs/core/28` ข้อ 4 (Milestone) หรือตาม Domain
 2. **ไล่ 19 ข้อต่อฟีเจอร์** จาก `00-feature-map.md` + เอกสาร `docs/game-design/*` ที่อ้างถึง — ช่องที่ใช้: `✔` ต้องมี (เอกสารบอกแล้ว) · `?` ต้องมีแต่ยังไม่ได้นิยาม · `—` ไม่เกี่ยว
 3. **รวมของที่ใช้ร่วมกัน (Shared Assets):** อาคาร, NPC, หน้าต่าง UI, ช่องสวมใส่, ตาราง DB, ระบบกลาง (เช่น "สถานะร่างกาย" ใช้ร่วม Stamina/Hunger/ป่วย) — ทำครั้งเดียวใช้หลายฟีเจอร์
 4. **ลำดับการสร้าง (Build Order):** อะไรต้องมีก่อน (เช่น ช่องสวมใส่ก่อนชุดกันหนาว, พยากรณ์อากาศก่อนระบบป่วย)
 5. **รายการ `?`** → แปลงเป็นคำถามแบบเลือกตอบ (ขั้นตอนที่ 3) หรือเพิ่มเข้า Open Question/Board
-6. **บันทึก:** `docs/core/21-build-matrix.md` (หนึ่งหัวข้อต่อเฟส: ตาราง ฟีเจอร์ × 19 ข้อ, Shared Assets, Build Order, รายการ `?`) แล้วซิงก์ `docs/README.md` + ผังใน `README.md` และรัน `verify-docs.py`
+6. **บันทึก:** `docs/core/21-build-matrix.md` (หนึ่งหัวข้อต่อเฟส: ตาราง ฟีเจอร์ × 19 ข้อ, Shared Assets, Build Order, รายการ `?`) แล้วซิงก์สารบัญ + ผังโครงสร้างใน `docs/README.md` และรัน `verify-docs.py`
 

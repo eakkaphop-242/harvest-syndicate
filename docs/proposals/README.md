@@ -14,7 +14,7 @@
 | ไฟล์ | เรื่อง | Domain / ข้อ | สถานะ |
 | :--- | :--- | :--- | :--- |
 | [`demo-m1-and-q14.md`](demo-m1-and-q14.md) | ชุดเริ่มต้นผู้เล่น (เงิน + เมล็ด), ขนาดกระเป๋า/อัปเกรด และจำนวนต่อกอง, ตัวเลขเควส NPC รายวัน | `B`, `G`, `F10` / `Q14` | ✅ ข้อ 1 ชุดเริ่มต้น (8 เมล็ด + 50 เหรียญ, #64) · ✅ ข้อ 2 กระเป๋า/Stack/Silo (#65) · 🟡 Stamina, Q14 รอเคาะ |
-| [`design-review-3-absent-player.md`](design-review-3-absent-player.md) | นโยบายผู้เล่นหายหลายวัน: grace ภาษี, ค่าปรับ, ลำดับยึดทรัพย์ | `C3`, `C4`, `B6` / Design Review #3 | 🟡 รอเคาะ |
+| [`design-review-3-absent-player.md`](design-review-3-absent-player.md) | นโยบายผู้เล่นหายหลายวัน: grace ภาษี, ค่าปรับ, ลำดับยึดทรัพย์ | `C3`, `C4`, `B6` / Design Review #3 | ✅ เคาะแล้ว 2026-12-11 (ข้อ 1 ก, 2 ก, 3 ก) |
 | [`fertilizers-and-weather-detection.md`](fertilizers-and-weather-detection.md) | ปุ๋ย 3 สูตร + เพดานคุณภาพ, % ลดระยะตรวจจับตอนฝน/พายุ/หิมะ | `B1`, `A2`, `D1`/`D2` | ✅ เรื่องที่ 1 ปุ๋ย (#71) · 🟡 เรื่องที่ 2 % ลดระยะตรวจจับตามอากาศ รอเคาะ |
 | [`farmsitter-meat-freshness-and-a4-idea.md`](farmsitter-meat-freshness-and-a4-idea.md) | ความสดเนื้อสัตว์/ปลา/นม, สัญญาฝากเพื่อนดูแลฟาร์ม, ทบทวน `A4` (ข้อแนะนำ: คงการตัด `A4`) | `B4`, `H1–H3`, `F1` | 💡 idea |
 | [`pr32-pending-numbers.md`](pr32-pending-numbers.md) | ตัวเลขที่แยกจาก PR #32: ค่าล้างค่าหัว/คุก/ประกันตัว, เพดานป้องกัน 4 ขั้น ฯลฯ | `D2`, `D4`, `D7` และอื่น ๆ | 🟡 รอเคาะ |

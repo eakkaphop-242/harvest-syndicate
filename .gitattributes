@@ -16,3 +16,7 @@
 *.aseprite filter=lfs diff=lfs merge=lfs -text
 *.ase filter=lfs diff=lfs merge=lfs -text
 *.psd filter=lfs diff=lfs merge=lfs -text
+
+# Small README/Wiki images live in plain git (LFS budget is locked with account billing;
+# LFS files also don't render via raw URLs). Keep each file < 500 KB.
+docs/assets/** !filter !diff !merge binary

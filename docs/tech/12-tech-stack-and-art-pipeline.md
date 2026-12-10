@@ -44,12 +44,12 @@
 - **Mood & Lighting:** กลางวันสีสดใสอบอุ่น → กลางคืน/ฝน/ตลาดมืด Tint น้ำเงินเข้ม + **Point Light** (เสาไฟ, ตะเกียง, ไฟฉายตำรวจ)
 
 ### 3.2 มาตรฐานขนาด Sprite & งบ Animation
-- **Tileset พื้นฐาน:** `16x16 px`
-- **ตัวละครผู้เล่น & NPC (`E2` Modular Paper-Doll):** Canvas **`32x32 px`** ทุก Layer (`Base`, `Pants`, `Shirt`, `Hair`, `Hat`, `Tool`, `Shoulder Pet`)
+- **Tileset พื้นฐาน:** `32x32 px` (32px Hi-bit — มติเจ้าของงาน 2026-12-10, เดิม 16px)
+- **ตัวละครผู้เล่น & NPC (`E2` Modular Paper-Doll):** Canvas **`64x64 px`** (ตัวละคร `32x64`) ทุก Layer (`Base`, `Pants`, `Shirt`, `Hair`, `Hat`, `Tool`, `Shoulder Pet`)
 - **Animation ขั้นต่ำต่อ 1 ทิศ (4 ทิศหลัก — ดูรายละเอียด Action ทั้งหมดใน [`16-character-actions-and-crafting.md`](../game-design/16-character-actions-and-crafting.md)):**
   - `Idle` (2 เฟรม), `Walk` (4 เฟรม), `Sneak` (4 เฟรม), `Swing_Tool` (3 เฟรม), `Water_Pour` (2–3 เฟรม), `Channel_Interact` (2–3 เฟรม), `Fish_Cast/Reel`, `Carry` (4 เฟรม), `Hurt_Knockback` (1–2 เฟรม)
-- **พืชผล (`B1`, `B3`):** `16x16 px` (`16x32 px` สำหรับพืชสูง/ไม้ยืนต้น) 4–5 ระยะโต + เฟรมเหี่ยว/เน่า
-- **สัตว์ (`06-livestock-and-pets.md`):** ปศุสัตว์ใหญ่ `24x24`–`32x32 px`, ไก่/หมา/แมว `16x16 px`, หนู/นก `8x8`–`12x12 px`
+- **พืชผล (`B1`, `B3`):** `32x32 px` (`32x64 px` สำหรับพืชสูง/ไม้ยืนต้น) 4–5 ระยะโต + เฟรมเหี่ยว/เน่า
+- **สัตว์ (`06-livestock-and-pets.md`):** ปศุสัตว์ใหญ่ `48x48`–`64x64 px`, ไก่/หมา/แมว `32x32 px`, หนู/นก `16x16`–`24x24 px`
 
 ### 3.3 Hybrid UI (โลก Pixel Art + UI ภาษาไทยคมชัด)
 - **World & Canvas:** Pixel Art 100% (รวมกรอบ Tile เล็งช่อง, ไอคอน `!` `?` หัวใจ บนหัวตัวละคร)
@@ -64,11 +64,23 @@
 ## 4. Infrastructure & Deployment (จบใน VPS 1 เครื่อง + 1 DB)
 
 - **Local Dev:** ใช้แค่ **Node.js 20+**, **PostgreSQL 16+** (ลงเครื่องหรือ Docker 1 ตัว), และ `npm run dev` คำสั่งเดียว (ไม่ต้องเปิด Redis, ไม่ต้องรันหลาย Terminal)
-- **Production (ช่วงทดสอบ – 300+ คนพร้อมกัน):**
-  - **1 Linux VPS** (`2–4 vCPU / 4–8 GB RAM`, Region **สิงคโปร์** เพื่อ Ping ~30–50 ms สำหรับผู้เล่นไทย/SEA)
-  - รัน **Node App (`1 Process`) + PostgreSQL (`1 DB` พร้อม Auto Daily Backup)** หลัง **Caddy/Nginx (`HTTPS + wss://`)** (หรือวาง Cloudflare หน้าเว็บกัน DDoS)
+- **Production (ผู้เล่นจริงเริ่ม 3–4 คน เพดานไม่ถึง 50 คน เล่นใน office — มติเจ้าของงาน 2026-12-10; สเปกเดิมเผื่อไว้ 300+ คน ):**
+  - **✅ ที่รัน Demo/MVP = เครื่องใน office + Tailscale Funnel** *(มติเจ้าของงาน 2026-12-10 รอทีมยืนยัน — ใช้ของฟรีทั้งหมด · เลือก "ลอง B ก่อน" หลังเทียบ 4 ทาง: Render+Neon / office+Funnel / office+โดเมนจริงชี้ IP LAN / office+`.local`)*
+    - เครื่องใน office 1 เครื่องรัน **Node App (`1 Process`) + PostgreSQL (`1 DB`)** ด้วย Docker Compose (restart อัตโนมัติ)
+    - **Tailscale Funnel** เปิดเกมออกเน็ตเป็น `https://<เครื่อง>.<tailnet>.ts.net` (https ฟรี ที่อยู่ไม่เปลี่ยน · ผู้เล่นไม่ต้องลง Tailscale) → ใช้เป็น callback ของ **Google Login** ได้ (Google ไม่รับ IP ในวง LAN)
+    - **เครื่องไม่ต้องเปิด 24/7:** โลกใช้ lazy evaluation + `job_runs` ไล่งวดที่ตกหล่นตอนเปิดเครื่อง (`19` ข้อ 0) — ปิดเครื่อง = แค่เล่นไม่ได้ ไม่มีอะไรเสีย
+    - **สำรองข้อมูล:** `pg_dump` ทุกคืน + ก่อน migration/รีเซ็ต → เก็บ **นอกเครื่อง** (ปลายทางรอเคาะ) + ซ้อม restore
+    - **ต้องเช็กกับฝ่าย IT ก่อน:** อนุญาตให้รัน server + เปิด tunnel ออกเน็ตจากเครื่องใน office ไหม
+    - **ต้องทดสอบก่อนใช้จริง (issue spike):** WebSocket ของ Colyseus ผ่าน Funnel ได้ไหม (ยังไม่มีเอกสารยืนยันชัด), Google Login ผ่าน `ts.net`, เงื่อนไขแผนฟรีของ Tailscale (Personal/noncommercial, Funnel ยังเป็น beta)
+    - **ทางสำรองถ้า Funnel ไม่ผ่าน:**
+      - **เล่นแค่ใน office:** โดเมนจริงชี้ IP ในวง LAN (DuckDNS ฟรี — ต้องลองว่า Google รับ / หรือซื้อโดเมน ~300–400 บาท/ปี) + ใบรับรอง Let's Encrypt แบบ DNS → เร็วสุด ไม่เปิดอะไรออกเน็ต
+      - **เล่นจากบ้านด้วย:** Cloudflare Tunnel + โดเมน · หรือ cloud ฟรี Render + Neon (สิงคโปร์ · CPU 0.1 ต้องวัด)
+      - โค้ดเหมือนกันทุกทาง ย้ายด้วย dump/restore
+    - **ทางเข้า LAN (เพิ่มทีหลังถ้าจำเป็น):** เริ่มด้วย Funnel ที่อยู่เดียวทั้งใน/นอก office → ถ้า spike วัดแล้วคนใน office หน่วง ค่อยเปิดทางเข้าที่สองเป็นโดเมนจริงชี้ IP ในวง LAN (เกม+DB เดียวกัน) · **โค้ดต้องรองรับหลายที่อยู่ตั้งแต่แรก:** รายการ origin ที่อนุญาต + Google redirect URI หลายอัน จาก env *(มติเจ้าของงาน 2026-12-10)*
+    - **ห้ามใช้ `.local` / IP ตรงๆ:** Google Login ไม่รับ (ต้อง https + โดเมนสาธารณะ ยกเว้น `localhost` ตอน dev)
+  - *สเปกเดิม (เผื่อคนเยอะ):* 1 Linux VPS `2–4 vCPU / 4–8 GB RAM` Region สิงคโปร์ หลัง Caddy/Nginx (`HTTPS + wss://`)
 - **ลำดับขึ้นโค้ด Milestone 1:**
   1. Init `package.json` เดียว (`src/shared`, `src/client`, `src/server`) + Drizzle + PostgreSQL schema
-  2. ตั้งค่า Express/Fastify + Colyseus + Vite/Phaser 3 (`16x16` Tiled test map) บน Port เดียว
+  2. ตั้งค่า Express/Fastify + Colyseus + Vite/Phaser 3 (`32x32` Tiled test map) บน Port เดียว
   3. เพิ่ม Server World Clock (In-Memory) + เดิน/ปลูก/เก็บเกี่ยวลง PostgreSQL + `telemetry_events`
   4. เพิ่ม Preact/HTML HUD Overlay + Weekly Meta Summary query ตัวแรก

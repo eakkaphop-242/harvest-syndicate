@@ -11,10 +11,11 @@ export class TownState extends Schema {
   @type({ map: PlayerState }) players = new MapSchema<PlayerState>();
 }
 
-export class TownRoom extends Room<TownState> {
+export class TownRoom extends Room<{ state: TownState }> {
+  state = new TownState();
+  patchRate = 50; // 20 Hz
+
   onCreate() {
-    this.setState(new TownState());
-    this.setPatchRate(50); // 20 Hz
     this.onMessage("move", (client, raw) => {
       const parsed = MoveInput.safeParse(raw);
       const p = this.state.players.get(client.sessionId);

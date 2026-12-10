@@ -9,6 +9,72 @@ export const BALANCE = {
   nightRealMinutes: 10,
   /** 1 ฤดู = 144 วันเกม (72 ชม.จริง / 3 วันจริง @ 30 นาที/วัน) — มติ A1/A2 (docs/14, docs/17) */
   seasonDays: 144,
+  /** ปฏิทิน 12 เดือน: 1 เดือน = 48 วันเกม = 1 วันจริง, 1 ฤดู = 3 เดือน — มติ 2026-12-10 (docs/14 ข้อ 1.1) */
+  calendar: {
+    monthsPerYear: 12,
+    monthsPerSeason: 3,
+    monthDays: 48,
+  },
+  /** อากาศ: สุ่ม 1 ครั้งต่อวันจริง (= 1 เดือน) ทั้งเซิร์ฟ · จำนวนวันต่อฤดู (3 วันจริง) แบบแน่นอน สุ่มแค่ว่าวันไหน — มติ 2026-12-10 */
+  weather: {
+    /** จำนวนวันจริงที่ฝนตกต่อฤดู (ฤดูร้อนเป็นพายุ) */
+    rainDaysPerSeason: { spring: 1, summer: 1, autumn: 1, winter: 0 },
+    /** ฤดูหนาว: วันหิมะต่อฤดู (นับเป็นการรดน้ำ) */
+    snowDaysPerWinter: 2,
+    /** วันฝนในฤดูร้อนเป็นพายุ */
+    summerRainIsStorm: true,
+    /** พยากรณ์ล่วงหน้ากี่วันจริง (วันนี้ + พรุ่งนี้) */
+    forecastDays: 1,
+  },
+  /** ชุดเริ่มต้นผู้เล่นใหม่ (นอกจากเครื่องมือไม้ครบชุด) — มติ 2026-12-10 (docs/14 ข้อ 1.1, docs/proposals/demo-m1-and-q14.md ข้อ 1) */
+  starter: {
+    /** เมล็ดช่อง fast ของฤดูปัจจุบัน 1 ถุง */
+    seedSlot: 'fast',
+    seedCount: 8,
+    coins: 50,
+  },
+  /** ตัวเลขพืชตั้งต้น Demo (จูนหลัง playtest) — มติ 2026-12-10 (docs/14 ข้อ 1.1, docs/references/27) */
+  crops: {
+    /** รดน้ำแล้วดินชุ่มกี่ชม.จริง (ฝนนับเป็นการรด) · ดินแห้ง = หยุดโต ไม่ตาย */
+    soilWetRealHours: 24,
+    /** 4 ช่องต่อฤดู: เวลาโต (นาทีจริง), ราคาเมล็ด, ราคาขายระดับปกติ — ชื่อพืชรอทีมคัด (Issue #49) */
+    slots: {
+      fast: { growRealMinutes: 30, seedPrice: 10, sellPrice: 30 },
+      medium: { growRealMinutes: 240, seedPrice: 50, sellPrice: 150 },
+      /** โตแรก 1 วันจริง แล้วเก็บซ้ำทุก 1 เดือน (1 วันจริง) · ฤดูละ 1 ชนิด */
+      regrow: { growRealMinutes: 1440, regrowRealMinutes: 1440, seedPrice: 150, sellPrice: 120, yieldPerHarvest: 3 },
+      long: { growRealMinutes: 2880, seedPrice: 200, sellPrice: 600 },
+    },
+    cropsPerSeason: 4,
+    /** เปลี่ยนฤดู: ผักสุกเก็บได้อีกกี่ชม.จริง · ผักดิบหยุดโตทันทีแล้วเหี่ยวเมื่อครบ — มติ 2026-12-10 */
+    seasonChangeGraceRealHours: 24,
+    /** ฤดูหนาวขายได้ 80% → กำไรเหลือ ~0.7× (ใกล้ Coral Island) ตามมติ A2 "กำไรต่ำกว่าฤดูอื่น" — รีวิวรอบ 3 2026-12-10 */
+    winterSellMultiplier: 0.8,
+    /** โอกาสได้เพิ่ม 1 ผล (สุ่มครั้งเดียว) เฉพาะพืชเก็บครั้งเดียว — มติ 2026-12-10 */
+    extraYieldChance: 0.1,
+    /** โอกาสคุณภาพเมื่อรดน้ำครบตลอดช่วงโต (รดไม่ครบ = ปกติเสมอ) · ปุ๋ย/ทักษะยังไม่เคาะ — มติ 2026-12-10 */
+    qualityChanceWatered: { gold: 0.1, silver: 0.25 },
+    /** ตัวคูณราคาตามคุณภาพ (ปกติ/เงิน/ทอง) */
+    qualityPriceMultiplier: { normal: 1, silver: 1.25, gold: 1.5 },
+  },
+  /** ผักที่เก็บแล้วเน่า — มติ 2026-12-10 (docs/14 ข้อ 1.1, docs/15 ข้อ 1) · ช่อง/ราคา/ค่าไฟตู้เย็นยังไม่เคาะ */
+  spoilage: {
+    /** ในกระเป๋า: ครบเท่านี้ลดดาว 1 ระดับ */
+    dropQualityRealHours: 24,
+    /** ในกระเป๋า: ครบเท่านี้เน่า (ขายไม่ได้ ใช้ทำปุ๋ยได้) */
+    rotRealHours: 48,
+    /** ตัวคูณความเร็วเวลาเน่าตามที่เก็บ (0 = หยุดเน่า) */
+    rateMultiplier: { backpack: 1, storageBox: 0.5, silo: 0.5, barn: 0.5, fridge: 0 },
+    /** ตู้เย็นในบ้าน — มติ 2026-12-10 (docs/15 ข้อ 1.4) · ค้างค่าไฟ = ใช้ rateMultiplier.storageBox */
+    fridge: {
+      /** นับเป็น "ชิ้น" ไม่ใช่ช่อง (ไม่ขึ้นกับขนาดกอง) แบบ Hay Day */
+      startItems: 20,
+      itemsPerUpgrade: 20,
+      upgradePrices: [5000, 10000, 20000],
+      /** ค่าไฟต่อรอบบิล 24 ชม.จริง เป็นสัดส่วนของมูลค่าของในตู้ (เท่าห้องเย็น C3) */
+      electricityRatioPerBill: 0.08,
+    },
+  },
   /** 1 มหายุค Soft Seasonal Reset (Charter Cycle) = 36 วันจริง (3 ปีในเกม) — มติ A5/Q8 (docs/11) */
   charterCycleRealDays: 36,
   /** รอบบิล Upkeep, ภาษี, และกำหนดไถ่ถอนจำนำ = ทุก 24 ชม.จริง (แยกจาก Shipping Bin ที่ตัดรอบทุก 6 ชม.จริง) — มติ C3/C4 (docs/14) */

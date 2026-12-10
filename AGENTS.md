@@ -12,7 +12,7 @@
   - **Client:** TypeScript + Vite + **Phaser 3** (`pixelArt: true`, Tiled `.tmj`) + **Preact / HTML+CSS UI Overlay** (รองรับภาษาไทยคมชัด)
   - **Server & DB:** Node.js/TS + **Express/Fastify + Colyseus** (ฝังใน HTTP Server เดียวกัน, Authoritative `20 Hz` Room Sync, **No Menu-Pause**, เก็บ World Clock & Real-Time State ใน RAM — **ตัด Redis ออก**) + **PostgreSQL 16+ ก้อนเดียว** (ACID Economy Transactions + Weekly Meta Telemetry)
 - **Art Standard (`docs/05-art-controls-ui-spec.md`, `docs/tech/12-tech-stack-and-art-pipeline.md`):**
-  - 2D 3/4 Top-Down Pixel Art (Tileset `16x16 px`, Modular Character Canvas `32x32 px`, สัตว์ `8x8`–`32x32 px`)
+  - 2D 3/4 Top-Down Pixel Art (32px Hi-bit — Tileset `32x32 px`, ตัวละคร `32x64 px` ใน Modular Canvas `64x64 px`, สัตว์ `16x16`–`64x64 px`)
   - ไฟล์ต้นฉบับ (`.aseprite`, `.png`, `.ogg`) ใช้ Git LFS ตาม `.gitattributes`
 
 ---
@@ -36,7 +36,11 @@
 2. **เมื่อ "เคาะ / เปลี่ยน / ปิด" Domain ใดก็ตาม ต้องวิเคราะห์ผลกระทบข้ามระบบทุกครั้ง:**
    - เปิดอ่าน [`docs/core/13-domain-dependency-matrix.md`](docs/core/13-domain-dependency-matrix.md) และใช้ Skill `domain-lock-impact`
    - รายงานให้ทีมเห็นชัดเจนว่า **กระทบ Domain ไหนบ้าง**, **ติด Open Question ข้อไหน**, และ **ต้องปรับเอกสาร/สมการใดตาม**
+2.1 **เมื่อมีคนเสนอเพิ่ม/เปลี่ยนฟีเจอร์ (เช่น ร้านใหม่, NPC, อาคาร, ไอเทม, สถานะตัวละคร):**
+   - ใช้ Skill `feature-proposal` ไล่ **Build Checklist 19 ข้อ** (กติกา, Server, UI, NPC, แมป/อาคาร (เข้าไปข้างในหรือซื้อหน้าตึก), ร้าน/การขาย/สต็อกตามฤดู, ไอเทม, Art, เศรษฐกิจ, คนเล่นน้อย/ออฟไลน์, Guardrails, Scope, Reset 36 วัน, ผู้เล่นอื่น, เวลา/ฤดู/อากาศ, พฤติกรรม AI, ปริมาณเนื้อหา, การสอนผู้เล่น, วัดผล/ทดสอบ) — โหมด Audit ตรวจทั้งเฟสบันทึกที่ `docs/core/21-build-matrix.md`
+   - ทุกจุดที่ยังไม่ตัดสินใจ ต้องแปลงเป็น **คำถามแบบเลือกตอบ 2–4 ตัวเลือก (⭐ แนะนำเป็นข้อแรก + ผลกระทบ 1 บรรทัด)** แล้วถามผู้ใช้ หรือบันทึกลง Open Question ให้ทีมเลือก
 3. **เช็กสมดุล & ช่องโหว่เสมอ:**
+   - **ก่อนขอให้เจ้าของงาน/ทีมเคาะตัวเลขหรือกติกาใดๆ** ให้ใช้ Skill `reference-research` ก่อนเสมอ: หาอ้างอิงจากเกมอื่น ≥3 เกม (มีลิงก์) → แปลงเข้าสเกลเวลาเกมเรา → ไล่ผลกระทบ → ค่อยเสนอตัวเลือก *(มติเจ้าของงาน 2026-12-10)*
    - เมื่อออกแบบสูตรเศรษฐกิจ, ภาษี, จำนำ, รางวัล, ขโมย, หรือคุก ให้ใช้ Skill `balance-and-exploit-check` เพื่อกันการปั๊มไอดีรอง (Alt-farming) และการกดผู้เล่นใหม่จนเลิก
 4. **เอกสารต้องตรงกัน 100% (Single Source of Truth):**
    - ทุกครั้งที่เพิ่ม/ลบ/แก้ฟีเจอร์หรือสถานะใน `docs/core/00-feature-map.md` ต้องอัปเดต [`README.md`](README.md) ให้จำนวนรวมและตารางสถานะตรงกันเสมอ โดยใช้ Skill `spec-and-feature-sync` และรันสคริปต์ตรวจสอบ

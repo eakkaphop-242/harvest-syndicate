@@ -23,7 +23,7 @@
   - `src/shared/`: Crop Growth, 3-Tier Quality & Freshness Formulas, Rust 6-Slot Genetics Engine (`G/Y/H/W/X`), Hunger & Processing Queue Rules, Silo/Barn/Backpack Schemas, Crafting/Cooking Recipes
   - `src/server/`: PostgreSQL Plot/Tile & Genetics States, Shipping Bin Staggered Cutoff Worker (`6h`), Processing Real-Time Queue Worker, District Plot Allocator & 14-Day Archive Job
   - `src/client/`: Tile Grid Hitbox, Plant Growth & Genetics 6-Slot Tooltip UI, Hunger Bar HUD, Silo/Barn/Backpack UI, Workbench & Cooking UI
-  - `Art`: Crop 4–5 Growth Stages + Withered/Stale State, Fruit Trees + Dead Stumps, Genetics Icons, Craftable Objects (`16x16`–`32x32 px`)
+  - `Art`: Crop 4–5 Growth Stages + Withered/Stale State, Fruit Trees + Dead Stumps, Genetics Icons, Craftable Objects (`32x32`–`64x64 px`)
 - **จุดที่เปิดไว้จูนตอนเทส:** ตัวคูณราคาเกรดคุณภาพ (`B1`), จำนวนรอบเก็บเกี่ยวไม้ยืนต้น (`B2`), เวลาร่ายตัดกิ่งโคลน (`B3`), อัตราความหิว/กติกาตอนออฟไลน์และช่องคิวเครื่องแปรรูป (`B5`)
 
 ---
@@ -58,15 +58,15 @@
 - **Ownership:**
   - `src/shared/`: Skill XP Curves (Farming, Mining, Foraging, Fishing, Combat, Stealth, Animal Care), Stamina Reduction Caps, Secret Quest Clue Flags
   - `src/server/`: Player Profile & Cosmetic Ownership (PG), Expedition Loot & Clue State
-  - `src/client/`: Modular Paper-Doll Layer Composer (`32x32 px`), Status/Skill Window, Cosmetic Wardrobe
-  - `Art`: `32x32 px` Modular Layers (`Body`, `Pants`, `Shirt`, `Hair`, `Hat`, `Tool`)
+  - `src/client/`: Modular Paper-Doll Layer Composer (`64x64 px`), Status/Skill Window, Cosmetic Wardrobe
+  - `Art`: `64x64 px` Modular Layers (`Body`, `Pants`, `Shirt`, `Hair`, `Hat`, `Tool`)
 - **Blockers ที่ต้องเคาะ:** ตัวคูณของ `E1` ไม่ให้ผู้เล่นเก่าผูกขาดตลาด, การเชื่อมของป่าเข้าวัตถุดิบจำเป็นของฟาร์ม/เมือง (`Q6`)
 
 ---
 
 ## Domain F: Town Hub, Society, Politics & Events *(9 ระบบ: `F1–F9`)*
 - **เอกสารหลัก:** `docs/game-design/10-town-shops-and-events.md`, `docs/game-design/11-endgame-systems.md`, `docs/game-design/04-risk-social-world.md`
-- **สถานะปัจจุบัน:** `F4` (Living Records & Chronicle), `F6` (Town Hub & Facilities) = `ชัดระดับแนวคิด`; `F5` (Derby/Valley), `F7` (Events Calendar), `F9` (Museum & Monuments) = `เสนอเพิ่ม` | **ค้าง:** `F1` (สหกรณ์/แก๊ง/สัญญาจ้าง/ปล่อยกู้), `F2` (ตำแหน่งเมือง), `F3` (Town Eras), `F8` (สายลับ/คว่ำบาตร/ถอดถอน)
+- **สถานะปัจจุบัน:** `F4` (Living Records & Chronicle), `F6` (Town Hub & Facilities) = `ชัดระดับแนวคิด`; `F5` (Derby/Valley), `F7` (Events Calendar), `F9` (Museum & Monuments) = `เสนอเพิ่ม` | **ค้าง:** `F1` (สหกรณ์/แก๊ง/สัญญาจ้าง — ตัดปล่อยกู้ไป `C9`), `F2` (ตำแหน่งเมือง), `F3` (Town Eras), `F8` (สายลับ/คว่ำบาตร/ถอดถอน)
 - **Ownership:**
   - `src/shared/`: Contract/Loan Schemas, Town Era Thresholds, Election/Term Rules, Event Calendar Definitions
   - `src/server/`: Persistent Town Hub Colyseus Room, Contract Escrow & Loan Enforcement (PG), Town Era Pool, Chronicle Recorder
@@ -92,7 +92,7 @@
 - **Ownership:**
   - `src/shared/`: Animal Types (Coop/Barn/Apiary vs Companion), Feed & Production Timers (`12–24h` feed trough!), Pet Bond & Cosmetic Slots
   - `src/server/`: Livestock Health/Hunger Job, Pet Follow/Emote State, Shelter Recovery Logic (`H6`)
-  - `src/client/` & `Art`: Animal Sprites (`8x8`–`32x32 px`), Shoulder-Pet Layer (หนู/นก), Pet Hats/Collars
+  - `src/client/` & `Art`: Animal Sprites (`16x16`–`64x64 px`), Shoulder-Pet Layer (หนู/นก), Pet Hats/Collars
 - **Blockers ที่ต้องเคาะ:** ตอบ `Q5` ข้อ 2–4 (ข้อ 1 เรื่องอาหาร/ความหิวปิดแล้ว ✅) — โดยเฉพาะการแยกบทบาทหมาคู่ใจ (`H5`) กับหมาเฝ้าแปลง (`D2`) และปศุสัตว์โดนยึด/ขโมยได้ไหม (`H3`)
 
 ---

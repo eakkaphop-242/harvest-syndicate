@@ -12,5 +12,5 @@
 | `source/items/` | ไอคอนพืช ผลผลิต เครื่องมือ | M1 |
 | `source/ui/` | กรอบ 9-slice, ไอคอน HUD | M1 |
 
-- ขนาดอ้างอิง: tile `16×16 px`, ตัวละครใน canvas `32×32 px` (สเปกใน [`docs/05`](../docs/05-art-controls-ui-spec.md), [`docs/tech/12`](../docs/tech/12-tech-stack-and-art-pipeline.md))
+- ขนาดอ้างอิง: tile `32×32 px`, ตัวละคร `32×64 px` ใน canvas `64×64 px` (32px Hi-bit — มติ 2026-12-10) (สเปกใน [`docs/05`](../docs/05-art-controls-ui-spec.md), [`docs/tech/12`](../docs/tech/12-tech-stack-and-art-pipeline.md))
 - ห้ามใส่งานที่คัดลอกจากเกมอื่น (รวมถึง Stardew) — ดู [`LICENSE`](../LICENSE)

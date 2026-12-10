@@ -19,9 +19,10 @@
    - `feat/<domain-topic>` — พัฒนาฟีเจอร์ใหม่ (เช่น `feat/domain-b-farming`)
    - `balance/<topic>` — ปรับจูนตัวเลข Meta ประจำสัปดาห์ใน `src/shared/balance-config.ts`
    - `fix/<topic>` — แก้บั๊ก
+   - **มีไอเดียใหม่แต่ยังคิดไม่จบ:** เปิด Issue แบบ **"💡 ไอเดีย"** (ป้าย `idea`) จดไว้ก่อน — ไม่ต้องแก้เอกสาร แล้วจะคัดเป็นรอบว่าเข้า MVP / หลัง MVP / ตัดทิ้ง
 2. **ตรวจผลกระทบข้าม Domain ก่อนแก้ (สำคัญมาก):**
    - อ่าน [`AGENTS.md`](AGENTS.md) และ [`docs/core/13-domain-dependency-matrix.md`](docs/core/13-domain-dependency-matrix.md)
-   - ใช้ Workspace Skills ใน `.agents/skills/` (`domain-structure-analyzer`, `domain-lock-impact`, `balance-and-exploit-check`)
+   - ใช้ Workspace Skills ใน `.agents/skills/` (`domain-structure-analyzer`, `domain-lock-impact`, `balance-and-exploit-check`, `feature-proposal` — เสนอฟีเจอร์/เคาะแบบเลือกตอบ)
    - ระบุใน PR ให้ชัดเจนว่า **กระทบ Domain ไหนบ้าง** และ **กันช่องโหว่ Alt-Account (`Q4`) ยังไง**
 3. **ตรวจความตรงกันของเอกสาร:**
    - หากเพิ่ม/แก้ฟีเจอร์หรือสถานะใน `docs/core/00-feature-map.md` ต้องอัปเดต `README.md` ให้ตรงกัน (Skill `spec-and-feature-sync`)
@@ -45,4 +46,6 @@
 ## 3. กฎสำหรับไฟล์ Art / Binary & AI Agents
 
 - **ไฟล์ภาพ/เสียง (`.aseprite`, `.png`, `.ogg`):** ต้องเก็บผ่าน **Git LFS** (ดู `.gitattributes`) ห้าม Commit ไฟล์ดิบขนาดใหญ่โดยไม่ผ่าน LFS
+- **ภาพจาก AI (เจน):** ใช้เป็น concept/mood เท่านั้น — **ห้ามใช้เป็น asset ในเกมตรงๆ และห้ามใส่ชื่อเกม/ศิลปินอื่นใน prompt**; asset จริงต้องวาดใหม่ใน Aseprite ตามสเปก (ดู [`docs/references/22-ai-art-prompt-guide.md`](docs/references/22-ai-art-prompt-guide.md))
+- **ทำ asset ทีละชิ้น:** เปิด Issue template **"Art Asset"** 1 ชิ้นต่อ 1 Issue — ใช้ Gemini ช่วยทำบรีฟ/ภาพอ้างอิง แล้ววาดเองและติ๊ก checklist ให้ครบก่อน merge (ดู [`docs/references/23-gemini-asset-brief-pack.md`](docs/references/23-gemini-asset-brief-pack.md))
 - **AI Agents:** AI ที่ช่วยทำงานในเครื่องของผู้ร่วมทีมต้องทำตามกติกาใน [`AGENTS.md`](AGENTS.md) อย่างเคร่งครัด — ห้าม Push เข้า `main` เอง และห้ามปรับตัวเลข/ล็อกกติกาที่ยัง `ยังไม่จบ` โดยไม่ระบุในคำอธิบาย PR

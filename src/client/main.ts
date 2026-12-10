@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { Client } from "colyseus.js";
+import { Client } from "@colyseus/sdk";
 import { render, h } from "preact";
 
 class FarmScene extends Phaser.Scene {

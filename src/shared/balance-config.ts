@@ -60,6 +60,22 @@ export const BALANCE = {
     qualityChanceWatered: { star4: 0.1, star3: 0.25 },
     /** ตัวคูณราคาตามดาว 1★–5★ (index 0 = 1★) */
     starPriceMultiplier: [1, 1.15, 1.3, 1.5, 2],
+    /**
+     * ปุ๋ย 3 สูตร ทยอยเปิด — มติ 2026-12-10 (docs/14 ข้อ 1.1, docs/proposals/fertilizers-and-weather-detection.md เรื่องที่ 1)
+     * 1 สูตร/ช่อง/รอบปลูก · ปุ๋ยคุณภาพได้ผลเฉพาะแปลงที่รดน้ำครบตลอดช่วงโต (ไม่ครบ = 1★)
+     * อัตราแปลงผักเน่า/เหี่ยว → Compost ยังไม่เคาะ (จูนตอนเทส)
+     */
+    fertilizer: {
+      maxPerTile: 1,
+      /** ดาว 3★ ขึ้นไปรวมกันไม่เกินนี้ (แบบ Stardew silver cap 0.75) */
+      highStarChanceCap: 0.75,
+      /** Demo: ปุ๋ยหมักจากผักเน่า/ผักเหี่ยว — โตไว 10% เฉพาะรอบโตแรก (ไม่ลดรอบเก็บซ้ำ) */
+      compost: { growTimeMultiplier: 0.9 },
+      /** MVP (มากับวัว H1): ปุ๋ยคอก — แทนโอกาสดาวตอนรดครบ */
+      manure: { chanceWatered: { star4: 0.18, star3: 0.37 } },
+      /** หลัง MVP (มากับตกปลา I1): ปุ๋ยปลา — ทางเดียวจากปุ๋ยที่ได้ 5★ + ดินชุ่มนานขึ้น */
+      fishEmulsion: { chanceWatered: { star5: 0.1, star4: 0.25, star3: 0.4 }, soilWetRealHours: 36 },
+    },
   },
   /** ผักที่เก็บแล้วเน่า — มติ 2026-12-10 (docs/14 ข้อ 1.1, docs/15 ข้อ 1) */
   spoilage: {

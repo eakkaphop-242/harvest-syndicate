@@ -57,7 +57,7 @@ export const BALANCE = {
     /** ตัวคูณราคาตามคุณภาพ (ปกติ/เงิน/ทอง) */
     qualityPriceMultiplier: { normal: 1, silver: 1.25, gold: 1.5 },
   },
-  /** ผักที่เก็บแล้วเน่า — มติ 2026-12-10 (docs/14 ข้อ 1.1, docs/15 ข้อ 1) · ช่อง/ราคา/ค่าไฟตู้เย็นยังไม่เคาะ */
+  /** ผักที่เก็บแล้วเน่า — มติ 2026-12-10 (docs/14 ข้อ 1.1, docs/15 ข้อ 1) */
   spoilage: {
     /** ในกระเป๋า: ครบเท่านี้ลดดาว 1 ระดับ */
     dropQualityRealHours: 24,
@@ -74,6 +74,19 @@ export const BALANCE = {
       /** ค่าไฟต่อรอบบิล 24 ชม.จริง เป็นสัดส่วนของมูลค่าของในตู้ (เท่าห้องเย็น C3) */
       electricityRatioPerBill: 0.08,
     },
+  },
+  /** กระเป๋า & คลัง — มติ 2026-12-10 (docs/15 ข้อ 1–2, docs/proposals/demo-m1-and-q14.md ข้อ 2) */
+  storage: {
+    backpack: {
+      startSlots: 12,
+      slotsPerUpgrade: 12,
+      upgradePrices: [3000, 12000],
+      /** ซ้อนได้กี่ชิ้นต่อช่อง · แยกช่องตามดาว/เน่า · ทั้งกองนับเวลาเน่าจากชิ้นที่เก่าที่สุด */
+      stackSize: 30,
+    },
+    /** Silo/Barn นับเป็นชิ้น (แบบ Hay Day) · อัปเกรดด้วยชิ้นส่วน Asymmetric Drop (จำนวนชิ้นส่วน/เพดานยังไม่เคาะ) */
+    silo: { startItems: 50, itemsPerUpgrade: 25 },
+    barn: { startItems: 50, itemsPerUpgrade: 25 },
   },
   /** 1 มหายุค Soft Seasonal Reset (Charter Cycle) = 36 วันจริง (3 ปีในเกม) — มติ A5/Q8 (docs/11) */
   charterCycleRealDays: 36,

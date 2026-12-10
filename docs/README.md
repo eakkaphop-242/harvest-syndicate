@@ -36,6 +36,8 @@
 | 22 | [`22-ai-art-prompt-guide.md`](references/22-ai-art-prompt-guide.md) | บรีฟ AI ทำภาพ concept/mood เท่านั้น (ห้ามเป็น asset ในเกม, ห้ามใส่ชื่อเกมอื่นใน prompt) |
 | 23 | [`23-gemini-asset-brief-pack.md`](references/23-gemini-asset-brief-pack.md) | กติกาภาพที่ล็อกแล้ว (✅ มติ / 🟡 รอ UX) + ให้ Gemini ช่วยทำบรีฟ + ภาพอ้างอิงทีละชิ้น → ทีมวาดเองทุกชิ้น + checklist ตรวจ (Issue template "Art Asset") |
 | 27 | [`27-crop-time-and-price-references.md`](references/27-crop-time-and-price-references.md) | ข้อมูลเวลาโต/ราคา/คุณภาพ/การเน่าของพืชจาก Heartopia, Harvest Moon, Coral Island, Stardew ฯลฯ แปลงเข้าสเกลเรา + ผลการเคาะ (มติอยู่ใน `14` ข้อ 1.1) |
+| **`proposals/`** | | **ข้อเสนอที่รอเจ้าของงานเคาะ (ไม่ใช่มติ — ห้ามใส่ `balance-config.ts` จนกว่าจะเคาะ)** |
+| — | [`proposals/README.md`](proposals/README.md) | สารบัญข้อเสนอ + สถานะ (🟡 รอเคาะ / ✅ เคาะแล้ว / ❌ ไม่เอา) |
 | **งานภาพ (ทีม UX ดูแล)** | | |
 | 05 | [`05-art-controls-ui-spec.md`](05-art-controls-ui-spec.md) | สเปกภาพ การควบคุม UI |
 | — | [`art-direction/index.html`](art-direction/index.html) | Art Direction Board 8 แนวภาพ |

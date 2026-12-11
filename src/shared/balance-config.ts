@@ -136,6 +136,14 @@ export const BALANCE = {
     maxTotalDefenseReductionRatio: 0.65,
   },
   /** ค่าคงที่ระบบประมูล/ยึดทรัพย์ที่เคาะตัวเลขเดี่ยวแล้ว — มติ C4/Q4 (ราคาเปิด 70–80% และค่าปรับเปิดไว้จูนตอนเทส) */
+  /** Stamina (G2/G4) — Design Review #2, มติเจ้าของงาน 2026-12-11 (docs/game-design/16 ข้อ 1.0) */
+  stamina: {
+    max: 100,
+    /** ฟื้นเองแบบ lazy จาก timestamp ฝั่ง Server (เต็มจาก 0 ใน ~6.7 ชม.จริง) */
+    regenPerRealHour: 15,
+    /** ค่าแรงต่อครั้ง (ร่ายขโมยหักตอนเริ่มร่าย) — หว่าน/ใส่ปุ๋ย/เก็บเกี่ยว/คุย NPC = 0 */
+    cost: { till: 2, water: 2, swat: 3, chop: 4, mine: 4, stealCast: 6 },
+  },
   /** ผู้เล่นหายหลายวัน — Design Review #3, มติเจ้าของงาน 2026-12-11 (docs/game-design/03 ข้อ 3.1, docs/core/14) */
   absentPlayer: {
     /** ผ่อนผันบิลค้าง = 72 ชม.จริง (3 รอบบิล / 1 ฤดู) ไม่มีค่าปรับ ไม่ยึด */

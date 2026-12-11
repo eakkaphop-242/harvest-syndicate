@@ -15,6 +15,13 @@
       "when": 1796961686970,
       "tag": "0001_demo_tables_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796962016875,
+      "tag": "0002_world_time",
+      "breakpoints": true
     }
   ]
 }

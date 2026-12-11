@@ -62,14 +62,16 @@
 pnpm install
 cp .env.example .env     # DATABASE_URL, PORT
 pnpm db:up               # เปิด PostgreSQL ผ่าน Docker (ต้องเปิด Docker/OrbStack ก่อน)
-pnpm db:migrate          # สร้างตารางจาก drizzle/ (แก้ schema แล้วรัน pnpm db:generate ก่อน)
-pnpm dev                 # server :2567 + client http://localhost:5173 (dev ต่อ WebSocket ตรงที่ :2567)
+pnpm db:migrate          # (ไม่บังคับ) server รัน migration ให้เองตอนเปิด — แก้ schema แล้วรัน pnpm db:generate ก่อน
+pnpm dev                 # server :2567 + client http://localhost:5173 · ไม่ได้เปิด Docker = ใช้ DB ในหน่วยความจำ (ข้อมูลหายเมื่อปิด)
+                         # ดูเวลาโลก/อากาศ: http://localhost:2567/api/world
 pnpm try:protocol        # (อีกหน้าต่าง) ลองส่งคำสั่งเข้า server จริง ดู ack/คิว/rate limit — ไม่ต้องเปิด DB
-pnpm try:ledger          # ลองสมุดบัญชีเงิน (ledger) — ใช้ DB จริงถ้า db:up+db:migrate แล้ว ไม่งั้นใช้ PGlite ในหน่วยความจำ
+pnpm try:ledger          # ลองสมุดบัญชีเงิน (ledger) — ใช้ DB จริงถ้า db:up แล้ว ไม่งั้นใช้ PGlite ในหน่วยความจำ
+pnpm try:world           # ลองปฏิทิน/อากาศ/scheduler (จำลองปิด server 2 วัน) — ใช้ DB ในหน่วยความจำเสมอ
 pnpm typecheck && pnpm verify-docs   # ก่อนเปิด PR
 ```
 
-> สถานะโค้ดตอนนี้เป็นโครงเริ่มต้น (scaffold) ทดสอบแล้ว: Postgres ขึ้น + migrate ได้ 7 ตาราง (แกนกลาง + Demo), หน้าเกมต่อห้อง `town` ได้ — ยังไม่มีระบบเกมจริง และ server ยังไม่ได้เขียน/อ่าน DB
+> สถานะโค้ดตอนนี้เป็นโครงเริ่มต้น (scaffold) ทดสอบแล้ว: Postgres ขึ้น + migrate ได้ 7 ตาราง (แกนกลาง + Demo), หน้าเกมต่อห้อง `town` ได้ — ยังไม่มีระบบเกมจริง server เปิด DB + migration + เวลาโลก/อากาศ/scheduler ตอนบูต
 
 ---
 

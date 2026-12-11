@@ -1,6 +1,7 @@
 import type { Router } from "express";
 import type { ZodType } from "zod";
 import type { RateLimit } from "./rate-limit.js";
+import type { Job } from "./scheduler.js";
 
 /** Domain ตาม docs/core/00-feature-map.md */
 export type DomainId = "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "I";
@@ -31,4 +32,6 @@ export interface GameModule {
   domain: DomainId;
   routes?: (router: Router) => void;
   messages?: MessageDef<any>[];
+  /** งานตามรอบ (บิล, Bin, อากาศ) — scheduler กลางเรียกให้ ชื่อขึ้นต้นด้วย id โมดูล */
+  jobs?: Job[];
 }

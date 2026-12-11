@@ -1,30 +1,21 @@
 /**
  * ลอง ledger (#41) บนเครื่อง
- *   - มี Docker: `pnpm db:up && pnpm db:migrate` แล้ว `pnpm try:ledger` → ใช้ Postgres จริง (DATABASE_URL)
+ *   - มี Docker: `pnpm db:up` แล้ว `pnpm try:ledger` (migration รันให้เอง) → ใช้ Postgres จริง (DATABASE_URL)
  *   - ไม่มี Docker: `pnpm try:ledger` เฉยๆ → ใช้ Postgres ในหน่วยความจำ (PGlite) อัตโนมัติ
  * สร้างผู้เล่นทดสอบชั่วคราว แล้วลบทิ้งตอนจบ
  */
 import { eq } from "drizzle-orm";
 import { GameError } from "../src/server/core/errors.js";
 import { auditCash, changeCash } from "../src/server/db/ledger.js";
-import { createMemoryDb } from "../src/server/db/memory-db.js";
+import { openDatabase } from "../src/server/db/open.js";
 import { economyLedger, inventoryItems, players } from "../src/server/db/schema/index.js";
 import { withTx } from "../src/server/db/tx.js";
 import type { Database } from "../src/server/db/types.js";
 
-let db: Database;
-let close: () => Promise<void>;
-let where: string;
-try {
-  const real = await import("../src/server/db/index.js");
-  await real.db.execute("select 1 from economy_ledger where idempotency_key is null limit 1" as never);
-  db = real.db as unknown as Database;
-  close = () => real.pool.end();
-  where = "Postgres จริง (DATABASE_URL)";
-} catch {
-  ({ db, close } = await createMemoryDb());
-  where = "Postgres ในหน่วยความจำ (PGlite) — ต่อ DB จริงไม่ได้ หรือยังไม่ได้ pnpm db:migrate";
-}
+const opened = await openDatabase();
+const db: Database = opened.db;
+const close = opened.close;
+const where = opened.kind === "postgres" ? "Postgres จริง (DATABASE_URL)" : "Postgres ในหน่วยความจำ (PGlite) — ต่อ DB จริงไม่ได้";
 console.log(`ใช้: ${where}\n`);
 
 let pass = 0, fail = 0;

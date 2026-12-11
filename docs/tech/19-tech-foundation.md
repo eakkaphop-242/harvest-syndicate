@@ -56,17 +56,19 @@ src/
 └── client/                    # Phaser + Preact (ออกแบบแยก)
 ```
 
-**ตารางที่มีแล้ว:** แกนกลาง `players` (+`shield_until`, `last_seen_at`), `economy_ledger` (+`balance_after`, `ref_type/ref_id`, `idempotency_key UNIQUE`), `telemetry_events` (`db/schema/core.ts`) · Demo `farm_tiles`, `inventory_items`, `market_items`, `theft_events` (`db/schema/demo.ts`, #41 — โครงเท่านั้น ตัวเลขเกมอยู่ `BALANCE`) · เวลาทุกคอลัมน์ `timestamptz` · ตารางของ Domain ใหม่เพิ่มที่ `db/schema/<domain>.ts` พร้อม migration ของ PR ที่เพิ่มโมดูลนั้น
+**ตารางที่มีแล้ว:** แกนกลาง `players` (+`shield_until`, `last_seen_at`), `economy_ledger` (+`balance_after`, `ref_type/ref_id`, `idempotency_key UNIQUE`), `telemetry_events` (`db/schema/core.ts`) · Demo `farm_tiles`, `inventory_items`, `market_items`, `theft_events` (`db/schema/demo.ts`, #41 — โครงเท่านั้น ตัวเลขเกมอยู่ `BALANCE`) · เวลาโลก `world_meta` (epoch ตรง 04:00 ไทย + `world_seed`), `weather_days` (1 แถว/วันจริง), `job_runs(job, period_key)` PK (`db/schema/world.ts`, #40) · เวลาทุกคอลัมน์ `timestamptz` · ตารางของ Domain ใหม่เพิ่มที่ `db/schema/<domain>.ts` พร้อม migration ของ PR ที่เพิ่มโมดูลนั้น
 
 ## 3. วิธีเพิ่มโมดูลของ Domain ใหม่
 
-1. สร้าง `src/server/modules/<id>/index.ts` ส่งออก `GameModule { id, domain, routes?, messages? }` (ดู `modules/world` เป็นแม่แบบ)
+1. สร้าง `src/server/modules/<id>/index.ts` ส่งออก `GameModule { id, domain, routes?, messages?, jobs? }` (ดู `modules/world` เป็นแม่แบบ)
 2. ตรรกะธุรกิจเขียนเป็น **service ล้วน** (ไม่ import Colyseus) ให้ทดสอบได้ — message handler เป็นแค่ตัวเรียก service
 3. message ตั้งชื่อ `<id>.<action>` (เช่น `market.sell`) — เพิ่ม schema ของ `data` ใน `ClientMessages` ของ `src/shared/protocol.ts` แล้วใช้ตัวเดียวกันใน `MessageDef` · ผิดรูปแบบ router ปฏิเสธเอง (`ack {ok:false, code:"invalid_payload"}`) · ปฏิเสธแบบตั้งใจให้โยน `GameError(code)` (เพิ่ม code ใน `AckCode`) · ตัวเลขใน schema ใช้ `uint(max)`/`posInt(max)` เสมอ
-4. **เงินและทรัพย์สิน (มีแล้ว #41):** เขียนใน `withTx(db, async (tx) => …)` (`db/tx.ts` — retry deadlock/serialization และชนกุญแจกันซ้ำ) · เงินเปลี่ยนได้ทางเดียวคือ `changeCash(tx, {playerId, delta, reason, refType?, refId?, idempotencyKey?})` (`db/ledger.ts`) ซึ่งอัปเดตยอด + เขียน ledger ในคำสั่งเดียวกัน · เงินไม่พอ → `GameError("ledger.insufficient_funds")` ทั้ง Tx ยกเลิก · งานตามรอบต้องใส่ `idempotencyKey` เสมอ (รันซ้ำไม่เบิ้ล — ใช้แทนตาราง `idempotency_keys` แยก) · `auditCash()` ตรวจยอด = ผลรวม ledger · เทสต์ใช้ `createMemoryDb()` (PGlite ไม่ต้องเปิด Docker) · **ยังไม่มี:** ตัวบันทึก `telemetry_events`, scheduler (#40)
-5. ตารางใหม่ → `db/schema/<id>.ts` + export ใน `schema/index.ts` + `pnpm db:generate` และ commit ไฟล์ migration
-6. ค่าบาลานซ์ → หัวข้อใหม่ใน `src/shared/balance-config.ts` **เฉพาะค่าที่ทีมเคาะแล้ว** พร้อมคอมเมนต์อ้างเอกสาร
-7. ตามกฎ `AGENTS.md`: อัปเดต Feature Map/README/Open Questions ใน PR เดียวกัน
+4. **เงินและทรัพย์สิน (มีแล้ว #41):** เขียนใน `withTx(db, async (tx) => …)` (`db/tx.ts` — retry deadlock/serialization และชนกุญแจกันซ้ำ) · เงินเปลี่ยนได้ทางเดียวคือ `changeCash(tx, {playerId, delta, reason, refType?, refId?, idempotencyKey?})` (`db/ledger.ts`) ซึ่งอัปเดตยอด + เขียน ledger ในคำสั่งเดียวกัน · เงินไม่พอ → `GameError("ledger.insufficient_funds")` ทั้ง Tx ยกเลิก · งานตามรอบต้องใส่ `idempotencyKey` เสมอ (รันซ้ำไม่เบิ้ล — ใช้แทนตาราง `idempotency_keys` แยก) · `auditCash()` ตรวจยอด = ผลรวม ledger · เทสต์ใช้ `createMemoryDb()` (PGlite ไม่ต้องเปิด Docker) · **ยังไม่มี:** ตัวบันทึก `telemetry_events`
+5. **งานตามรอบ (มีแล้ว #40):** โมดูลประกาศ `jobs: [{ name: "<id>.<งาน>", periodMs, run(tx, period) }]` → scheduler กลาง (`core/scheduler.ts`) tick ทุก `SCHEDULER_TICK_SECONDS` · งวด n เริ่ม epoch + n×periodMs (วันจริง = ตัดรอบ 04:00, Bin 6 ชม. = 04/10/16/22) · ทำทีละงวดใน Tx เดียวกับ INSERT `job_runs` → ซ้ำไม่ได้, ปิด server แล้วไล่งวดที่ตกหล่นครบ, พัง = ลองใหม่ tick หน้า · เงินในงานต้องใช้ `idempotencyKey` ที่มี period
+6. **บูต server:** เปิด DB + migration (`db/open.ts` — dev ต่อไม่ได้ใช้ PGlite แทน, production หยุด) → `initWorld` → scheduler → HTTP/WS · ปฏิทิน/อากาศอ่านจาก `runtime()` · `GET /api/world` = ปฏิทิน + อากาศวันนี้/พรุ่งนี้ + เวลาตัดรอบถัดไป
+7. ตารางใหม่ → `db/schema/<id>.ts` + export ใน `schema/index.ts` + `pnpm db:generate` และ commit ไฟล์ migration
+8. ค่าบาลานซ์ → หัวข้อใหม่ใน `src/shared/balance-config.ts` **เฉพาะค่าที่ทีมเคาะแล้ว** พร้อมคอมเมนต์อ้างเอกสาร
+9. ตามกฎ `AGENTS.md`: อัปเดต Feature Map/README/Open Questions ใน PR เดียวกัน
 
 **ข้อห้ามข้ามโมดูล:** โมดูลไม่ import โมดูลอื่นตรงๆ ให้เรียกผ่านฟังก์ชันที่ export จาก `index.ts` ของโมดูลนั้น (จุดเชื่อมข้าม Domain ดูที่ [`13-domain-dependency-matrix.md`](../core/13-domain-dependency-matrix.md))
 

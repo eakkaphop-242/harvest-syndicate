@@ -12,8 +12,12 @@ export function registerModule(m: GameModule) {
     if (seen.has(msg.name)) throw new Error(`duplicate message: ${msg.name}`);
     seen.add(msg.name);
   }
+  for (const j of m.jobs ?? []) {
+    if (!j.name.startsWith(`${m.id}.`)) throw new Error(`job "${j.name}" must start with "${m.id}."`);
+  }
   modules.push(m);
 }
 
 export const allModules = (): readonly GameModule[] => modules;
 export const allMessages = (): MessageDef[] => modules.flatMap((m) => m.messages ?? []);
+export const allJobs = () => modules.flatMap((m) => m.jobs ?? []);

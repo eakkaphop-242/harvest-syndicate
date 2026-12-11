@@ -36,7 +36,7 @@ export interface FarmDeps {
   enabledFertilizers?: readonly FertilizerKind[];
   /** ขั้นกระเป๋า — ยังไม่มีระบบอัปเกรด (#77) ทุกคนใช้ขั้นเริ่มต้น */
   backpackLevel?: (playerId: number) => number;
-  /** โบนัส 5★ จากทักษะ (E1 ยังไม่เคาะ/ยังไม่มีระบบ) */
+  /** โบนัส 5★ จากทักษะ (ยังไม่มีระบบ E1) — ค่าที่ทักษะเต็มเคาะแล้ว 2026-12-11 อยู่ที่ BALANCE.crops.skillStarBonusAtMax (5★ +4 จุด · 2★ +10 จุด) ต้องคูณ เลเวล÷สูงสุด · การต่อ 2★ เข้า rollHarvest ทำตอน #52 */
   skillStar5Bonus?: (playerId: number) => number;
 }
 

@@ -31,9 +31,15 @@ export const EXTRA_COLORS: Rgb[] = [
 export type Ramp = Rgb[];
 export type GroundPalette = Record<string, Ramp>;
 
-export function parseGround(json: { materials: Record<string, string[]> }): GroundPalette {
+export const SEASONS = ["spring", "summer", "fall", "winter"] as const;
+export type Season = (typeof SEASONS)[number];
+type GroundJson = { materials: Record<string, string[]>; seasons?: Partial<Record<Season, Record<string, string[]>>> };
+
+/** palette ของฤดู = materials (ใบไม้ผลิ) ทับด้วย seasons[ฤดู] เฉพาะวัสดุที่เปลี่ยน → ทุกฤดูได้ช่องเลขเดียวกัน สลับภาพได้เลย */
+export function parseGround(json: GroundJson, season: Season = "spring"): GroundPalette {
   const out: GroundPalette = {};
-  for (const [k, list] of Object.entries(json.materials)) {
+  const merged = { ...json.materials, ...(json.seasons?.[season] ?? {}) };
+  for (const [k, list] of Object.entries(merged)) {
     out[k] = list.map((h) => {
       const m = /^#?([0-9a-f]{6})$/i.exec(h.trim());
       if (!m) throw new Error(`สีไม่ถูกต้อง ${k}: ${h}`);

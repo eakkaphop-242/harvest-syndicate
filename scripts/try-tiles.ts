@@ -1,8 +1,9 @@
 /** pnpm try:tiles — ตรวจตัวสร้างพื้น (ไม่เขียนไฟล์) */
 import { readFileSync } from "node:fs";
-import { CORNER_SETS, EXTRA_COLORS, FRAMES, PAIRS, T, TERRAINS, buildTileset, field, parseGround, sheet, tsj, type Terrain } from "./lib/tiles.js";
+import { CORNER_SETS, EXTRA_COLORS, FRAMES, PAIRS, SEASONS, T, TERRAINS, buildTileset, field, parseGround, sheet, tsj, type Terrain } from "./lib/tiles.js";
 
-const pal = parseGround(JSON.parse(readFileSync("art/ground.json", "utf8")));
+const json = JSON.parse(readFileSync("art/ground.json", "utf8"));
+const pal = parseGround(json);
 const tiles = buildTileset(pal);
 let fail = 0;
 const check = (name: string, ok: boolean, info = "") => {
@@ -83,6 +84,14 @@ check("ทะเลขยับ 4 เฟรม ไม่ซ้ำกัน", sea
 // 8. ดินพรวนมุมโปร่ง (วางทับพื้นได้)
 const till = tiles.find((t) => t.name === "tilled")!.img;
 check("ดินพรวนมุมโปร่ง", till.data[3] === 0 && till.data[(T * 16 + 16) * 4 + 3] === 255);
+
+// 9. ทุกฤดูมีช่องเท่ากัน ชื่อตรงกันทุกช่อง (แมพใช้เลขเดียวกัน) และฤดูหนาวสีต่างจากใบไม้ผลิ
+const names = tiles.map((t) => t.name).join("|");
+let seasonOk = true;
+for (const s of SEASONS.slice(1)) if (buildTileset(parseGround(json, s)).map((t) => t.name).join("|") !== names) seasonOk = false;
+check("4 ฤดูใช้เลขช่องเดียวกัน", seasonOk);
+const winter = buildTileset(parseGround(json, "winter"));
+check("ฤดูหนาวพื้นหญ้าเปลี่ยนสี", Buffer.compare(Buffer.from(winter[0].img.data), Buffer.from(tiles[0].img.data)) !== 0);
 
 console.log(fail ? `\n${fail} ข้อไม่ผ่าน` : `\nผ่านทั้งหมด · ${tiles.length} ช่อง · พื้น ${TERRAINS.length} ชนิด (${(TERRAINS as readonly Terrain[]).join(", ")}) + ดินพรวน/เปียก`);
 process.exit(fail ? 1 : 0);

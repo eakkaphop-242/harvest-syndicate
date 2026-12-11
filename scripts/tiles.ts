@@ -7,18 +7,26 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import sharp from "sharp";
 import { readImage, writePng } from "./lib/image-io.js";
 import { preview, type Rgba } from "./lib/pixelize.js";
-import { FRAMES, FRAME_MS, T, blank, blit, buildTileset, parseGround, resolveCell, sheet, tsj, type Terrain, type TileInfo } from "./lib/tiles.js";
+import { FRAMES, FRAME_MS, SEASONS, T, blank, blit, buildTileset, parseGround, resolveCell, sheet, tsj, type Terrain, type TileInfo } from "./lib/tiles.js";
 
 const PALETTE = "art/ground.json";
 const OUT = "public/game/tiles";
 const INBOX = "art/inbox";
 
-const pal = parseGround(JSON.parse(readFileSync(PALETTE, "utf8")));
+const json = JSON.parse(readFileSync(PALETTE, "utf8"));
+const pal = parseGround(json);
 const tiles = buildTileset(pal);
 mkdirSync(OUT, { recursive: true });
 await writePng(`${OUT}/ground.png`, sheet(tiles));
 writeFileSync(`${OUT}/ground.tsj`, JSON.stringify(tsj(tiles, pal, "ground.png"), null, 1) + "\n");
 await writePng(`${INBOX}/ground-sheet-4x.png`, preview(sheet(tiles), 4, T));
+// ฤดูอื่น: ช่องเลขเดียวกันทุกช่อง (แมพไม่ต้องแก้) — client สลับภาพ ground-<ฤดู>.png ตามฤดู
+const seasonTiles: Record<string, TileInfo[]> = { spring: tiles };
+for (const s of SEASONS.slice(1)) {
+  seasonTiles[s] = buildTileset(parseGround(json, s));
+  if (seasonTiles[s].length !== tiles.length) throw new Error(`${s}: จำนวนช่องไม่เท่าใบไม้ผลิ`);
+  await writePng(`${OUT}/ground-${s}.png`, sheet(seasonTiles[s]));
+}
 
 // ---------- ฉากตัวอย่าง 24×18 ช่อง ----------
 const W = 24, H = 18;
@@ -33,7 +41,7 @@ function corner(i: number, j: number): Terrain {
   if ((i === 4 || i === 5) && j >= 6 && j <= 9) return "path";
   return "grass";
 }
-async function scene(frame: number, sprites: { img: Rgba; x: number; y: number; sx?: number; sw?: number; sh?: number }[]) {
+async function scene(tiles: TileInfo[], frame: number, sprites: { img: Rgba; x: number; y: number; sx?: number; sw?: number; sh?: number }[]) {
   const img = blank(W * T, H * T);
   for (let j = 0; j < H; j++)
     for (let i = 0; i < W; i++) {
@@ -65,7 +73,8 @@ const house = `${INBOX}/house-224x160.png`;
 if (existsSync(house)) sprites.push({ img: await readImage(house), x: 1 * T, y: 1 * T });
 
 const frames: Rgba[] = [];
-for (let f = 0; f < FRAMES; f++) frames.push(await scene(f, sprites));
+for (let f = 0; f < FRAMES; f++) frames.push(await scene(tiles, f, sprites));
+for (const s of SEASONS.slice(1)) await writePng(`${INBOX}/ground-scene-${s}.png`, preview(await scene(seasonTiles[s], 0, sprites), 2, W * T));
 await writePng(`${INBOX}/ground-scene.png`, preview(frames[0], 2, W * T));
 const big = frames.map((f) => preview(f, 2, W * T));
 const strip = Buffer.concat(big.map((f) => Buffer.from(f.data)));
@@ -75,4 +84,5 @@ await sharp(strip, { raw: { width: big[0].w, height: big[0].h * FRAMES, channels
 
 const anim = tiles.filter((t) => t.anim).length;
 console.log(`ground.png: ${tiles.length} ช่อง (${anim} ช่องขยับ ${FRAMES} เฟรม) · ${OUT}/ground.tsj`);
+console.log(`ฤดูอื่น: ${SEASONS.slice(1).map((s) => `${OUT}/ground-${s}.png`).join(" · ")} (ช่องเลขเดียวกัน)`);
 console.log(`ดูภาพ: ${INBOX}/ground-sheet-4x.png · ${INBOX}/ground-scene.png · ${INBOX}/ground-scene.gif`);

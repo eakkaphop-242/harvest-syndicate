@@ -1,40 +1,48 @@
 import { Room, Client } from "@colyseus/core";
-import { Schema, MapSchema, type } from "@colyseus/schema";
-import { MoveInput } from "../../shared/schemas.js";
+import { LegacyMoveInput, ServerMessages, type Ack } from "../../shared/protocol.js";
+import { TownState, PlayerState } from "../../shared/state.js";
+import { config } from "../core/config.js";
+import { CommandQueue } from "../core/command-queue.js";
+import { createDispatcher } from "../core/dispatch.js";
+import type { MessageContext } from "../core/module.js";
+import { RateLimiter } from "../core/rate-limit.js";
 import { allMessages } from "../core/registry.js";
 
-export class PlayerState extends Schema {
-  @type("number") x = 0;
-  @type("number") y = 0;
-}
-export class TownState extends Schema {
-  @type({ map: PlayerState }) players = new MapSchema<PlayerState>();
-}
+// คิวและ limiter ใช้ร่วมทุกห้อง — ผู้เล่นคนเดียวมีคิวเดียวแม้เปิดหลายห้อง/แท็บ
+// สร้างตอนห้องแรกเปิด (หลัง registerAllModules) ไม่ใช่ตอน import
+let shared: ReturnType<typeof createDispatcher> | undefined;
+const dispatcher = () =>
+  (shared ??= createDispatcher(allMessages(), {
+    queue: new CommandQueue(config.CMD_QUEUE_MAX),
+    globalLimiter: new RateLimiter({ ratePerSec: config.CMD_RATE_PER_SEC, burst: config.CMD_BURST }),
+  }));
 
 export class TownRoom extends Room<{ state: TownState }> {
   state = new TownState();
   patchRate = 50; // 20 Hz
 
-  onCreate() {
-    this.onMessage("move", (client, raw) => {
-      const parsed = MoveInput.safeParse(raw);
-      const p = this.state.players.get(client.sessionId);
-      if (parsed.success && p) { p.x = parsed.data.x; p.y = parsed.data.y; } // TODO: server-authoritative (ดู docs/19 หัวข้อ 5)
-    });
-    // message ของโมดูล Domain ทั้งหมดเข้ามาทางทางเดียว: validate ด้วย Zod แล้วส่งให้ handler
-    for (const def of allMessages()) {
-      this.onMessage(def.name, async (client, raw) => {
-        const parsed = def.schema.safeParse(raw);
-        if (!parsed.success) { client.send("ack", { name: def.name, ok: false, error: "invalid_payload" }); return; }
-        try {
-          await def.handler({ sessionId: client.sessionId, playerId: null }, parsed.data);
-          client.send("ack", { name: def.name, ok: true });
-        } catch (e) {
-          client.send("ack", { name: def.name, ok: false, error: e instanceof Error ? e.message : "error" });
-        }
-      });
-    }
+  private ctx(client: Client): MessageContext {
+    return { sessionId: client.sessionId, playerId: null }; // TODO: ผูกบัญชีหลังทำ auth (docs/tech/19 หัวข้อ 5 ข้อ 2)
   }
+
+  onCreate() {
+    // ของเก่า: client ส่งตำแหน่งเอง — รอ issue เดินแบบ server ตัดสิน (ไม่ผ่านคิว/ไม่มี ack เพราะส่งทุกเฟรม)
+    this.onMessage("move", (client, raw) => {
+      const parsed = LegacyMoveInput.safeParse(raw);
+      const p = this.state.players.get(client.sessionId);
+      if (parsed.success && p) { p.x = parsed.data.x; p.y = parsed.data.y; }
+    });
+
+    // message ของโมดูลทั้งหมด (และชื่อที่ไม่รู้จัก) เข้าทางเดียวกัน → ตอบ ack เสมอ
+    this.onMessage("*", async (client, type, raw) => {
+      const ack: Ack = await dispatcher().dispatch(String(type), this.ctx(client), raw);
+      client.send(ServerMessages.ack, ack);
+    });
+  }
+
   onJoin(client: Client) { this.state.players.set(client.sessionId, new PlayerState()); }
-  onLeave(client: Client) { this.state.players.delete(client.sessionId); }
+  onLeave(client: Client) {
+    this.state.players.delete(client.sessionId);
+    dispatcher().forget(this.ctx(client));
+  }
 }

@@ -17,7 +17,7 @@ app.use("/api", api);
 app.use(express.static(path.resolve("dist/client")));
 
 const httpServer = createServer(app);
-const gameServer = new Server({ transport: new WebSocketTransport({ server: httpServer }) });
+const gameServer = new Server({ transport: new WebSocketTransport({ server: httpServer, maxPayload: config.WS_MAX_PAYLOAD_BYTES }) });
 gameServer.define("town", TownRoom);
 
 await gameServer.listen(config.PORT);

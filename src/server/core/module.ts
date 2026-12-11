@@ -1,5 +1,6 @@
 import type { Router } from "express";
 import type { ZodType } from "zod";
+import type { RateLimit } from "./rate-limit.js";
 
 /** Domain ตาม docs/core/00-feature-map.md */
 export type DomainId = "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "I";
@@ -10,9 +11,13 @@ export interface MessageContext {
 }
 
 export interface MessageDef<T = unknown> {
-  /** ชื่อ message ขึ้นต้นด้วย id ของโมดูล เช่น "farming.plant" */
+  /** ชื่อ message ขึ้นต้นด้วย id ของโมดูล เช่น "farming.plant" — ต้องมีใน `ClientMessages` (src/shared/protocol.ts) */
   name: string;
+  /** schema ของ `data` (ใช้ตัวเดียวกับใน `ClientMessages`) — ซอง `{reqId, data}` router ครอบให้เอง */
   schema: ZodType<T>;
+  /** จำกัดถี่เฉพาะ message นี้ต่อผู้เล่น (เพิ่มจากเพดานรวม) เช่น `npc.talk` — ค่าต้องมาจากที่ทีมเคาะ */
+  rateLimit?: RateLimit;
+  /** โยน `GameError(code)` เพื่อปฏิเสธ · error อื่นกลายเป็น `internal_error` */
   handler: (ctx: MessageContext, payload: T) => void | Promise<void>;
 }
 

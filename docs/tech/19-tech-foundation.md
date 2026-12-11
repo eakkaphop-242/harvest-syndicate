@@ -39,7 +39,7 @@
 
 ```text
 src/
-├── shared/                    # ใช้ร่วม Client/Server: balance-config.ts, schemas.ts (Zod, Ack)
+├── shared/                    # ใช้ร่วม Client/Server: balance-config.ts, protocol.ts (message + Zod + Ack), state.ts (Colyseus state)
 ├── server/
 │   ├── index.ts               # bootstrap: โหลดโมดูล → mount routes → Colyseus
 │   ├── rooms/TownRoom.ts      # Room กลาง: ผูก message ของทุกโมดูลเข้า router เดียว (validate Zod + ack)
@@ -62,7 +62,7 @@ src/
 
 1. สร้าง `src/server/modules/<id>/index.ts` ส่งออก `GameModule { id, domain, routes?, messages? }` (ดู `modules/world` เป็นแม่แบบ)
 2. ตรรกะธุรกิจเขียนเป็น **service ล้วน** (ไม่ import Colyseus) ให้ทดสอบได้ — message handler เป็นแค่ตัวเรียก service
-3. message ตั้งชื่อ `<id>.<action>` (เช่น `market.sell`) พร้อม Zod schema; ผิดรูปแบบ router ปฏิเสธเอง (`ack {ok:false, error:"invalid_payload"}`)
+3. message ตั้งชื่อ `<id>.<action>` (เช่น `market.sell`) — เพิ่ม schema ของ `data` ใน `ClientMessages` ของ `src/shared/protocol.ts` แล้วใช้ตัวเดียวกันใน `MessageDef` · ผิดรูปแบบ router ปฏิเสธเอง (`ack {ok:false, code:"invalid_payload"}`) · ปฏิเสธแบบตั้งใจให้โยน `GameError(code)` (เพิ่ม code ใน `AckCode`) · ตัวเลขใน schema ใช้ `uint(max)`/`posInt(max)` เสมอ
 4. **เพิ่มเมื่อมีโมดูลแรกที่ใช้จริง (ยังไม่สร้างไว้ล่วงหน้า):** ตัวช่วยทรานแซกชัน `withTx` (retry deadlock), ตัวบันทึก `economy_ledger`/`telemetry_events`, scheduler งานตามรอบ 24 ชม.จริงที่ idempotent และไล่รอบที่ตกหล่นหลัง restart, ตารางกันคำสั่งเงินซ้ำ (`idempotency_keys`) — กติกา: เงิน/ของ/ที่ดินต้องเปลี่ยนใน Tx เดียวพร้อมแถว ledger
 5. ตารางใหม่ → `db/schema/<id>.ts` + export ใน `schema/index.ts` + `pnpm db:generate` และ commit ไฟล์ migration
 6. ค่าบาลานซ์ → หัวข้อใหม่ใน `src/shared/balance-config.ts` **เฉพาะค่าที่ทีมเคาะแล้ว** พร้อมคอมเมนต์อ้างเอกสาร
@@ -72,7 +72,8 @@ src/
 
 ## 4. Protocol กลาง (สัญญาที่ FE ใช้)
 
-- **Realtime (Colyseus):** Client→Server `<module>.<action>` + payload (Zod); Server→Client `ack {name, ok, error?}` ทุกคำสั่ง + State patch 20 Hz + event ต่อโมดูล
+- **Realtime (Colyseus):** Client→Server `<module>.<action>` + ซอง `{reqId, data}` (Zod, ห้ามฟิลด์เกิน); Server→Client `ack {reqId, name, ok, code?}` ทุกคำสั่ง (รวมชื่อที่ไม่รู้จัก → `unknown_message`) — `code` เป็น enum `AckCode` ไม่มีข้อความ error ดิบ + State patch 20 Hz + event ต่อโมดูล — ทั้งหมดอยู่ใน [`src/shared/protocol.ts`](../../src/shared/protocol.ts), state class ใน [`src/shared/state.ts`](../../src/shared/state.ts)
+- **ทางเข้าเดียว** `src/server/core/dispatch.ts`: rate limit รวมต่อผู้เล่น → ตรวจซอง/Zod → rate limit ต่อ message (`MessageDef.rateLimit` เช่น `npc.talk`) → **คิวต่อผู้เล่น ทำทีละคำสั่ง** (เต็ม → `busy`) → handler → ack · ขนาด payload จำกัดที่ WebSocket (`maxPayload`) · ขีดจำกัดทางเทคนิคตั้งใน env (`WS_MAX_PAYLOAD_BYTES`, `CMD_RATE_PER_SEC`, `CMD_BURST`, `CMD_QUEUE_MAX`) `[จูน]`
 - **REST `/api/*`:** แต่ละโมดูล mount route ผ่าน `routes(router)` (ตอนนี้มี `GET /api/world`)
 - ชนิดข้อมูลทุกตัวนิยามด้วย Zod ใน `src/shared` ใช้ร่วมสองฝั่ง
 - **เดิน:** Client ส่งทิศทาง ไม่ส่งตำแหน่ง (ตอนนี้ `TownRoom` ยังเชื่อตำแหน่ง client — เป็นงานค้างข้อแรกด้านล่าง)
@@ -96,7 +97,7 @@ src/
 
 1. เดินแบบ server-authoritative + collision grid จาก Tiled `.tmj`
 2. Auth: **Google Login** (มติข้อ 0.4) ผูก `playerId` ใน `MessageContext` + ลบตัวละครตามข้อ 0.5 (เกณฑ์กัน Alt `BALANCE.antiAlt` เลื่อนไปหลัง MVP)
-3. Rate limit ต่อ socket/บัญชี + จำกัดขนาด payload
+3. ~~Rate limit ต่อ socket/บัญชี + จำกัดขนาด payload~~ ✅ #39 (ต่อ session ตอนนี้ — เปลี่ยนเป็นต่อบัญชีอัตโนมัติเมื่อมี auth เพราะ key ใช้ `playerId` ก่อน)
 4. สคริปต์รายงาน Meta รายสัปดาห์ (`scripts/weekly-meta.sql`) จาก `economy_ledger`/`telemetry_events`
 5. ชุดทดสอบ service (Vitest) + CI รัน `typecheck` และ `verify-docs`
 6. FE: โครง scene/UI + client ของ protocol กลาง (ออกแบบหลังเอกสารนี้)

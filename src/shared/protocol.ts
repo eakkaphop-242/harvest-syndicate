@@ -55,10 +55,15 @@ export const ServerMessages = { ack: "ack" } as const;
 
 /**
  * ทะเบียน message จาก client: ชื่อ → schema ของ `data`
- * ยังว่างเพราะยังไม่มีโมดูลที่รับคำสั่ง — โมดูลแรก (movement/farming) เพิ่มที่นี่
+ * ตอนนี้มีแค่ `dev.*` (ไว้ลองบนเครื่อง) — โมดูลจริงตัวแรก (movement/farming) เพิ่มที่นี่
  * ตัวอย่าง: `"farming.till": z.object({ tx: uint(MAP_MAX), ty: uint(MAP_MAX) })`
  */
-export const ClientMessages = {} satisfies Record<string, z.ZodType>;
+export const ClientMessages = {
+  // --- dev เท่านั้น (ปิดเมื่อ NODE_ENV=production) — ใช้ลอง protocol บนเครื่อง: `pnpm try:protocol` ---
+  "dev.echo": z.object({ n: uint(1000) }).strict(),
+  "dev.fail": z.object({}).strict(),
+  "dev.spend": z.object({ amount: posInt(1000) }).strict(),
+} satisfies Record<string, z.ZodType>;
 export type ClientMessageName = keyof typeof ClientMessages;
 
 /** ชื่อ message ต้องเป็น `<module>.<action>` ตัวพิมพ์เล็ก */

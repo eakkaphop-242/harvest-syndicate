@@ -45,3 +45,17 @@ export const telemetryEvents = pgTable("telemetry_events", {
   payload: jsonb("payload"),
   createdAt: tstz("created_at").notNull().defaultNow(),
 }, (t) => [index("telemetry_type_idx").on(t.type, t.createdAt)]);
+
+/**
+ * เหตุการณ์ที่ผู้เล่นควรรู้ (ใช้ทำ Absence Summary ตอนล็อกอิน — docs/game-design/03 ข้อ 3.1)
+ * kind เช่น "bin.sold", "bill.paid", "bill.lateFee", "bill.seized", "bill.warn" · การถูกขโมยอ่านจาก theft_events
+ */
+export const playerEvents = pgTable("player_events", {
+  id: serial("id").primaryKey(),
+  playerId: integer("player_id").notNull().references(() => players.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  /** เงินที่เกี่ยวข้อง (+ ได้ / − เสีย) */
+  amount: bigint("amount", { mode: "number" }).notNull().default(0),
+  payload: jsonb("payload"),
+  createdAt: tstz("created_at").notNull().defaultNow(),
+}, (t) => [index("player_events_player_time_idx").on(t.playerId, t.createdAt)]);

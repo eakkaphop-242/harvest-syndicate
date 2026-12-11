@@ -118,6 +118,13 @@ export const BALANCE = {
   actions: { rangeTiles: 1, cooldownSeconds: 0.5 },
   /** รอบตัดจ่ายกระเช้าขายของหน้าบ้าน (Shipping Bin Staggered Cutoff) = ทุก 6 ชม.จริง — มติ B4 (docs/15, docs/17) */
   shippingBinCutoffHours: 6,
+  /** Shipping Bin — มติ B4/Q3 (docs/15 ข้อ 2, docs/17 ข้อ 1.1 + §C) */
+  shippingBin: {
+    /** ค่าสะดวก (Convenience Fee) หักจากยอดขายผ่าน Bin */
+    feeRatio: 0.1,
+    /** ของต้องอยู่ใน Bin อย่างน้อยกี่วันเกมก่อนเข้ารอบตัด (กันโยนปุ๊บตัดปั๊บหนีโจร) */
+    minDwellGameDays: 1,
+  },
   /** จำนวนวันจริงที่ไม่ออนไลน์ก่อนย้ายแปลงเข้าคลังสำรอง (Archive) อัตโนมัติ — มติ B6 (docs/15) */
   inactiveArchiveDays: 14,
   /** Authoritative Colyseus Room Tick Rate (Hz) — G1 (docs/12) */

@@ -8,6 +8,7 @@
     "try:protocol": "tsx scripts/try-protocol.ts",
     "try:ledger": "tsx scripts/try-ledger.ts",
     "try:world": "tsx scripts/try-world.ts",
+    "try:jobs": "tsx scripts/try-jobs.ts",
     "build": "vite build && tsc -p tsconfig.server.json",
     "start": "NODE_ENV=production node dist/server/index.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",

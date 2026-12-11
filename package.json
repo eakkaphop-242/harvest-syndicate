@@ -8,10 +8,15 @@
     "build": "vite build && tsc -p tsconfig.server.json",
     "start": "node dist/server/index.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "db:up": "docker compose up -d db",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "verify-docs": "python3 .agents/skills/spec-and-feature-sync/scripts/verify-docs.py"
+    "verify-docs": "python3 .agents/skills/spec-and-feature-sync/scripts/verify-docs.py",
+    "db:check": "drizzle-kit check",
+    "check": "pnpm -s typecheck && pnpm -s test && pnpm -s verify-docs && pnpm -s db:check",
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
     "@colyseus/core": "^0.18.30",
@@ -34,7 +39,8 @@
     "drizzle-kit": "^0.31.0",
     "tsx": "^4.19.0",
     "typescript": "^5.7.0",
-    "vite": "^7.0.0"
+    "vite": "^7.0.0",
+    "vitest": "3.2.4"
   },
   "pnpm": {
     "overrides": {

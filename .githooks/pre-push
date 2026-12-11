@@ -1,0 +1,8 @@
+#!/bin/sh
+# Git LFS (เดิมอยู่ใน .git/hooks — ต้องเรียกต่อเพราะ core.hooksPath ชี้มาที่นี่แล้ว)
+if command -v git-lfs >/dev/null 2>&1; then
+  git lfs pre-push "$@" || exit $?
+fi
+# ตรวจก่อน push (#42 — แทน GitHub Actions ที่ใช้ไม่ได้): typecheck + vitest + verify-docs + drizzle-kit check
+# ข้ามชั่วคราวได้ด้วย `git push --no-verify` (ต้องบอกเหตุผลใน PR)
+pnpm -s check

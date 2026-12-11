@@ -27,10 +27,12 @@
 3. **ตรวจความตรงกันของเอกสาร:**
    - หากเพิ่ม/แก้ฟีเจอร์หรือสถานะใน `docs/core/00-feature-map.md` ต้องอัปเดตจำนวนรวมใน `docs/core/28-project-status-and-decision-log.md` ให้ตรงกัน (Skill `spec-and-feature-sync`)
    - **ถ้า PR นี้เคาะ/ตัดสินใจอะไร** (ปิด Open Question, เปลี่ยนตัวเลขหรือกติกา, เพิ่ม-ตัดฟีเจอร์, เปลี่ยน Tech Stack, เพิ่มไฟล์ `docs/`) ต้องแก้ใน PR เดียวกัน: เอกสารระบบนั้น + `docs/core/14` (ตัวเลข) + `docs/core/28` (เกต/สถานะ Open Questions/Milestone/ประกาศมติ) + `docs/README.md` (ถ้าเพิ่มไฟล์) · **README เป็นหน้าภาพรวม + ลิงก์เท่านั้น ห้ามใส่เนื้อหางาน**
-   - รันคำสั่งตรวจสอบก่อน Push เสมอ:
+   - รันคำสั่งตรวจสอบก่อน Push เสมอ (GitHub Actions ใช้ไม่ได้ — บัญชีติด billing lock จึงตรวจในเครื่องแทน):
      ```bash
-     python3 .agents/skills/spec-and-feature-sync/scripts/verify-docs.py
+     pnpm check   # typecheck + vitest + verify-docs + drizzle-kit check
      ```
+     `pnpm install` ตั้ง `core.hooksPath=.githooks` ให้อัตโนมัติ → `git push` รัน `pnpm check` ก่อนทุกครั้ง (ข้ามได้ด้วย `--no-verify` ต้องบอกเหตุผลใน PR)
+   - **เทส:** ไฟล์ `*.test.ts` วางข้างไฟล์ที่ทดสอบใน `src/` · ฟังก์ชันที่เกี่ยวกับเวลาให้รับ `now` เป็นพารามิเตอร์ · `pnpm test:watch` ตอนเขียน
 4. **Push Branch แล้วเปิด PR เข้า `main`:**
    - กรอกรายละเอียดให้ครบตาม [`.github/pull_request_template.md`](.github/pull_request_template.md) และรอ Review ก่อน Merge
 

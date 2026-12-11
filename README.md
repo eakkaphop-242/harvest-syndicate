@@ -65,10 +65,11 @@ pnpm db:up               # เปิด PostgreSQL ผ่าน Docker (ต้�
 pnpm db:migrate          # สร้างตารางจาก drizzle/ (แก้ schema แล้วรัน pnpm db:generate ก่อน)
 pnpm dev                 # server :2567 + client http://localhost:5173 (dev ต่อ WebSocket ตรงที่ :2567)
 pnpm try:protocol        # (อีกหน้าต่าง) ลองส่งคำสั่งเข้า server จริง ดู ack/คิว/rate limit — ไม่ต้องเปิด DB
+pnpm try:ledger          # ลองสมุดบัญชีเงิน (ledger) — ใช้ DB จริงถ้า db:up+db:migrate แล้ว ไม่งั้นใช้ PGlite ในหน่วยความจำ
 pnpm typecheck && pnpm verify-docs   # ก่อนเปิด PR
 ```
 
-> สถานะโค้ดตอนนี้เป็นโครงเริ่มต้น (scaffold) ทดสอบแล้ว: Postgres ขึ้น + migrate ได้ 3 ตาราง, หน้าเกมต่อห้อง `town` ได้ — ยังไม่มีระบบเกมจริง และ server ยังไม่ได้เขียน/อ่าน DB
+> สถานะโค้ดตอนนี้เป็นโครงเริ่มต้น (scaffold) ทดสอบแล้ว: Postgres ขึ้น + migrate ได้ 7 ตาราง (แกนกลาง + Demo), หน้าเกมต่อห้อง `town` ได้ — ยังไม่มีระบบเกมจริง และ server ยังไม่ได้เขียน/อ่าน DB
 
 ---
 

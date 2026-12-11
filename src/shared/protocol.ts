@@ -36,6 +36,7 @@ export const AckCode = z.enum([
   "busy", //              คิวคำสั่งของผู้เล่นคนนี้เต็ม
   "not_allowed", //       ทำไม่ได้ในสถานะนี้ (ใช้ทั่วไป)
   "internal_error", //    server พัง — รายละเอียดอยู่ใน log ฝั่ง server เท่านั้น
+  "ledger.insufficient_funds", // เงินไม่พอ (db/ledger.ts)
 ]);
 export type AckCode = z.infer<typeof AckCode>;
 

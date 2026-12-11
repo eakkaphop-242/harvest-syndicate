@@ -8,6 +8,13 @@
       "when": 1796814292898,
       "tag": "0000_legal_peter_parker",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796961686970,
+      "tag": "0001_demo_tables_ledger",
+      "breakpoints": true
     }
   ]
 }

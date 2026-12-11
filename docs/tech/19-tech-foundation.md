@@ -56,14 +56,14 @@ src/
 └── client/                    # Phaser + Preact (ออกแบบแยก)
 ```
 
-**ตารางแกนกลาง (มีแล้ว):** `players`, `economy_ledger`, `telemetry_events` — ตารางของ Domain เพิ่มที่ `db/schema/<domain>.ts` พร้อม migration ของ PR ที่เพิ่มโมดูลนั้น
+**ตารางที่มีแล้ว:** แกนกลาง `players` (+`shield_until`, `last_seen_at`), `economy_ledger` (+`balance_after`, `ref_type/ref_id`, `idempotency_key UNIQUE`), `telemetry_events` (`db/schema/core.ts`) · Demo `farm_tiles`, `inventory_items`, `market_items`, `theft_events` (`db/schema/demo.ts`, #41 — โครงเท่านั้น ตัวเลขเกมอยู่ `BALANCE`) · เวลาทุกคอลัมน์ `timestamptz` · ตารางของ Domain ใหม่เพิ่มที่ `db/schema/<domain>.ts` พร้อม migration ของ PR ที่เพิ่มโมดูลนั้น
 
 ## 3. วิธีเพิ่มโมดูลของ Domain ใหม่
 
 1. สร้าง `src/server/modules/<id>/index.ts` ส่งออก `GameModule { id, domain, routes?, messages? }` (ดู `modules/world` เป็นแม่แบบ)
 2. ตรรกะธุรกิจเขียนเป็น **service ล้วน** (ไม่ import Colyseus) ให้ทดสอบได้ — message handler เป็นแค่ตัวเรียก service
 3. message ตั้งชื่อ `<id>.<action>` (เช่น `market.sell`) — เพิ่ม schema ของ `data` ใน `ClientMessages` ของ `src/shared/protocol.ts` แล้วใช้ตัวเดียวกันใน `MessageDef` · ผิดรูปแบบ router ปฏิเสธเอง (`ack {ok:false, code:"invalid_payload"}`) · ปฏิเสธแบบตั้งใจให้โยน `GameError(code)` (เพิ่ม code ใน `AckCode`) · ตัวเลขใน schema ใช้ `uint(max)`/`posInt(max)` เสมอ
-4. **เพิ่มเมื่อมีโมดูลแรกที่ใช้จริง (ยังไม่สร้างไว้ล่วงหน้า):** ตัวช่วยทรานแซกชัน `withTx` (retry deadlock), ตัวบันทึก `economy_ledger`/`telemetry_events`, scheduler งานตามรอบ 24 ชม.จริงที่ idempotent และไล่รอบที่ตกหล่นหลัง restart, ตารางกันคำสั่งเงินซ้ำ (`idempotency_keys`) — กติกา: เงิน/ของ/ที่ดินต้องเปลี่ยนใน Tx เดียวพร้อมแถว ledger
+4. **เงินและทรัพย์สิน (มีแล้ว #41):** เขียนใน `withTx(db, async (tx) => …)` (`db/tx.ts` — retry deadlock/serialization และชนกุญแจกันซ้ำ) · เงินเปลี่ยนได้ทางเดียวคือ `changeCash(tx, {playerId, delta, reason, refType?, refId?, idempotencyKey?})` (`db/ledger.ts`) ซึ่งอัปเดตยอด + เขียน ledger ในคำสั่งเดียวกัน · เงินไม่พอ → `GameError("ledger.insufficient_funds")` ทั้ง Tx ยกเลิก · งานตามรอบต้องใส่ `idempotencyKey` เสมอ (รันซ้ำไม่เบิ้ล — ใช้แทนตาราง `idempotency_keys` แยก) · `auditCash()` ตรวจยอด = ผลรวม ledger · เทสต์ใช้ `createMemoryDb()` (PGlite ไม่ต้องเปิด Docker) · **ยังไม่มี:** ตัวบันทึก `telemetry_events`, scheduler (#40)
 5. ตารางใหม่ → `db/schema/<id>.ts` + export ใน `schema/index.ts` + `pnpm db:generate` และ commit ไฟล์ migration
 6. ค่าบาลานซ์ → หัวข้อใหม่ใน `src/shared/balance-config.ts` **เฉพาะค่าที่ทีมเคาะแล้ว** พร้อมคอมเมนต์อ้างเอกสาร
 7. ตามกฎ `AGENTS.md`: อัปเดต Feature Map/README/Open Questions ใน PR เดียวกัน

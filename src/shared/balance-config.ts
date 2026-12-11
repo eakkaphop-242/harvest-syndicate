@@ -134,6 +134,20 @@ export const BALANCE = {
     farmDamageCapWindowHours: 24,
     /** เพดานลดความเสียหายรวมของระบบป้องกันทุกชั้น (ห้ามกัน 100%) */
     maxTotalDefenseReductionRatio: 0.65,
+    /** Gate 4 ส่วน Demo — มติเจ้าของงาน 2026-12-11 (docs/game-design/09 ข้อ 2.3) */
+    /** ร่ายผักสำเร็จ 1 ครั้ง = ผลผลิตของต้นนั้นทั้งต้น (ดาวเดิม) · Bin ได้ของมูลค่าไม่เกินสัดส่วนนี้ของ Bin (อย่างน้อย 1 ชิ้น) */
+    shippingBinMaxValueRatioPerCast: 0.2,
+    /** Bin 1 ใบโดนขโมยสำเร็จได้กี่ครั้งต่อรอบตัด Bin (shippingBinCutoffHours) */
+    shippingBinMaxSuccessPerCutoff: 1,
+    /** หวดไล่ (D3): โดน 1 ที = ตัดร่ายทันที + กระเด็น + ช้า · โดนครบ hitsToDrop ภายใน hitsWindowSeconds = ของที่เพิ่งขโมยหล่น */
+    swat: {
+      knockbackTiles: 1,
+      slowMultiplier: 0.5,
+      slowSeconds: 2,
+      hitImmunitySeconds: 0.5,
+      hitsToDrop: 3,
+      hitsWindowSeconds: 10,
+    },
   },
   /** ค่าคงที่ระบบประมูล/ยึดทรัพย์ที่เคาะตัวเลขเดี่ยวแล้ว — มติ C4/Q4 (ราคาเปิด 70–80% และค่าปรับเปิดไว้จูนตอนเทส) */
   /** Stamina (G2/G4) — Design Review #2, มติเจ้าของงาน 2026-12-11 (docs/game-design/16 ข้อ 1.0) */

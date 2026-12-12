@@ -10,7 +10,7 @@ let farm: Farm | null = null;
 
 /**
  * สร้างตอนใช้ครั้งแรก (หลังบูต: ต้องมีแมปและสถานะโลกแล้ว)
- * กติกาทั้งหมดยังเป็น `pendingFarmRules` — เปลี่ยนเป็นของจริงเมื่อ #75/#51/#52/#77/#79 merge
+ * กติกาอยู่ที่ `pendingFarmRules` — ตัวที่ merge แล้ว (#52 rollHarvest) เป็นของจริง ที่เหลือเปลี่ยนเมื่อ #75/#51/#77/#79 merge
  */
 export function getFarm(): Farm {
   return (farm ??= createFarm({ maps: getMovement().maps, rules: pendingFarmRules, world: runtime().world }));

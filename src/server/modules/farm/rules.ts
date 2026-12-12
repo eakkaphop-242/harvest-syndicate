@@ -1,5 +1,8 @@
 import type { BALANCE } from "../../../shared/balance-config.js";
+import { rollHarvest, type HarvestRoll, type Star } from "../../../shared/crop-harvest.js";
 import type { CropSlot, FertilizerKind } from "../../../shared/items.js";
+
+export type { HarvestRoll, Star };
 
 /**
  * กติกาทำฟาร์ม = ฟังก์ชันล้วนใน `src/shared/` ที่ทีมทำ (หมวด A) — ฝั่ง server แค่ "ลงมือ" ตามผล
@@ -26,10 +29,8 @@ export interface PlotInput {
  */
 export interface PlotState { grownMs: number; progress: number; ready: boolean; dry: boolean; wateredWholeTime: boolean }
 
-// ----- #52 เก็บเกี่ยว (src/shared/crop-harvest.ts) -----
-export type Star = 1 | 2 | 3 | 4 | 5;
-/** ดาวของแต่ละผล (ยาว = จำนวนผล) — มติ #117 ข้อ 2 สุ่มดาวทีละผล จึงไม่ใช่ `{count, star}` ก้อนเดียว */
-export interface HarvestRoll { stars: Star[] }
+// ----- #52 เก็บเกี่ยว (src/shared/crop-harvest.ts — ต่อของจริงแล้ว) -----
+// `Star` / `HarvestRoll` นิยามที่ shared (ดาวของแต่ละผล · สุ่มทีละผล จึงไม่ใช่ `{count, star}` ก้อนเดียว) แล้ว re-export ไว้ด้านบน
 
 // ----- #77 กระเป๋า (src/shared/inventory.ts) -----
 /** ⚠️ สัญญา #77 ให้ star เป็น 1–5 เสมอ แต่เมล็ด/ปุ๋ยไม่มีดาว → ช่องพวกนั้นส่ง star = null (ขอให้ #77 รองรับ null) */
@@ -44,8 +45,11 @@ export interface FarmRules {
   /** #51 */
   mergeWetIntervals(list: WetInterval[]): WetInterval[];
   plotState(p: PlotInput, nowMs: number): PlotState;
-  /** #52 (สัญญาล่าสุด มติ #69 + #71) */
-  rollHarvest(slot: CropSlot, wateredWholeTime: boolean, fertilizer: FertilizerKind | "none", skillStar5Bonus: number, rng: () => number): HarvestRoll;
+  /**
+   * #52 (สัญญาล่าสุด มติ #69 + #71 + #121 ข้อ ก) · `skillProgress` = ความคืบหน้าทักษะปลูก 0..1 (เลเวล ÷ เลเวลสูงสุด · E1 ยังไม่เคาะเลขเลเวล)
+   * ฟังก์ชันคูณโบนัส 2★/5★ ที่ทักษะเต็มจาก `BALANCE.crops.skillStarBonusAtMax` เอง — ผู้เรียกไม่ต้องรู้ตัวเลข
+   */
+  rollHarvest(slot: CropSlot, wateredWholeTime: boolean, fertilizer: FertilizerKind | "none", skillProgress: number, rng: () => number): HarvestRoll;
   /** #77 */
   backpackSlots(level: number): number;
   addToBackpack(slots: (Stack | null)[], s: Stack, level: number): { slots: (Stack | null)[]; overflow: Stack | null };
@@ -58,7 +62,12 @@ const WAITING: Record<keyof FarmRules, string> = {
   backpackSlots: "#77", addToBackpack: "#77", canFertilize: "#79",
 };
 
-/** ใช้จนกว่า PR ของทีมจะ merge — เรียกแล้วพังพร้อมบอกว่ารอ issue ไหน (ack = internal_error, รายละเอียดอยู่ใน log) */
+/** กติกาที่ PR ของทีม merge แล้ว — เพิ่มทีละตัวเมื่อ issue นั้นเสร็จ (ที่เหลือยัง "รอ" ใน `pendingFarmRules`) */
+const implemented: Partial<FarmRules> = { rollHarvest };
+
+/** ตัวที่ merge แล้วใช้ของจริง · ตัวที่ยังไม่มี เรียกแล้วพังพร้อมบอกว่ารอ issue ไหน (ack = internal_error, รายละเอียดอยู่ใน log) */
 export const pendingFarmRules: FarmRules = new Proxy({} as FarmRules, {
-  get: (_t, name: string) => () => { throw new Error(`กติกาฟาร์ม ${name} ยังไม่มี — รอ ${WAITING[name as keyof FarmRules] ?? "?"}`); },
+  get: (_t, name: string) =>
+    implemented[name as keyof FarmRules] ??
+    (() => { throw new Error(`กติกาฟาร์ม ${name} ยังไม่มี — รอ ${WAITING[name as keyof FarmRules] ?? "?"}`); }),
 });

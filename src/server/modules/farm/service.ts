@@ -36,8 +36,8 @@ export interface FarmDeps {
   enabledFertilizers?: readonly FertilizerKind[];
   /** ขั้นกระเป๋า — ยังไม่มีระบบอัปเกรด (#77) ทุกคนใช้ขั้นเริ่มต้น */
   backpackLevel?: (playerId: number) => number;
-  /** โบนัส 5★ จากทักษะ (E1 ยังไม่เคาะ/ยังไม่มีระบบ) */
-  skillStar5Bonus?: (playerId: number) => number;
+  /** ความคืบหน้าทักษะปลูก 0..1 = เลเวล ÷ เลเวลสูงสุด (E1 ยังไม่เคาะ/ยังไม่มีระบบ → ค่าเริ่ม 0) · rollHarvest คิดโบนัส 2★/5★ จาก BALANCE เอง */
+  skillProgress?: (playerId: number) => number;
 }
 
 const H = 3_600_000;
@@ -52,7 +52,7 @@ export function createFarm(deps: FarmDeps) {
   const rng = deps.rng ?? Math.random;
   const enabled = deps.enabledFertilizers ?? ["compost"];
   const level = deps.backpackLevel ?? (() => 0);
-  const star5 = deps.skillStar5Bonus ?? (() => 0);
+  const skill = deps.skillProgress ?? (() => 0);
   const lastAction = new Map<number, number>();
   const cooldownMs = BALANCE.actions.cooldownSeconds * 1000;
 
@@ -142,7 +142,7 @@ export function createFarm(deps: FarmDeps) {
     const cs = await cropStateTx(tx, tile, now);
     if (!cs) return fail("farm.invalid_tile");
     if (!cs.state.ready) fail("farm.not_ready");
-    const { stars } = deps.rules.rollHarvest(cs.crop.slot, cs.state.wateredWholeTime, tile.fertilizer ?? "none", star5(who.starOwnerId), rng);
+    const { stars } = deps.rules.rollHarvest(cs.crop.slot, cs.state.wateredWholeTime, tile.fertilizer ?? "none", skill(who.starOwnerId), rng);
     // ดาวทีละผล → รวมเป็นกองละดาว (ดาวน้อยก่อน) แล้วใส่กระเป๋าทีละกอง — ล้นกองไหน = ยกเลิกทั้งหมด
     const stacks: Stack[] = [...new Set(stars)].sort().map((star) => ({ itemId: tile.cropId!, star, rotten: false, count: stars.filter((s) => s === star).length, agedHours: 0 }));
     for (const s of stacks) await putInBackpack(tx, who.toPlayerId, s, now);

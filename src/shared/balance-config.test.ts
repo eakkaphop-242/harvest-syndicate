@@ -82,6 +82,76 @@ describe("BALANCE ตลาด NPC (มติ #121 ข้อ ก)", () => {
   });
 });
 
+// balance-and-exploit-check รอบ 2 (#121 ข้อ ก) — คำนวณจากค่าใน config จริง ไม่ลอกตัวเลขจากเอกสาร
+type StarDist = [number, number, number, number, number]; // index 0 = 1★ … 4 = 5★
+const baseDist = (c: { star3?: number; star4?: number; star5?: number }): StarDist => [
+  1 - (c.star3 ?? 0) - (c.star4 ?? 0) - (c.star5 ?? 0), 0, c.star3 ?? 0, c.star4 ?? 0, c.star5 ?? 0,
+];
+/** กติกาซ้อนกัน: 2★ ดึงจาก 1★ · 5★ ดึงจาก 1★ ก่อน ถ้า ≥3★ ชนเพดาน ดึงส่วนที่เกินจาก 3★ · level = เลเวล ÷ สูงสุด */
+function applySkill(dist: StarDist, level = 1): StarDist {
+  const { star2, star5 } = BALANCE.crops.skillStarBonusAtMax;
+  const cap = BALANCE.crops.fertilizer.highStarChanceCap;
+  const d: StarDist = [...dist];
+  d[0] -= star2 * level;
+  d[1] += star2 * level;
+  const room = Math.max(0, cap - (d[2] + d[3] + d[4]));
+  const fromOne = Math.min(star5 * level, room, d[0]);
+  const fromThree = star5 * level - fromOne;
+  d[0] -= fromOne;
+  d[2] -= fromThree;
+  d[4] += star5 * level;
+  return d;
+}
+const pct = (d: StarDist) => d.map((p) => Math.round(p * 100));
+const meanStar = (d: StarDist) => d.reduce((a, p, i) => a + p * BALANCE.crops.starPriceMultiplier[i], 0);
+
+describe("BALANCE ตรวจซ้ำบาลานซ์ #121 ข้อ ก (balance-and-exploit-check)", () => {
+  const c = BALANCE.crops;
+  const watered = baseDist(c.qualityChanceWatered);
+  const manure = baseDist(c.fertilizer.manure.chanceWatered);
+  const fish = baseDist(c.fertilizer.fishEmulsion.chanceWatered);
+
+  it("การกระจายดาวที่ทักษะเต็มตรงตัวอย่างในข้อเสนอ: 51/10/25/10/4 · 31/10/37/18/4 · 15/10/36/25/14", () => {
+    expect(pct(applySkill(watered))).toEqual([51, 10, 25, 10, 4]);
+    expect(pct(applySkill(manure))).toEqual([31, 10, 37, 18, 4]);
+    expect(pct(applySkill(fish))).toEqual([15, 10, 36, 25, 14]); // ปุ๋ยปลาเต็มเพดาน 75% → 5★ ดึงจาก 3★
+  });
+
+  it("ทุกสูตรรวม 100% ไม่ติดลบ และ ≥3★ ไม่เกินเพดาน (ทั้งทักษะเต็ม/ครึ่ง/ศูนย์)", () => {
+    for (const base of [watered, manure, fish]) {
+      for (const lv of [0, 0.5, 1]) {
+        const d = applySkill(base, lv);
+        expect(d.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10);
+        for (const p of d) expect(p).toBeGreaterThanOrEqual(-1e-12);
+        expect(d[2] + d[3] + d[4]).toBeLessThanOrEqual(c.fertilizer.highStarChanceCap + 1e-12);
+      }
+    }
+    expect(applySkill(watered, 0)).toEqual(watered);
+    expect(pct(applySkill(watered, 0.5))).toEqual([58, 5, 25, 10, 2]);
+  });
+
+  it("ราคาเฉลี่ยต่อผลเพิ่มจากทักษะไม่เกิน ~5% และปุ๋ยปลา+ทักษะเต็มไม่เกิน 1.40 · 5★ ต้องเก็บเฉลี่ย 6–8 ผลต่อ 1 ผล", () => {
+    expect(meanStar(applySkill(watered)) / meanStar(watered) - 1).toBeLessThan(0.055);
+    expect(meanStar(applySkill(manure))).toBeCloseTo(1.256, 3);
+    expect(meanStar(applySkill(fish))).toBeLessThan(1.4);
+    const oneIn = 1 / applySkill(fish)[4];
+    expect(oneIn).toBeGreaterThan(6);
+    expect(oneIn).toBeLessThan(8);
+  });
+
+  it("ตลาด: 4 คน × 6,000g/วัน ได้ราคาเฉลี่ยจริงสภาวะนิ่ง ≥ 90% และ 4 × 12,000g ≥ 80% (เกณฑ์ออกแบบ ไม่ล็อกค่า D — จูนหลัง playtest ได้ตราบที่ยังผ่านเกณฑ์)", () => {
+    const m = BALANCE.market;
+    const r = Math.exp(-m.recoveryLambdaPerRealHour * 24);
+    const steady = (goldPerDay: number) => {
+      const dS = (goldPerDay / m.depthGold.cropAndLivestock) * m.slippageAlpha;
+      const s0 = (r * dS) / (1 - r);
+      return m.priceFloor.cropAndLivestock + (1 - m.priceFloor.cropAndLivestock) * Math.exp(-s0) * ((1 - Math.exp(-dS)) / dS);
+    };
+    expect(steady(4 * 6000)).toBeGreaterThanOrEqual(0.9);
+    expect(steady(4 * 12_000)).toBeGreaterThanOrEqual(0.8);
+  });
+});
+
 describe("BALANCE Stamina & บิล", () => {
   it("Stamina ฟื้นเต็มภายในคืนเดียว (≤ 8 ชม.)", () => {
     expect(BALANCE.stamina.max / BALANCE.stamina.regenPerRealHour).toBeLessThanOrEqual(8);

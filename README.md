@@ -59,7 +59,7 @@
 ## เริ่มรันบนเครื่อง (Local Dev)
 
 ```bash
-pnpm install
+pnpm install               # pnpm 10+ · overrides/allowBuilds อยู่ที่ pnpm-workspace.yaml (pnpm 12 ไม่อ่านฟิลด์ "pnpm" ใน package.json แล้ว)
 cp .env.example .env     # DATABASE_URL, PORT
 pnpm db:up               # เปิด PostgreSQL ผ่าน Docker (ต้องเปิด Docker/OrbStack ก่อน)
 pnpm db:migrate          # (ไม่บังคับ) server รัน migration ให้เองตอนเปิด — แก้ schema แล้วรัน pnpm db:generate ก่อน

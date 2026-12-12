@@ -50,6 +50,13 @@
       "when": 1796980405805,
       "tag": "0006_ground_items_theft_recovery",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797054973503,
+      "tag": "0007_stamina_events",
+      "breakpoints": true
     }
   ]
 }

@@ -3,17 +3,20 @@ import { GameError } from "../../core/errors.js";
 import type { GameModule, MessageContext, MessageDef } from "../../core/module.js";
 import { runtime } from "../../core/runtime.js";
 import { getMovement } from "../movement/index.js";
-import { pendingFarmRules } from "./rules.js";
+import { spend } from "../../../shared/stamina.js";
+import { farmRulesWith } from "./rules.js";
 import { createFarm, type Farm, type FarmAction } from "./service.js";
 
 let farm: Farm | null = null;
 
+/** กติกาที่ใช้จริงใน server: #75 Stamina ต่อแล้ว · ที่เหลือยังรอ — ต่อเพิ่มเมื่อ #51/#52/#77/#79 merge */
+export const farmRules = farmRulesWith({ spend });
+
 /**
  * สร้างตอนใช้ครั้งแรก (หลังบูต: ต้องมีแมปและสถานะโลกแล้ว)
- * กติกาทั้งหมดยังเป็น `pendingFarmRules` — เปลี่ยนเป็นของจริงเมื่อ #75/#51/#52/#77/#79 merge
  */
 export function getFarm(): Farm {
-  return (farm ??= createFarm({ maps: getMovement().maps, rules: pendingFarmRules, world: runtime().world }));
+  return (farm ??= createFarm({ maps: getMovement().maps, rules: farmRules, world: runtime().world }));
 }
 
 const handler = (action: FarmAction) => async (ctx: MessageContext, d: { tileX: number; tileY: number; itemId?: string }) => {

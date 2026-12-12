@@ -31,7 +31,7 @@ export function getTheft(): Theft {
       slow: (id, m, u) => world?.slow(id, m, u),
     },
     ground: getGround(),
-    // staminaUsedLast24h: รอบันทึกการใช้ Stamina (#75) — ตอนนี้ตรวจแค่อายุบัญชี
+    // staminaUsedLast24h: ประวัติการใช้ Stamina มีแล้ว (#75 · `staminaSpentSince` ใน db/stamina.ts) — ต่อเข้าเกณฑ์โจรใน #132 (ตอนนี้ตรวจแค่อายุบัญชี)
   }));
 }
 

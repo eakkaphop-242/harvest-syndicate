@@ -4,5 +4,6 @@
 | :--- | :--- |
 | `balance-config.ts` | ตัวเลขบาลานซ์จุดเดียว — **ใส่เฉพาะค่าที่ทีมเคาะแล้ว** พร้อมอ้างเอกสาร |
 | `protocol.ts` | สัญญา client↔server: ชื่อ message + Zod (`ClientMessages`), ซอง `{reqId, data}`, `Ack`/`AckCode`, ตัวช่วย `uint`/`posInt` |
+| `stamina.ts` | Stamina แบบ lazy (#75): `staminaNow` / `spend` / `settleStamina` + นับประวัติการใช้ย้อนหลัง `staminaSpentInWindow` (ฟังก์ชันล้วน ตัวเลขมาจาก `BALANCE.stamina`) |
 | `state.ts` | Colyseus state class (`TownState`, `PlayerState`) ใช้ร่วมให้ client ได้ type |
 | `formulas/` (สร้างเมื่อเริ่มใช้) | สูตรต่อ Domain เป็นฟังก์ชันล้วน เช่น ตลาด (`docs/game-design/17`), ความสดของสินค้า, เพดานขโมย (`Q2`) |

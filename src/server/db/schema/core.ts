@@ -64,6 +64,24 @@ export const playerEvents = pgTable("player_events", {
 }, (t) => [index("player_events_player_time_idx").on(t.playerId, t.createdAt)]);
 
 /**
+ * ประวัติการใช้ Stamina (#75 → #132 เกณฑ์ Q4 "ใช้ Stamina ≥ 50 ใน 24 ชม." · ตลาด/ประมูลใช้เกณฑ์เดียวกัน)
+ * 1 แถว = 1 ครั้งที่หักสำเร็จ (ใคร · ทำอะไร · เท่าไร · เมื่อไร) เขียนใน Tx เดียวกับการหัก Stamina
+ * `created_at` = เวลาของ server ตอนหัก (ตัวเดียวกับ `players.stamina_at`) — ไม่ใช้ `now()` ของ DB เพื่อให้เทสคุมเวลาได้
+ * ไม่เก็บแถวที่ไม่พอ/ถูกปฏิเสธ · ค่าแรง 0 ไม่เขียน
+ */
+export const staminaEvents = pgTable("stamina_events", {
+  id: serial("id").primaryKey(),
+  playerId: integer("player_id").notNull().references(() => players.id, { onDelete: "cascade" }),
+  /** ชื่อ Action ตาม `BALANCE.stamina.cost` (till · water · swat · chop · mine · stealCast) */
+  action: text("action").notNull(),
+  amount: doublePrecision("amount").notNull(),
+  createdAt: tstz("created_at").notNull().defaultNow(),
+}, (t) => [
+  index("stamina_events_player_time_idx").on(t.playerId, t.createdAt),
+  check("stamina_events_amount_pos", sql`${t.amount} > 0`),
+]);
+
+/**
  * บัญชี Google (#37 · มติ docs/tech/19 ข้อ 0.4–0.5) — แยกจากตัวละคร เพราะลบตัวละครแล้วบัญชียังอยู่ (นับเวลารอลบซ้ำ)
  * เก็บแค่ `google_sub` (รหัสถาวรของบัญชี Google) — **ไม่เก็บอีเมล/ชื่อจริง** (ไม่ได้ใช้)
  * 1 บัญชี = 1 ตัวละคร: `player_id` unique

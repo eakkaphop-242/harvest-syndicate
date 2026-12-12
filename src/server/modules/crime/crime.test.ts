@@ -5,7 +5,7 @@ import type { CastEnded, RaidAlert, RaidEnded, Swatted } from "../../../shared/p
 import { standingTile, type Facing } from "../../../shared/tilemap.js";
 import { absenceSummary } from "../../db/events.js";
 import { createMemoryDb } from "../../db/memory-db.js";
-import { accounts, farmTiles, groundItems, inventoryItems, players, theftEvents, weatherDays } from "../../db/schema/index.js";
+import { accounts, farmTiles, groundItems, inventoryItems, players, staminaEvents, theftEvents, weatherDays } from "../../db/schema/index.js";
 import type { Database } from "../../db/types.js";
 import { createFarm, type FarmAction } from "../farm/service.js";
 import { standInFarmRules } from "../farm/stand-in-rules.js";
@@ -118,6 +118,9 @@ describe("ร่ายสำเร็จ", () => {
     const { endsAt } = await steal(thief, 13);
     expect(endsAt).toBe(now + CAST);
     expect(await stamina(thief)).toBe(BALANCE.stamina.max - BALANCE.stamina.cost.stealCast);
+    // ประวัติการใช้ Stamina (#75): ร่ายขโมยบันทึกตอนเริ่มร่าย ใช้นับเกณฑ์ Q4 ใน #132
+    expect((await db.select().from(staminaEvents).where(eq(staminaEvents.playerId, thief))).map((r) => [r.action, r.amount, r.createdAt.getTime()]))
+      .toEqual([["stealCast", BALANCE.stamina.cost.stealCast, now]]);
     expect(sent).toEqual([{ to: victim, type: "raidAlert", p: { zone: "dev-sandbox", plot: "2", tileX: 13, tileY: 10, endsAt } }]);
 
     await tickAt(endsAt - 1);

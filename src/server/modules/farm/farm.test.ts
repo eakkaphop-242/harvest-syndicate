@@ -3,10 +3,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { BALANCE } from "../../../shared/balance-config.js";
 import type { Facing } from "../../../shared/tilemap.js";
 import { createMemoryDb } from "../../db/memory-db.js";
-import { farmPlots, farmTiles, inventoryItems, players, weatherDays } from "../../db/schema/index.js";
+import { farmPlots, farmTiles, inventoryItems, players, staminaEvents, weatherDays } from "../../db/schema/index.js";
 import type { Database } from "../../db/types.js";
 import { loadMaps } from "../movement/maps.js";
 import { lastCutoff, REAL_DAY_MS } from "../world/clock.js";
+import { spend } from "../../../shared/stamina.js";
+import { farmRulesWith } from "./rules.js";
 import { createFarm, type FarmAction } from "./service.js";
 import { standInFarmRules } from "./stand-in-rules.js";
 
@@ -190,11 +192,55 @@ describe("หว่าน / ปุ๋ย / เก็บเกี่ยว", () =
   });
 });
 
+describe("Stamina ฟื้น lazy + ประวัติการใช้ (#75)", () => {
+  const log = () => db.select().from(staminaEvents).where(eq(staminaEvents.playerId, me)).orderBy(staminaEvents.id);
+
+  it("ทุกครั้งที่หักสำเร็จมีแถวประวัติ: Action · จำนวนตาม BALANCE · เวลาของ server", async () => {
+    await act("till", 2, 6);
+    const tillAt = now;
+    await act("water", 2, 6);
+    const rows = await log();
+    expect(rows.map((r) => [r.action, r.amount, r.createdAt.getTime()])).toEqual([
+      ["till", BALANCE.stamina.cost.till, tillAt],
+      ["water", BALANCE.stamina.cost.water, now],
+    ]);
+  });
+
+  it("ไม่พอ / ทำพลาดก่อนหัก = ไม่มีแถวประวัติ", async () => {
+    await act("till", 2, 6);
+    expect(await code(act("till", 2, 6))).toBe("farm.invalid_tile"); // ช่องพรวนแล้ว — ไม่ถึงขั้นหัก
+    await db.update(players).set({ stamina: 1, staminaAt: new Date(now) }).where(eq(players.id, me));
+    expect(await code(act("till", 3, 6))).toBe("farm.not_enough_stamina");
+    expect(await log()).toHaveLength(1);
+  });
+
+  it("ใช้กติกาจริง: หลอดฟื้นเองตามเวลาที่ผ่านไป แล้วค่อยหัก", async () => {
+    const real = createFarm({ maps, rules: { ...standInFarmRules(), spend }, world: { epoch: EPOCH, worldSeed: 1 } });
+    await db.update(players).set({ stamina: 0, staminaAt: new Date(now) }).where(eq(players.id, me));
+    const till = (t: number, tx: number) => real.act(db, "till", { playerId: me, body: facingTo(tx, 6), tileX: tx, tileY: 6 }, t);
+    await expect(till(now + 1000, 2)).rejects.toMatchObject({ code: "farm.not_enough_stamina" }); // 1 วิยังไม่ถึง
+    await till(now + H, 3); // 1 ชม. = ฟื้น regenPerRealHour แล้วหัก till
+    expect(await stamina()).toBe(BALANCE.stamina.regenPerRealHour - BALANCE.stamina.cost.till);
+    expect((await log()).map((r) => r.action)).toEqual(["till"]);
+  });
+});
+
 describe("กติกายังไม่ merge", () => {
-  it("pendingFarmRules → พังพร้อมบอกว่ารอ issue ไหน", async () => {
+  it("pendingFarmRules → พังพร้อมบอกว่ารอ issue ไหน (ตัวที่ยังไม่ต่อของจริง)", async () => {
     const { pendingFarmRules } = await import("./rules.js");
     const f = createFarm({ maps, rules: pendingFarmRules, world: { epoch: EPOCH, worldSeed: 1 } });
-    await expect(f.act(db, "till", { playerId: me, body: facingTo(2, 6), tileX: 2, tileY: 6 }, now)).rejects.toThrow("รอ #75");
+    await expect(f.act(db, "till", { playerId: me, body: facingTo(2, 6), tileX: 2, tileY: 6 }, now)).rejects.toThrow("กติกาฟาร์ม spend ยังไม่มี");
     expect(await db.select().from(farmPlots).where(eq(farmPlots.ownerId, me))).toHaveLength(1);
+  });
+
+  it("farmRulesWith({ spend }) → Stamina ใช้ของจริง · ตัวอื่นยังพังพร้อมบอก issue", async () => {
+    const { farmRules } = await import("./index.js"); // ตัวที่ getFarm() ใช้จริง
+    expect(farmRules.spend).toBe(spend);
+    const r = farmRulesWith({ spend });
+    expect(r.spend).toBe(spend);
+    expect(() => r.plotState({} as never, 0)).toThrow("รอ #51");
+    expect(() => r.rollHarvest("fast", true, "none", 0, Math.random)).toThrow("รอ #52");
+    expect(() => r.backpackSlots(0)).toThrow("รอ #77");
+    expect(() => r.canFertilize({ tilled: true }, "compost")).toThrow("รอ #79");
   });
 });

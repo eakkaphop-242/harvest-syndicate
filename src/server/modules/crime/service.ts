@@ -57,7 +57,8 @@ export interface TheftDeps {
   world?: CrimeWorld;
   ground?: Pick<Ground, "dropTx" | "announce">;
   /**
-   * เกณฑ์ Q4 "ใช้ Stamina ผลิตจริง ≥ `antiAlt.minStaminaLast24h` ใน 24 ชม." — ยังไม่มีบันทึกการใช้ Stamina (#75)
+   * เกณฑ์ Q4 "ใช้ Stamina ผลิตจริง ≥ `antiAlt.minStaminaLast24h` ใน 24 ชม." — ประวัติการใช้ Stamina มีแล้ว (#75: `staminaSpentSince` ใน `db/stamina.ts`)
+   * แต่ยังไม่ต่อเข้าที่นี่ — #132 ตัดสินว่า Action ไหนนับเป็น "ผลิตจริง" (ร่ายขโมย/หวดนับไหม) แล้วต่อ
    * ไม่ส่ง = ยังไม่ตรวจข้อนี้ (ตรวจแค่อายุบัญชี)
    */
   staminaUsedLast24h?: (tx: Tx, playerId: number, now: number) => Promise<number>;

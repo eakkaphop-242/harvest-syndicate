@@ -1,6 +1,8 @@
-import type { BALANCE } from "../../../shared/balance-config.js";
-import { rollHarvest, type HarvestRoll, type Star } from "../../../shared/crop-harvest.js";
+import type { HarvestRoll, Star } from "../../../shared/crop-harvest.js";
 import type { CropSlot, FertilizerKind } from "../../../shared/items.js";
+import type { SpendResult, StaminaAction, StaminaOpts, StaminaState } from "../../../shared/stamina.js";
+
+export type { SpendResult, StaminaAction, StaminaOpts, StaminaState };
 
 export type { HarvestRoll, Star };
 
@@ -9,10 +11,7 @@ export type { HarvestRoll, Star };
  * type ด้านล่างคัดจาก "สัญญา" ในแต่ละ issue · เมื่อ PR ของ issue นั้น merge ให้ต่อของจริงใน `farm/index.ts`
  */
 
-// ----- #75 Stamina (src/shared/stamina.ts) -----
-export type StaminaAction = keyof typeof BALANCE.stamina.cost;
-export interface StaminaState { value: number; updatedAtMs: number }
-export type SpendResult = { ok: true; next: StaminaState } | { ok: false; code: "NOT_ENOUGH" };
+// ----- #75 Stamina: ของจริงอยู่ที่ src/shared/stamina.ts (type ด้านบน re-export จากที่นั่น) -----
 
 // ----- #51 การโต (src/shared/crop-growth.ts) -----
 export interface WetInterval { fromMs: number; toMs: number }
@@ -40,8 +39,8 @@ export interface Stack { itemId: string; star: Star; rotten: boolean; count: num
 export type FertilizeCheck = { ok: boolean; code?: "NOT_TILLED" | "ALREADY_FERTILIZED" };
 
 export interface FarmRules {
-  /** #75 */
-  spend(s: StaminaState, action: StaminaAction, nowMs: number): SpendResult;
+  /** #75 (`opts.regenBlocked` = หิวหมด — B5 ยังไม่มี ฝั่ง server ยังไม่ส่ง) */
+  spend(s: StaminaState, action: StaminaAction, nowMs: number, opts?: StaminaOpts): SpendResult;
   /** #51 */
   mergeWetIntervals(list: WetInterval[]): WetInterval[];
   plotState(p: PlotInput, nowMs: number): PlotState;
@@ -57,17 +56,22 @@ export interface FarmRules {
   canFertilize(tile: { tilled: boolean; fertilizer?: FertilizerKind; plantedAtMs?: number }, f: FertilizerKind): FertilizeCheck;
 }
 
-const WAITING: Record<keyof FarmRules, string> = {
-  spend: "#75", mergeWetIntervals: "#51", plotState: "#51", rollHarvest: "#52",
+/** กติกาที่ยังรอ PR ของทีม → เลข issue (#75/#52 ต่อของจริงแล้ว จึงไม่อยู่ในนี้) */
+const WAITING: Record<Exclude<keyof FarmRules, "spend" | "rollHarvest">, string> = {
+  mergeWetIntervals: "#51", plotState: "#51",
   backpackSlots: "#77", addToBackpack: "#77", canFertilize: "#79",
 };
 
-/** กติกาที่ PR ของทีม merge แล้ว — เพิ่มทีละตัวเมื่อ issue นั้นเสร็จ (ที่เหลือยัง "รอ" ใน `pendingFarmRules`) */
-const implemented: Partial<FarmRules> = { rollHarvest };
+/**
+ * ประกอบกติกา: ตัวที่ต่อของจริงแล้ว (`real`) ใช้ของจริง · ที่เหลือเรียกแล้วพังพร้อมบอกว่ารอ issue ไหน
+ * (ack = internal_error, รายละเอียดอยู่ใน log · พังกลางทาง = Tx ย้อนกลับทั้งก้อน)
+ * เมื่อ PR ของ issue ไหน merge ให้เพิ่มของจริงเข้า `real` ใน `farm/index.ts` แล้วลบออกจาก `WAITING`
+ */
+export const farmRulesWith = (real: Partial<FarmRules>): FarmRules =>
+  new Proxy({} as FarmRules, {
+    get: (_t, name: string) =>
+      real[name as keyof FarmRules] ?? (() => { throw new Error(`กติกาฟาร์ม ${name} ยังไม่มี — รอ ${WAITING[name as keyof typeof WAITING] ?? "?"}`); }),
+  });
 
-/** ตัวที่ merge แล้วใช้ของจริง · ตัวที่ยังไม่มี เรียกแล้วพังพร้อมบอกว่ารอ issue ไหน (ack = internal_error, รายละเอียดอยู่ใน log) */
-export const pendingFarmRules: FarmRules = new Proxy({} as FarmRules, {
-  get: (_t, name: string) =>
-    implemented[name as keyof FarmRules] ??
-    (() => { throw new Error(`กติกาฟาร์ม ${name} ยังไม่มี — รอ ${WAITING[name as keyof FarmRules] ?? "?"}`); }),
-});
+/** ยังไม่ต่อกติกาจริงสักตัว (ใช้ในเทสที่ต้องการเห็นว่ารอ issue ไหน) */
+export const pendingFarmRules: FarmRules = farmRulesWith({});

@@ -4,6 +4,7 @@ import { cropItemId, parseCropItem, parseFertilizerItem, type FertilizerKind } f
 import { frontTile, plotAt, standingTile, tileSolid, type Facing, type GameMap, type TileXY } from "../../../shared/tilemap.js";
 import { GameError } from "../../core/errors.js";
 import { farmPlots, farmTiles, inventoryItems, players } from "../../db/schema/index.js";
+import { recordStaminaSpend } from "../../db/stamina.js";
 import { withTx } from "../../db/tx.js";
 import type { Database, Tx } from "../../db/types.js";
 import { REAL_DAY_MS, realDayIndex } from "../world/clock.js";
@@ -63,7 +64,11 @@ export function createFarm(deps: FarmDeps) {
     const state = p!.stamina == null || !p!.at ? { value: BALANCE.stamina.max, updatedAtMs: now } : { value: p!.stamina, updatedAtMs: p!.at.getTime() };
     const r = deps.rules.spend(state, action, now);
     if (!r.ok) fail("farm.not_enough_stamina");
-    else await tx.update(players).set({ stamina: r.next.value, staminaAt: new Date(r.next.updatedAtMs) }).where(eq(players.id, playerId));
+    else {
+      await tx.update(players).set({ stamina: r.next.value, staminaAt: new Date(r.next.updatedAtMs) }).where(eq(players.id, playerId));
+      // ประวัติการใช้ (ใคร/ทำอะไร/เท่าไร/เมื่อไร) ใน Tx เดียวกัน — #132 นับย้อน 24 ชม.จากตารางนี้
+      await recordStaminaSpend(tx, { playerId, action, amount: BALANCE.stamina.cost[action], at: new Date(now) });
+    }
   }
 
   // ---------- กระเป๋า ----------

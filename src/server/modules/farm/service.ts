@@ -4,6 +4,7 @@ import { cropItemId, parseCropItem, parseFertilizerItem, type FertilizerKind } f
 import { frontTile, plotAt, standingTile, tileSolid, type Facing, type GameMap, type TileXY } from "../../../shared/tilemap.js";
 import { GameError } from "../../core/errors.js";
 import { farmPlots, farmTiles, inventoryItems, players } from "../../db/schema/index.js";
+import { recordStaminaSpend } from "../../db/stamina.js";
 import { withTx } from "../../db/tx.js";
 import type { Database, Tx } from "../../db/types.js";
 import { REAL_DAY_MS, realDayIndex } from "../world/clock.js";
@@ -36,8 +37,8 @@ export interface FarmDeps {
   enabledFertilizers?: readonly FertilizerKind[];
   /** ขั้นกระเป๋า — ยังไม่มีระบบอัปเกรด (#77) ทุกคนใช้ขั้นเริ่มต้น */
   backpackLevel?: (playerId: number) => number;
-  /** โบนัส 5★ จากทักษะ (ยังไม่มีระบบ E1) — ค่าที่ทักษะเต็มเคาะแล้ว 2026-12-11 อยู่ที่ BALANCE.crops.skillStarBonusAtMax (5★ +4 จุด · 2★ +10 จุด) ต้องคูณ เลเวล÷สูงสุด · การต่อ 2★ เข้า rollHarvest ทำตอน #52 */
-  skillStar5Bonus?: (playerId: number) => number;
+  /** ความคืบหน้าทักษะปลูก 0..1 = เลเวล ÷ เลเวลสูงสุด (E1 ยังไม่เคาะ/ยังไม่มีระบบ → ค่าเริ่ม 0) · rollHarvest คิดโบนัส 2★/5★ จาก BALANCE เอง */
+  skillProgress?: (playerId: number) => number;
 }
 
 const H = 3_600_000;
@@ -52,7 +53,7 @@ export function createFarm(deps: FarmDeps) {
   const rng = deps.rng ?? Math.random;
   const enabled = deps.enabledFertilizers ?? ["compost"];
   const level = deps.backpackLevel ?? (() => 0);
-  const star5 = deps.skillStar5Bonus ?? (() => 0);
+  const skill = deps.skillProgress ?? (() => 0);
   const lastAction = new Map<number, number>();
   const cooldownMs = BALANCE.actions.cooldownSeconds * 1000;
 
@@ -63,7 +64,11 @@ export function createFarm(deps: FarmDeps) {
     const state = p!.stamina == null || !p!.at ? { value: BALANCE.stamina.max, updatedAtMs: now } : { value: p!.stamina, updatedAtMs: p!.at.getTime() };
     const r = deps.rules.spend(state, action, now);
     if (!r.ok) fail("farm.not_enough_stamina");
-    else await tx.update(players).set({ stamina: r.next.value, staminaAt: new Date(r.next.updatedAtMs) }).where(eq(players.id, playerId));
+    else {
+      await tx.update(players).set({ stamina: r.next.value, staminaAt: new Date(r.next.updatedAtMs) }).where(eq(players.id, playerId));
+      // ประวัติการใช้ (ใคร/ทำอะไร/เท่าไร/เมื่อไร) ใน Tx เดียวกัน — #132 นับย้อน 24 ชม.จากตารางนี้
+      await recordStaminaSpend(tx, { playerId, action, amount: BALANCE.stamina.cost[action], at: new Date(now) });
+    }
   }
 
   // ---------- กระเป๋า ----------
@@ -142,7 +147,7 @@ export function createFarm(deps: FarmDeps) {
     const cs = await cropStateTx(tx, tile, now);
     if (!cs) return fail("farm.invalid_tile");
     if (!cs.state.ready) fail("farm.not_ready");
-    const { stars } = deps.rules.rollHarvest(cs.crop.slot, cs.state.wateredWholeTime, tile.fertilizer ?? "none", star5(who.starOwnerId), rng);
+    const { stars } = deps.rules.rollHarvest(cs.crop.slot, cs.state.wateredWholeTime, tile.fertilizer ?? "none", skill(who.starOwnerId), rng);
     // ดาวทีละผล → รวมเป็นกองละดาว (ดาวน้อยก่อน) แล้วใส่กระเป๋าทีละกอง — ล้นกองไหน = ยกเลิกทั้งหมด
     const stacks: Stack[] = [...new Set(stars)].sort().map((star) => ({ itemId: tile.cropId!, star, rotten: false, count: stars.filter((s) => s === star).length, agedHours: 0 }));
     for (const s of stacks) await putInBackpack(tx, who.toPlayerId, s, now);

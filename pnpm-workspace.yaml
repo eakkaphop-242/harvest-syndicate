@@ -1,0 +1,11 @@
+# pnpm 10+ อ่าน overrides จากไฟล์นี้ (ฟิลด์ "pnpm" ใน package.json ถูกเมินตั้งแต่ pnpm 12)
+overrides:
+  '@esbuild-kit/core-utils>esbuild': ^0.25.0
+  css-select>css-what: ^8.1.0
+
+# pnpm 11+ ล้ม (ERR_PNPM_IGNORED_BUILDS) ถ้ามี build script ที่ยังไม่ตัดสินใจ
+# เลือก false = ไม่รัน (ตรงกับพฤติกรรมเดิมของ pnpm 10 ที่ข้ามสคริปต์เหล่านี้อยู่แล้ว)
+# esbuild ใช้ไบนารีจาก optional dependency ไม่ต้องพึ่ง postinstall · msgpackr-extract เป็นตัวเร่งความเร็วที่ไม่บังคับ
+allowBuilds:
+  esbuild: false
+  msgpackr-extract: false

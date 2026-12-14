@@ -484,6 +484,9 @@
         {
           "slug": "tree-palm",
           "th": "มะพร้าวต้นใหญ่",
+          "aliases": [
+            "ต้นมะพร้าวใหญ่"
+          ],
           "cell": "96x128",
           "seasons": true,
           "seasonRows": "spring (fresh green fronds), summer (deep green fronds), autumn (green fronds with a few yellowed tips), winter (greyish green fronds, still full, with a little white snow on top)",
@@ -496,6 +499,9 @@
         {
           "slug": "tree-palm-young",
           "th": "มะพร้าวต้นเล็ก",
+          "aliases": [
+            "ต้นมะพร้าวเล็ก"
+          ],
           "cell": "64x64",
           "seasons": true,
           "seasonRows": "spring (fresh green fronds), summer (deep green fronds), autumn (green fronds with a few yellowed tips), winter (greyish green fronds, still full, with a little white snow on top)",
@@ -520,6 +526,9 @@
         {
           "slug": "tree-log",
           "th": "ท่อนไม้ล้ม",
+          "aliases": [
+            "ท้อนไม้ล้ม"
+          ],
           "cell": "64x32",
           "variants": [
             "broadleaf log with brown bark",

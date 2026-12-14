@@ -26,6 +26,7 @@ for (const [name, body, want] of cases) {
 const sets = loadSets();
 const furn = sets.find((s) => s.slug === "furniture-home")!;
 const nat = sets.find((s) => s.slug === "map-nature")!;
+const trees = sets.find((s) => s.slug === "trees")!;
 const L = sheetLabels(furn);
 const NL = sheetLabels(nat);
 const groupCases: [string, string, ReturnType<typeof sheetLabels>, string][] = [
@@ -35,6 +36,7 @@ const groupCases: [string, string, ReturnType<typeof sheetLabels>, string][] = [
   ["กลุ่ม: ชื่อยาวชนะ (หินใหญ่ ไม่ใช่ หินเล็ก)", `หินใหญ่ครับ\n![image](${A})`, NL, "boulder"],
   ["กลุ่ม: พุ่มไม้ใหญ่ vs พุ่มไม้เล็ก", `พุ่มไม้เล็ก\n![image](${A})\nพุ่มไม้ใหญ่\n![image](${B})`, NL, "bush-small,bush-large"],
   ["กลุ่ม: ของกลางผัก 3 ชิ้นในคอมเมนต์เดียว", `ผักเน่า\n![image](${A})\nผักเหี่ยว\n![image](${B})\nปุ๋ยหมัก\n![image](${A})`, sheetLabels(sets.find((s) => s.slug === "crop-shared")!), "rotten-crop,withered-crop,compost-bag"],
+  ["กลุ่ม: alias ของชื่อชิ้น", `ต้นมะพร้าวใหญ่\n![image](${A})\nต้นมะพร้าวเล็ก\n![image](${B})\nท้อนไม้ล้ม\n![image](${A})`, sheetLabels(trees), "tree-palm,tree-palm-young,tree-log"],
 ];
 for (const [name, body, labels, want] of groupCases) {
   const got = parseLabelled(body, labels).map((i) => i.key ?? "-").join(",");

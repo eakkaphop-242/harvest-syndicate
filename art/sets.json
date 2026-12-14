@@ -1,5 +1,5 @@
 {
-  "_note": "ชุดงานภาพแบบกลุ่ม (1 issue ต่อกลุ่ม · 1 รูป Gemini ต่อชิ้น) สำหรับ pnpm art:prompt / pnpm art:sweep — ขนาดช่อง (cell) เป็นร่าง ⭐ เปลี่ยนได้โดยกวาดใหม่ (pnpm art:sweep <กลุ่ม> --all) ไม่ต้องเจนใหม่ถ้าสัดส่วนเดิม · variants = แบบต่างเล็กน้อยเรียงซ้าย→ขวา · seasons = 4 แถว บน→ล่าง ใบไม้ผลิ/ร้อน/ใบไม้ร่วง/หนาว · ไฟล์เกม public/game/sprites/<dir>/<slug>.png ช่องที่ (แถว × จำนวนแบบ + แบบ)",
+  "_note": "ชุดงานภาพแบบกลุ่ม (1 issue ต่อกลุ่ม · 1 รูป Gemini ต่อชิ้น) สำหรับ pnpm art:prompt / pnpm art:sweep — ขนาดช่อง (cell) เป็นร่าง ⭐ เปลี่ยนได้โดยกวาดใหม่ (pnpm art:sweep <กลุ่ม> --all) ไม่ต้องเจนใหม่ถ้าสัดส่วนเดิม · variants = แบบต่างเล็กน้อยเรียงซ้าย→ขวา · seasons = 4 แถว บน→ล่าง ใบไม้ผลิ/ร้อน/ใบไม้ร่วง/หนาว · ไฟล์เกม public/game/sprites/<dir>/<slug>.png ช่องที่ (แถว × จำนวนแบบ + แบบ) · seasonRows = สีของแต่ละฤดูเฉพาะชิ้น (ไม่ใส่ = แบบทั่วไป)",
   "sets": [
     {
       "slug": "furniture-home",
@@ -406,6 +406,307 @@
             "natural burlap with a green leaf mark"
           ],
           "what": "an inventory icon of a small plump open burlap sack filled with dark brown compost heaped above the rim, a big simple green leaf mark on the front, no letters; must look clearly different from a flat paper seed packet"
+        }
+      ]
+    },
+    {
+      "slug": "trees",
+      "th": "ต้นไม้ 3 ชนิด (Demo)",
+      "issue": 197,
+      "dir": "nature",
+      "sheets": [
+        {
+          "slug": "tree-broadleaf",
+          "th": "ใบกว้างต้นใหญ่",
+          "cell": "96x128",
+          "seasons": true,
+          "seasonRows": "spring (fresh light green young leaves with a few small cream-white blossoms), summer (full deep green leaves), autumn (orange, gold and red-brown leaves), winter (bare branches with no leaves, white snow lying on the branches)",
+          "variants": [
+            "round even crown",
+            "slightly lopsided crown with one low branch"
+          ],
+          "what": "a full-grown broadleaf tree with a round leafy crown and a short sturdy brown trunk, crown about twice as wide as the trunk is tall"
+        },
+        {
+          "slug": "tree-broadleaf-young",
+          "th": "ใบกว้างต้นเล็ก",
+          "cell": "64x64",
+          "seasons": true,
+          "seasonRows": "spring (fresh light green young leaves with a few small cream-white blossoms), summer (full deep green leaves), autumn (orange, gold and red-brown leaves), winter (bare branches with no leaves, white snow lying on the branches)",
+          "variants": [
+            "tiny sapling with a thin stem and a few leaves, about a third of the cell height",
+            "small young tree with a little round crown, almost the full cell height"
+          ],
+          "what": "a young broadleaf tree",
+          "grow": true
+        },
+        {
+          "slug": "tree-pine",
+          "th": "สนต้นใหญ่",
+          "cell": "64x128",
+          "seasons": true,
+          "seasonRows": "spring (fresh green needles with light green tips), summer (deep green needles), autumn (slightly duller olive-green needles, still full), winter (dark blue-green needles, still full, with thick white snow on every layer)",
+          "variants": [
+            "straight symmetrical pine",
+            "slightly fuller pine with uneven layers"
+          ],
+          "what": "a full-grown pine tree with layered needle branches, narrow pointed top and a short visible trunk"
+        },
+        {
+          "slug": "tree-pine-young",
+          "th": "สนต้นเล็ก",
+          "cell": "64x64",
+          "seasons": true,
+          "seasonRows": "spring (fresh green needles with light green tips), summer (deep green needles), autumn (slightly duller olive-green needles, still full), winter (dark blue-green needles, still full, with thick white snow on every layer)",
+          "variants": [
+            "tiny pine sapling, about a third of the cell height",
+            "small young pine with three layers, almost the full cell height"
+          ],
+          "what": "a young pine tree",
+          "grow": true
+        },
+        {
+          "slug": "tree-palm",
+          "th": "มะพร้าวต้นใหญ่",
+          "cell": "96x128",
+          "seasons": true,
+          "seasonRows": "spring (fresh green fronds), summer (deep green fronds), autumn (green fronds with a few yellowed tips), winter (greyish green fronds, still full, with a little white snow on top)",
+          "variants": [
+            "trunk curving gently to the left",
+            "trunk curving gently to the right"
+          ],
+          "what": "a full-grown coconut palm with a thin ringed trunk, long drooping fronds and a few brown coconuts under the crown"
+        },
+        {
+          "slug": "tree-palm-young",
+          "th": "มะพร้าวต้นเล็ก",
+          "cell": "64x64",
+          "seasons": true,
+          "seasonRows": "spring (fresh green fronds), summer (deep green fronds), autumn (green fronds with a few yellowed tips), winter (greyish green fronds, still full, with a little white snow on top)",
+          "variants": [
+            "tiny sprout with three fronds, about a third of the cell height",
+            "small young palm with a short trunk, almost the full cell height"
+          ],
+          "what": "a young coconut palm without coconuts",
+          "grow": true
+        },
+        {
+          "slug": "tree-stump",
+          "th": "ตอไม้",
+          "cell": "32x32",
+          "variants": [
+            "broadleaf stump with brown bark",
+            "pine stump with rough reddish bark",
+            "palm stump with ringed grey-brown bark"
+          ],
+          "what": "a low tree stump left after chopping a tree, cut top with growth rings visible"
+        },
+        {
+          "slug": "tree-log",
+          "th": "ท่อนไม้ล้ม",
+          "cell": "64x32",
+          "variants": [
+            "broadleaf log with brown bark",
+            "pine log with rough reddish bark",
+            "palm log with ringed grey-brown bark"
+          ],
+          "what": "a fallen tree trunk lying sideways on the ground, branches removed, cut end visible"
+        }
+      ]
+    },
+    {
+      "slug": "town-decor",
+      "th": "ของตกแต่งเมือง (MVP)",
+      "issue": 198,
+      "dir": "town",
+      "sheets": [
+        {
+          "slug": "wildflowers",
+          "th": "ดอกไม้ป่า",
+          "cell": "32x32",
+          "seasons": true,
+          "seasonRows": "spring (many small white and yellow flowers), summer (taller yellow and blue flowers), autumn (orange and rust-red flowers, some dry seed heads), winter (dry brown stems with white snow, no open flowers)",
+          "variants": [
+            "mostly one tall flower",
+            "low spreading patch",
+            "mixed patch"
+          ],
+          "what": "a small loose patch of wild flowers with green stems, flowers white, yellow, orange or blue (never pink or purple)"
+        },
+        {
+          "slug": "planter",
+          "th": "กระบะดอกไม้",
+          "cell": "64x32",
+          "seasons": true,
+          "seasonRows": "spring (white and yellow tulip-like flowers), summer (lush green leaves with red and blue flowers), autumn (orange and gold flowers with red-brown leaves), winter (small evergreen sprigs with red berries, white snow on the box and plants)",
+          "variants": [
+            "evenly planted box",
+            "box with plants spilling slightly over the front"
+          ],
+          "what": "a low rectangular grey stone planter box full of plants, two tiles wide, colors white, yellow, orange, red or blue (never pink or purple)"
+        },
+        {
+          "slug": "topiary",
+          "th": "พุ่มตัดแต่ง",
+          "cell": "32x64",
+          "seasons": true,
+          "seasonRows": "spring (fresh light green), summer (deep green), autumn (olive green with a few orange leaves), winter (dark green with white snow on top)",
+          "variants": [
+            "cone shape",
+            "two round balls, one above the other"
+          ],
+          "what": "a neatly trimmed ornamental evergreen shrub growing in a small stone pot"
+        },
+        {
+          "slug": "bench",
+          "th": "ม้านั่ง",
+          "cell": "64x32",
+          "variants": [
+            "normal",
+            "winter: the exact same object with a layer of white snow on its top surfaces"
+          ],
+          "what": "a wooden park bench with dark iron legs, two tiles wide, seen from the front"
+        },
+        {
+          "slug": "fountain",
+          "th": "น้ำพุจัตุรัส",
+          "cell": "160x128",
+          "variants": [
+            "normal",
+            "winter: the exact same object with a layer of white snow on its top surfaces (the water is still liquid, not frozen)"
+          ],
+          "what": "a round two-tier grey stone town square fountain with clear blue-green water in both basins and thin streams falling between them, five tiles wide"
+        },
+        {
+          "slug": "signpost",
+          "th": "ป้ายบอกทาง",
+          "cell": "64x64",
+          "variants": [
+            "normal",
+            "winter: the exact same object with a layer of white snow on its top surfaces"
+          ],
+          "what": "a wooden signpost with two arrow boards pointing left and right, boards completely blank"
+        },
+        {
+          "slug": "notice-board",
+          "th": "กระดานไม้",
+          "cell": "128x96",
+          "variants": [
+            "normal",
+            "winter: the exact same object with a layer of white snow on its top surfaces"
+          ],
+          "what": "a wide wooden notice board on two posts with a small shingled roof, four tiles wide, the board surface completely empty and plain"
+        },
+        {
+          "slug": "gate-pillar",
+          "th": "เสาประตูย่าน",
+          "cell": "32x96",
+          "variants": [
+            "normal, lantern unlit",
+            "winter: the exact same object with a layer of white snow on its top surfaces, lantern unlit",
+            "the exact same snow-free pillar with the lantern glowing warm yellow (no dark sky, no tint)"
+          ],
+          "what": "a square grey stone gate pillar with an iron lantern on top"
+        },
+        {
+          "slug": "mailbox",
+          "th": "ตู้จดหมาย",
+          "cell": "32x64",
+          "variants": [
+            "normal",
+            "winter: the exact same object with a layer of white snow on its top surfaces"
+          ],
+          "what": "a wooden post with a small red mailbox and a blank name plate under it"
+        },
+        {
+          "slug": "crates",
+          "th": "ลังไม้",
+          "cell": "64x64",
+          "variants": [
+            "two crates side by side with one on top",
+            "one big crate with a smaller one leaning on it"
+          ],
+          "what": "a small stack of wooden shipping crates"
+        },
+        {
+          "slug": "barrel",
+          "th": "ถังไม้",
+          "cell": "32x32",
+          "variants": [
+            "closed barrel",
+            "open barrel filled with water"
+          ],
+          "what": "a wooden barrel with dark iron bands"
+        },
+        {
+          "slug": "trash-bin",
+          "th": "ถังขยะ",
+          "cell": "32x32",
+          "variants": [
+            "normal",
+            "winter: the exact same object with a layer of white snow on its top surfaces"
+          ],
+          "what": "a round dark green metal trash bin with a lid"
+        }
+      ]
+    },
+    {
+      "slug": "mountain-beach",
+      "th": "ของบนดอย + ชายหาด (MVP)",
+      "issue": 199,
+      "dir": "nature",
+      "sheets": [
+        {
+          "slug": "hot-spring",
+          "th": "บ่อน้ำพุร้อน",
+          "cell": "224x160",
+          "variants": [
+            "normal",
+            "winter: the exact same pool with white snow on the rocks (the water is still liquid, not frozen)"
+          ],
+          "what": "a natural oval hot spring pool ringed with rounded grey rocks, pale turquoise water, a gap in the rocks at the front for walking in, no steam"
+        },
+        {
+          "slug": "mine-entrance",
+          "th": "ปากเหมือง",
+          "cell": "96x96",
+          "variants": [
+            "blocked by crossed wooden planks",
+            "open",
+            "winter: the exact same blocked entrance with white snow on the beams"
+          ],
+          "what": "a mine entrance framed with thick wooden beams, dark tunnel inside, short rail tracks coming out, to be placed against a cliff face"
+        },
+        {
+          "slug": "rowboat",
+          "th": "เรือพาย",
+          "cell": "64x128",
+          "variants": [
+            "empty boat with two oars inside",
+            "boat with a folded fishing net inside"
+          ],
+          "what": "a small wooden rowing boat pointing straight up, seen from above and slightly in front, two bench seats, no person"
+        },
+        {
+          "slug": "parasol",
+          "th": "ร่มชายหาด",
+          "cell": "96x96",
+          "variants": [
+            "open, red and white stripes",
+            "open, blue and white stripes",
+            "closed and tied up"
+          ],
+          "what": "a big beach umbrella on a wooden pole"
+        },
+        {
+          "slug": "beach-mat",
+          "th": "ผ้าปูชายหาด",
+          "cell": "64x32",
+          "variants": [
+            "yellow with a red stripe",
+            "blue with a white stripe"
+          ],
+          "what": "a rectangular beach towel lying flat on the ground"
         }
       ]
     }

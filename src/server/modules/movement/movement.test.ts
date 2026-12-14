@@ -165,15 +165,20 @@ describe("movement (แมป dev)", () => {
     }
     const rooms = ["town-civic", "town-plaza", "town-docks"].flatMap((z) => [...maps.get(z)!.built.values()].flatMap((b) => (b.door ? [b.door.targetMap] : [])));
     expect(rooms).toHaveLength(8);
-    expect([...zones].sort()).toEqual(["town-civic", "town-docks", "town-plaza", ...rooms].sort());
+    expect([...zones].sort()).toEqual(["farm-lane-1", "town-civic", "town-docks", "town-plaza", ...rooms].sort());
     const reached = (zone: string, tx: number, ty: number, level: number) => [0, 1].some((a) => [0, 1].some((b) => seen.has(`${zone}:${tx * 2 + a}:${ty * 2 + b}:${level}`)));
-    expect(reached("town-plaza", 32, 14, 1)).toBe(true); // บนสะพานเหนือน้ำ
-    expect(reached("town-plaza", 32, 14, 0)).toBe(false); // ในน้ำ
-    for (const x of [28, 36]) expect(reached("town-plaza", x, 15, 0)).toBe(true); // ลอดใต้สะพานสองฝั่ง
+    expect(reached("town-plaza", 35, 18, 1)).toBe(true); // บนสะพานเหนือน้ำ
+    expect(reached("town-plaza", 35, 18, 0)).toBe(false); // ในน้ำ
+    for (const x of [31, 39]) expect(reached("town-plaza", x, 19, 0)).toBe(true); // ลอดใต้สะพานสองฝั่ง
     expect(reached("town-docks", 21, 15, 0)).toBe(true); // ปลายท่าเรือ
     expect(reached("town-docks", 15, 13, 0)).toBe(false); // ทะเลหน้าท่า
-    expect(reached("town-civic", 42, 13, 0)).toBe(true); // ฝั่งพิพิธภัณฑ์ ข้ามสะพานเรียบ
-  });
+    expect(reached("town-civic", 46, 13, 0)).toBe(true); // ฝั่งพิพิธภัณฑ์ ข้ามสะพานเรียบ
+    const farm = maps.get("farm-lane-1")!;
+    const homes = [...farm.lots.values()].filter((l) => /^home-\d+$/.test(l.name));
+    expect(homes).toHaveLength(16);
+    // เดินถึงหน้าบ้านผู้เล่นทุกแปลง
+    expect(homes.filter((l) => ![0, 1, 2, 3, 4, 5, 6].some((i) => reached("farm-lane-1", l.x / 32 + i, (l.y + l.h) / 32, 0))).map((l) => l.name)).toEqual([]);
+  }, 30_000);
 
   it("จุดเกิดไม่มีจริง → error ตอนบูต", () => {
     expect(() => createMovement(maps, P, { zone: "dev-sandbox", spawn: "nope" })).toThrow();

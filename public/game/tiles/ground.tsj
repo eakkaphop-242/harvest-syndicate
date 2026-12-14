@@ -4,11 +4,11 @@
  "name": "ground",
  "tilewidth": 32,
  "tileheight": 32,
- "tilecount": 390,
+ "tilecount": 405,
  "columns": 16,
  "image": "ground.png",
  "imagewidth": 512,
- "imageheight": 800,
+ "imageheight": 832,
  "margin": 0,
  "spacing": 0,
  "tiles": [
@@ -5087,6 +5087,156 @@
      "name": "name",
      "type": "string",
      "value": "canalfall-foam@3"
+    }
+   ]
+  },
+  {
+   "id": 390,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "plaza-0000"
+    }
+   ]
+  },
+  {
+   "id": 391,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "plaza-0001"
+    }
+   ]
+  },
+  {
+   "id": 392,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "plaza-0010"
+    }
+   ]
+  },
+  {
+   "id": 393,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "plaza-0011"
+    }
+   ]
+  },
+  {
+   "id": 394,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "plaza-0100"
+    }
+   ]
+  },
+  {
+   "id": 395,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "plaza-0101"
+    }
+   ]
+  },
+  {
+   "id": 396,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "plaza-0110"
+    }
+   ]
+  },
+  {
+   "id": 397,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "plaza-0111"
+    }
+   ]
+  },
+  {
+   "id": 398,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "plaza-1000"
+    }
+   ]
+  },
+  {
+   "id": 399,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "plaza-1001"
+    }
+   ]
+  },
+  {
+   "id": 400,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "plaza-1010"
+    }
+   ]
+  },
+  {
+   "id": 401,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "plaza-1011"
+    }
+   ]
+  },
+  {
+   "id": 402,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "plaza-1100"
+    }
+   ]
+  },
+  {
+   "id": 403,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "plaza-1101"
+    }
+   ]
+  },
+  {
+   "id": 404,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "plaza-1110"
     }
    ]
   }

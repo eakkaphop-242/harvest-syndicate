@@ -15,7 +15,8 @@
     8,
     3
    ],
-   "room": "interior-blacksmith-t1"
+   "room": "interior-blacksmith-t1",
+   "doorTx": 1
   },
   "carpenter": {
    "sprite": "carpenter",
@@ -23,7 +24,8 @@
     8,
     3
    ],
-   "room": "interior-carpenter-t1"
+   "room": "interior-carpenter-t1",
+   "doorTx": 2
   },
   "livestock-shop": {
    "sprite": "livestock-shop",
@@ -31,7 +33,8 @@
     8,
     4
    ],
-   "room": "interior-livestock-shop-t1"
+   "room": "interior-livestock-shop-t1",
+   "doorTx": 4
   },
   "pet-fashion-shop": {
    "sprite": "pet-fashion-shop",
@@ -39,7 +42,8 @@
     6,
     3
    ],
-   "room": "interior-pet-fashion-shop-t1"
+   "room": "interior-pet-fashion-shop-t1",
+   "doorTx": 4
   },
   "town-hall": {
    "sprite": "town-hall",
@@ -55,7 +59,8 @@
     8,
     4
    ],
-   "room": "interior-police-station-t1"
+   "room": "interior-police-station-t1",
+   "doorTx": 3
   },
   "food-stall": {
    "sprite": "food-stall",
@@ -90,14 +95,14 @@
    "home-1": "npc-home-mint",
    "home-2": null,
    "home-3": null,
-   "tailor": null,
    "stall-1": null,
    "stall-2": null,
    "auction": null
   },
   "town-docks": {
    "bait": null,
-   "black-market": null
+   "black-market": null,
+   "tailor": null
   }
  }
 }

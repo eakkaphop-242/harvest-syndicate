@@ -52,7 +52,7 @@ export function parseGround(json: GroundJson, season: Season = "spring"): Ground
     });
     if (out[k].length !== 5) throw new Error(`${k} ต้องมี 5 สี (มืด → สว่าง)`);
   }
-  for (const k of [...TERRAINS, "tilled", "wet", "rock", "stone", "canal", "compost", "wood"]) if (!out[k]) throw new Error(`ground.json ขาดวัสดุ ${k}`);
+  for (const k of [...TERRAINS, "tilled", "wet", "rock", "stone", "canal", "compost", "wood", "plaza"]) if (!out[k]) throw new Error(`ground.json ขาดวัสดุ ${k}`);
   return out;
 }
 
@@ -601,6 +601,28 @@ export function lampTile(pal: GroundPalette, part: "top" | "base"): Rgba {
   return img;
 }
 
+/**
+ * ลานปูอิฐของเมือง (เลเยอร์ทับพื้น · ชุดมุม 16 แบบ มุม 1 = นอกลาน) — ขอบหินโค้งตามมุม อิฐก้างปลาสีอุ่นตัดกับทางหินเทา
+ */
+export function plazaTile(pal: GroundPalette, c: Corners): Rgba {
+  const img = blank(T, T);
+  for (let y = 0; y < T; y++)
+    for (let x = 0; x < T; x++) {
+      const u = (x + 0.5) / T, v = (y + 0.5) / T;
+      const out = c[0] * (1 - u) * (1 - v) + c[1] * u * (1 - v) + c[2] * u * v + c[3] * (1 - u) * v;
+      if (out > 0.5) continue;
+      if (out > 0.36) { put(img, x, y, pal.stone[out > 0.47 ? 0 : out > 0.39 ? (wrap(x + y, 16) === 0 ? 1 : 4) : 1]); continue; }
+      // ก้างปลา: ก้อน 8×4 สลับแนว
+      const bx = Math.floor(x / 8), by = Math.floor(y / 8), horiz = (bx + by) % 2 === 0;
+      const lx = wrap(x, 8), ly = wrap(y, 8);
+      const joint = horiz ? ly % 4 === 3 || lx === 7 : lx % 4 === 3 || ly === 7;
+      const brick = horiz ? by * 2 + (ly >> 2) + bx * 9 : bx * 2 + (lx >> 2) + by * 9 + 40;
+      const t = hash(brick, horiz ? bx : by, 221);
+      put(img, x, y, pal.plaza[joint ? 1 : t < 0.22 ? 2 : t > 0.8 ? 4 : 3]);
+    }
+  return img;
+}
+
 // ---------- tileset ----------
 export type TileInfo = { name: string; img: Rgba; wang?: [Terrain, Terrain, Terrain, Terrain]; anim?: number[]; probability?: number; /** ชุดคลอง: มุมที่เป็นบก = 1 */ canal?: Corners };
 
@@ -658,6 +680,7 @@ export function buildTileset(pal: GroundPalette): TileInfo[] {
   for (const rw of ["body", "end"] as const) for (const c of FACE_COLS) add({ name: `jetty-${rw}-${c}`, img: jettyTile(pal, rw, c) });
   for (const l of ["top", "base"] as const) add({ name: `lamp-${l}`, img: lampTile(pal, l) });
   for (const part of WATERFALL_PARTS) animated({ name: `canalfall-${part}` }, (f) => waterfallTile(pal, part, f, "canal"));
+  for (const c of [[0, 0, 0, 0] as Corners, ...CORNER_SETS]) add({ name: `plaza-${c.join("")}`, img: plazaTile(pal, c) });
   return tiles;
 }
 

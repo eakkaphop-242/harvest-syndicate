@@ -4,7 +4,7 @@
   "seed-shop": {
    "sprite": "seed-shop",
    "size": [
-    7,
+    5,
     3
    ],
    "room": "interior-seedshop-t1"

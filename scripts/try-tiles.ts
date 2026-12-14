@@ -116,5 +116,18 @@ for (const part of ["top", "body", "foam"]) {
 const winterFall = winter.find((x) => x.name === "waterfall-body")!.img;
 check("ฤดูหนาวน้ำตกสีเย็นลง (ไม่เป็นน้ำแข็ง)", Buffer.compare(Buffer.from(winterFall.data), Buffer.from(tiles.find((x) => x.name === "waterfall-body")!.img.data)) !== 0);
 
-console.log(fail ? `\n${fail} ข้อไม่ผ่าน` : `\nผ่านทั้งหมด · ${tiles.length} ช่อง · พื้น ${TERRAINS.length} ชนิด (${(TERRAINS as readonly Terrain[]).join(", ")}) + ดินพรวน/เปียก`);
+// 10. ดินใส่ปุ๋ย (#107): อยู่ท้ายสุด · ต่างจากดินพรวนธรรมดาพอให้เห็น · มุมโปร่งเหมือนเดิม · เศษปุ๋ยเหมือนกันทั้งแห้ง/เปียก
+check("ดินใส่ปุ๋ยเป็น 2 ช่องสุดท้าย", tiles.slice(-2).map((t) => t.name).join() === "tilled-fertilized,tilled-wet-fertilized", `เลขช่อง ${tiles.length - 2}, ${tiles.length - 1}`);
+const changed = (a: string, b: string) => {
+  const A = tiles.find((t) => t.name === a)!.img, B = tiles.find((t) => t.name === b)!.img;
+  const out: number[] = [];
+  for (let k = 0; k < T * T; k++) if (px(A, k % T, (k / T) | 0) !== px(B, k % T, (k / T) | 0)) out.push(k);
+  return out;
+};
+const dry = changed("tilled", "tilled-fertilized"), damp = changed("tilled-wet", "tilled-wet-fertilized");
+check("ดินใส่ปุ๋ยต่างจากดินพรวน 5–15% ของช่อง", [dry, damp].every((d) => d.length >= T * T * 0.05 && d.length <= T * T * 0.15), `แห้ง ${dry.length} px · เปียก ${damp.length} px`);
+const fz = tiles.find((t) => t.name === "tilled-fertilized")!.img;
+check("ดินใส่ปุ๋ยมุมโปร่ง", fz.data[3] === 0);
+
+console.log(fail ? `\n${fail} ข้อไม่ผ่าน` : `\nผ่านทั้งหมด · ${tiles.length} ช่อง · พื้น ${TERRAINS.length} ชนิด (${(TERRAINS as readonly Terrain[]).join(", ")}) + ดินพรวน/เปียก/ใส่ปุ๋ย`);
 process.exit(fail ? 1 : 0);

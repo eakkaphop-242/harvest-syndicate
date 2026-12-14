@@ -372,6 +372,42 @@
           "what": "a red wooden barn for cows, footprint 7 tiles wide and 4 deep, big sliding double door, hay loft window, level 1 (simple)"
         }
       ]
+    },
+    {
+      "slug": "crop-shared",
+      "th": "ของกลางผัก (Demo)",
+      "issue": 105,
+      "dir": "items",
+      "sheets": [
+        {
+          "slug": "rotten-crop",
+          "th": "ผักเน่า",
+          "cell": "32x32",
+          "bg": "cyan",
+          "variants": [
+            "spoiled, olive-green and muted purple"
+          ],
+          "what": "an inventory icon of a generic rotten vegetable lump: one slumped, mushy, wilted vegetable bundle in dull yellowish olive-green with a few big muted-purple bruise spots, one chunky pale-green stink curl rising from it and touching it, one tiny cartoon fly sitting on it; light-hearted and cute, not gross; must not look like soil, a sack or any specific vegetable"
+        },
+        {
+          "slug": "withered-crop",
+          "th": "ผักเหี่ยว",
+          "cell": "32x32",
+          "variants": [
+            "fully dried out, pale straw tan"
+          ],
+          "what": "a generic withered dead crop plant standing in a field after the season changed: short bent stem with a few chunky drooping curled dry leaves, pale straw-tan and warm grey so it stands out against dark brown soil; no fruit, no green, plant only with no soil mound"
+        },
+        {
+          "slug": "compost-bag",
+          "th": "ปุ๋ยหมัก",
+          "cell": "32x32",
+          "variants": [
+            "natural burlap with a green leaf mark"
+          ],
+          "what": "an inventory icon of a small plump open burlap sack filled with dark brown compost heaped above the rim, a big simple green leaf mark on the front, no letters; must look clearly different from a flat paper seed packet"
+        }
+      ]
     }
   ]
 }

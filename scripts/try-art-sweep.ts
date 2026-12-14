@@ -34,6 +34,7 @@ const groupCases: [string, string, ReturnType<typeof sheetLabels>, string][] = [
   ["กลุ่ม: ไม่มีป้าย → ไม่เดา", `ส่งครับ\n![image](${A})`, L, "-"],
   ["กลุ่ม: ชื่อยาวชนะ (หินใหญ่ ไม่ใช่ หินเล็ก)", `หินใหญ่ครับ\n![image](${A})`, NL, "boulder"],
   ["กลุ่ม: พุ่มไม้ใหญ่ vs พุ่มไม้เล็ก", `พุ่มไม้เล็ก\n![image](${A})\nพุ่มไม้ใหญ่\n![image](${B})`, NL, "bush-small,bush-large"],
+  ["กลุ่ม: ของกลางผัก 3 ชิ้นในคอมเมนต์เดียว", `ผักเน่า\n![image](${A})\nผักเหี่ยว\n![image](${B})\nปุ๋ยหมัก\n![image](${A})`, sheetLabels(sets.find((s) => s.slug === "crop-shared")!), "rotten-crop,withered-crop,compost-bag"],
 ];
 for (const [name, body, labels, want] of groupCases) {
   const got = parseLabelled(body, labels).map((i) => i.key ?? "-").join(",");
@@ -41,11 +42,13 @@ for (const [name, body, labels, want] of groupCases) {
   if (ok) pass++;
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok ? "" : ` (ได้ ${got} ต้องการ ${want})`}`);
 }
+const shared = sets.find((s) => s.slug === "crop-shared")!;
 const bad = validateSets(sets);
 const checks: [string, boolean][] = [
   [`art/sets.json ถูกรูปแบบ${bad.length ? ` (${bad.join(" · ")})` : ""}`, bad.length === 0],
   ["prompt ฤดูมีคำสั่ง 4 แถว", sheetPrompt(nat.sheets[0]).includes("FOUR rows")],
   ["prompt ของไม่มีฤดูไม่มีคำสั่งแถว", !sheetPrompt(furn.sheets[0]).includes("FOUR rows")],
+  ["ของกลางผัก (#105): 3 ชิ้น ชิ้นละ 1 ช่อง prompt สั่งวาดชิ้นเดียว", shared.issue === 105 && shared.sheets.length === 3 && shared.sheets.every((s) => framesOf(s) === 1 && sheetPrompt(s).includes("exactly ONE object"))],
   ["หญ้าสูง 3 แบบ × 4 ฤดู = 12 ช่อง", framesOf(nat.sheets[0]) === 12],
 ];
 for (const [name, ok] of checks) {

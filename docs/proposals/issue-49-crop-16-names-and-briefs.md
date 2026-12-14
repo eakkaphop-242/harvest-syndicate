@@ -610,6 +610,8 @@ Icon sheet on a 32x32 grid: giant daikon harvested item (long plump snow-white t
 
 ### 8.1 ไอคอนผักเน่า (`Spoiled Crop` — ใช้ร่วมกันทุกชนิด + ตัวเลือก Overlay)
 
+> **อัปเดต 2026-12-14:** แยกเป็นชิ้นละรูปแทนแผ่นรวม `96×32` · **ใช้ prompt จาก `pnpm art:prompt 105` (หรือใน issue #105)** แทน prompt ด้านล่าง · ช่อง 1 = `ผักเน่า`, ช่อง 3 = `ผักเหี่ยว` (เพิ่ม `ถุงปุ๋ยหมัก` จาก #107) · ช่อง 2 (ป้ายใกล้เน่า) วาดด้วย `pnpm badges` แล้ว · ส่ง PNG ไม่ใช่ `.aseprite`
+
 > อ้างอิงคอมเมนต์เจ้าของงานใน Issue [#49](https://github.com/eakkaphop-242/harvest-syndicate/issues/49#issuecomment-7580295220): *"เพิ่มจากมติผักเน่า (2026-12-10): ผักที่เก็บแล้วเน่าได้ → นอกจากไอคอนผักและซองเมล็ด ต้องมีไอคอนผักเน่า 1 แบบใช้ร่วมกันทุกชนิด (หรือ overlay) ด้วย"*
 
 **บรีฟด่าน 1 (`doc 23` ข้อ 1.1):**
@@ -631,6 +633,8 @@ Icon sheet on a 32x32 grid: (1) generic spoiled rotten crop bundle (slumped oliv
 ```
 
 ### 8.2 ป้ายดาวคุณภาพ 1★–5★ (Shared Quality Overlay — อัปเดตตาม #69)
+
+> **อัปเดต 2026-12-14:** ทำแล้วด้วยสคริปต์ `pnpm badges` → `public/game/sprites/ui/quality-stars.png` (ดาวสีตามระดับ + ตัวเลข) · สีแก้ที่ `art/badges.json`
 
 > คุณภาพเปลี่ยนจาก 3 ขั้นเป็น **5 ดาว ×1 / ×1.15 / ×1.3 / ×1.5 / ×2** (มติ 2026-12-10 · [`docs/core/14`](../core/14-time-and-core-decisions.md) ข้อ 1.1) → ใช้ sprite ผักเดิมทุกชนิด + **ไอคอนดาว 1 ชุดใช้ร่วมกัน** ไม่ต้องวาดผักแยกตามดาว
 

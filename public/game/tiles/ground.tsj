@@ -4,7 +4,7 @@
  "name": "ground",
  "tilewidth": 32,
  "tileheight": 32,
- "tilecount": 244,
+ "tilecount": 246,
  "columns": 16,
  "image": "ground.png",
  "imagewidth": 512,
@@ -3303,6 +3303,26 @@
      "name": "name",
      "type": "string",
      "value": "waterfall-foam@3"
+    }
+   ]
+  },
+  {
+   "id": 244,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "tilled-fertilized"
+    }
+   ]
+  },
+  {
+   "id": 245,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "tilled-wet-fertilized"
     }
    ]
   }

@@ -2,6 +2,7 @@
  * สร้าง tile พื้นจาก palette (ไม่ใช้ AI) — ทุกลายเป็นฟังก์ชันที่วนซ้ำทุก 32 px จึงต่อกันไร้รอยเสมอ
  * - พื้นเดี่ยว: หญ้า ดิน ทางเดิน ทราย (3 ลายต่อชนิด ขอบ 3 px เหมือนกันทุกลาย สลับกันได้)
  * - ดินพรวน / ดินพรวนเปียก (ช่องเดี่ยว มีขอบ วางบนเลเยอร์ทับพื้น)
+ * - ดินใส่ปุ๋ย (แห้ง/เปียก) = ดินพรวนเดิม + เศษปุ๋ยหมักโรยบนสันร่อง
  * - น้ำตื้น / ทะเลลึก (ขยับ 4 เฟรม)
  * - ขอบต่อ (autotile แบบมุม 4 มุม = 16 แบบต่อคู่) ส่งออกเป็น wangset ของ Tiled → ระบายพื้นด้วยแปรง Terrain ได้เลย
  */
@@ -51,7 +52,7 @@ export function parseGround(json: GroundJson, season: Season = "spring"): Ground
     });
     if (out[k].length !== 5) throw new Error(`${k} ต้องมี 5 สี (มืด → สว่าง)`);
   }
-  for (const k of [...TERRAINS, "tilled", "wet"]) if (!out[k]) throw new Error(`ground.json ขาดวัสดุ ${k}`);
+  for (const k of [...TERRAINS, "tilled", "wet", "compost"]) if (!out[k]) throw new Error(`ground.json ขาดวัสดุ ${k}`);
   return out;
 }
 
@@ -209,6 +210,27 @@ export function soilTile(pal: GroundPalette, wet: boolean): Rgba {
   return img;
 }
 
+/** เศษปุ๋ยหมัก [x, y, เฉด] มุมซ้ายบนของก้อน 2×2 — กระจายถึงขอบช่อง เพราะกลางช่องโดนต้นผักบัง */
+const COMPOST_BITS: [number, number, number][] = [
+  [3, 5, 3], [8, 8, 2], [17, 6, 2], [20, 3, 3], [27, 7, 3],
+  [5, 14, 2], [11, 16, 3], [24, 13, 2], [28, 16, 3],
+  [2, 21, 3], [9, 24, 2], [14, 20, 3], [21, 23, 3], [26, 26, 2], [5, 27, 3],
+];
+/** ดินใส่ปุ๋ย: ดินพรวนแห้ง/เปียก + เศษฟางและใบไม้ (มีเงาใต้ก้อน อ่านออกทั้งบนดินแห้งและเปียก) */
+export function fertilizedTile(pal: GroundPalette, wet: boolean): Rgba {
+  const img = soilTile(pal, wet);
+  const c = pal.compost;
+  for (const [x, y, s] of COMPOST_BITS) {
+    put(img, x, y, c[s + 1]);
+    put(img, x + 1, y, c[s]);
+    put(img, x, y + 1, c[s]);
+    put(img, x + 1, y + 1, c[1]);
+    put(img, x, y + 2, c[0]);
+    put(img, x + 1, y + 2, c[0]);
+  }
+  return img;
+}
+
 type Corners = [number, number, number, number]; // tl tr br bl, 1 = พื้นบน
 const RIM: Record<string, { rimA?: [number, number]; foam?: number; lip?: number; dither?: number; tide?: number }> = {
   "grass/dirt": { rimA: [0.045, 0], lip: 0.07 },
@@ -321,6 +343,9 @@ export function buildTileset(pal: GroundPalette): TileInfo[] {
       animated({ name: `${a}/${b}-${c.join("")}`, wang }, (f) => edgeTile(pal, a, b, c, f));
     }
   for (const part of WATERFALL_PARTS) animated({ name: `waterfall-${part}` }, (f) => waterfallTile(pal, part, f));
+  // ---- ต่อท้าย (#107) ----
+  add({ name: "tilled-fertilized", img: fertilizedTile(pal, false) });
+  add({ name: "tilled-wet-fertilized", img: fertilizedTile(pal, true) });
   return tiles;
 }
 

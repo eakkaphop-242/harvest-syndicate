@@ -7,6 +7,8 @@
 
 **พื้น (หญ้า ดิน ทางเดิน ทราย น้ำ ทะเล ดินพรวน):** ไม่ใช้ AI — แก้สีใน [`ground.json`](ground.json) แล้วรัน `pnpm tiles` (ดู [`scripts/README.md`](../scripts/README.md)) · รายการภาพทั้งหมดที่เกมต้องมี: [`docs/proposals/art-asset-inventory.md`](../docs/proposals/art-asset-inventory.md)
 
+**ป้ายดาว + ป้ายใกล้เน่า:** ไม่ใช้ AI — แก้สีใน [`badges.json`](badges.json) แล้วรัน `pnpm badges`
+
 | โฟลเดอร์ (สร้างเมื่อเริ่มใช้) | ใส่อะไร | เฟส |
 | :--- | :--- | :--- |
 | `source/characters/` | ตัวละคร, ชุดแต่งตัว (paper-doll layer), สัตว์ | M1 |

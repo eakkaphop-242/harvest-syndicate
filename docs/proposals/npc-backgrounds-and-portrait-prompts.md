@@ -20,6 +20,8 @@
 
 ## Character backgrounds + standalone prompts
 
+Prompt แต่ละคนล็อกนิสัยและบทบาท แต่ปล่อยรูปลักษณ์จริงให้ภาพอ้างอิงที่อนุมัติจาก #140 เป็นตัวกำหนด เพื่อให้ sprite เดินกับ portrait เป็นคนเดียวกัน
+
 ### 1. มิ้นท์ — Demo · ร้านเมล็ด
 - **ฐานจาก lore:** แม่ของโมจิ, ลูกสาวจูน, ญาติของฟ้า; ใจดี ขี้เม้าท์ รู้เรื่องคนในเมือง; ดูแลร้านเมล็ดและช่วยผู้เล่นเรื่องผลผลิต
 - **ภูมิหลังเสนอ:** โตมากับความรู้เรื่องฤดูกาลและการเพาะปลูกจากครอบครัวจูน แล้วสร้างบทบาทของตัวเองในร้านเมล็ดพันธุ์ เธอถามไถ่คนอื่นเพราะอยากให้ชุมชนเชื่อมถึงกัน ไม่ใช่เอาเรื่องคนไปทำร้ายใคร
@@ -28,7 +30,8 @@
 ```text
 Pixel art game asset reference for an original NPC dialogue portrait in a cozy small-town farming game. Each portrait must fit one square 64x64 pixel canvas and show a centered bust only (head and shoulders), with the full hair silhouette inside the crop, a small safe margin, and a face readable at native size. Hi-bit pixel shading, crisp hard-edged pixel clusters, limited coordinated palette, no anti-aliasing. Flat solid pure magenta (#FF00FF) background, no text, letters, speech bubbles, border, watermark, logo, or extra characters.
 Avoid: full-body character sheet, scene or scenery, background illustration, poster, tileset, UI mockup, photorealism, 3D, blur, soft gradients, painterly texture, logos, existing game characters or copied art styles.
-Subject: Adult woman seed-shop owner, practical green work apron over a warm everyday blouse, a small seedling pin, kind alert eyes and a knowing friendly smile; welcoming, curious, reassuring, never mean or sly-villainous. Keep her visually distinct from the younger child NPC.
+Subject: Adult woman seed-shop owner with a warm, observant, welcoming personality; convey her kind curiosity without making her look sly or villainous.
+Reference image: Use the attached UX-approved visual identity reference for this exact NPC from #140 (prefer a front-facing idle/walk frame, or the approved character concept if no sprite frame is ready). Match its hair, skin, face shape, outfit, accessories, proportions, and palette. Do not invent or redesign those features. If no approved #140 reference is attached, do not generate the portrait yet; wait for that NPC's reference.
 Output: Show exactly one bust portrait with the normal/default expression only. Do not add other emotion panels.
 This is a visual concept reference only. Do not present it as a final game sprite; the final transparent portrait will be redrawn by hand on the project grid.
 ```
@@ -41,7 +44,8 @@ This is a visual concept reference only. Do not present it as a final game sprit
 ```text
 Pixel art game asset reference for an original NPC dialogue portrait in a cozy small-town farming game. Each portrait must fit one square 64x64 pixel canvas and show a centered bust only (head and shoulders), with the full hair silhouette inside the crop, a small safe margin, and a face readable at native size. Hi-bit pixel shading, crisp hard-edged pixel clusters, limited coordinated palette, no anti-aliasing. Flat solid pure magenta (#FF00FF) background, no text, letters, speech bubbles, border, watermark, logo, or extra characters.
 Avoid: full-body character sheet, scene or scenery, background illustration, poster, tileset, UI mockup, photorealism, 3D, blur, soft gradients, painterly texture, logos, existing game characters or copied art styles.
-Subject: A clearly child-aged girl, short childlike proportions in the bust crop, simple comfortable clothes with a handmade flower or pebble charm; bright curious eyes and playful, gentle energy. Age-appropriate fully clothed design; no makeup, no mature styling, no adult proportions.
+Subject: A clearly child-aged girl with curious, playful, gentle energy; age-appropriate fully clothed design, no makeup, no mature styling, and no adult proportions.
+Reference image: Use the attached UX-approved visual identity reference for this exact NPC from #140 (prefer a front-facing idle/walk frame, or the approved character concept if no sprite frame is ready). Match its hair, skin, face shape, outfit, accessories, proportions, and palette. Do not invent or redesign those features. If no approved #140 reference is attached, do not generate the portrait yet; wait for that NPC's reference.
 Output: Show exactly one bust portrait with the normal/default expression only. Do not add other emotion panels.
 This is a visual concept reference only. Do not present it as a final game sprite; the final transparent portrait will be redrawn by hand on the project grid.
 ```
@@ -54,7 +58,8 @@ This is a visual concept reference only. Do not present it as a final game sprit
 ```text
 Pixel art game asset reference for an original NPC dialogue portrait in a cozy small-town farming game. Each portrait must fit one square 64x64 pixel canvas and show a centered bust only (head and shoulders), with the full hair silhouette inside the crop, a small safe margin, and a face readable at native size. Hi-bit pixel shading, crisp hard-edged pixel clusters, limited coordinated palette, no anti-aliasing. Flat solid pure magenta (#FF00FF) background, no text, letters, speech bubbles, border, watermark, logo, or extra characters.
 Avoid: full-body character sheet, scene or scenery, background illustration, poster, tileset, UI mockup, photorealism, 3D, blur, soft gradients, painterly texture, logos, existing game characters or copied art styles.
-Subject: Adult man blacksmith, sturdy but not exaggerated body, dark practical work shirt and leather apron, subtle soot mark, focused reserved eyes with a protective softness; simple metal-tool motif, no weapon and no aggressive pose.
+Subject: Adult man blacksmith, quiet and reserved but caring; trustworthy rather than aggressive, with no weapon.
+Reference image: Use the attached UX-approved visual identity reference for this exact NPC from #140 (prefer a front-facing idle/walk frame, or the approved character concept if no sprite frame is ready). Match its hair, skin, face shape, outfit, accessories, proportions, and palette. Do not invent or redesign those features. If no approved #140 reference is attached, do not generate the portrait yet; wait for that NPC's reference.
 Output: Show exactly four separate bust portraits of the same character in a clean 2x2 grid, one portrait per 64x64 cell, in this order: normal/default, happy, sad, angry. Change only the facial expression. Keep face, hair, outfit, apparent age, crop, and colors identical across all four.
 This is a visual concept reference only. Do not present it as a final game sprite; the final transparent portrait will be redrawn by hand on the project grid.
 ```
@@ -67,7 +72,8 @@ This is a visual concept reference only. Do not present it as a final game sprit
 ```text
 Pixel art game asset reference for an original NPC dialogue portrait in a cozy small-town farming game. Each portrait must fit one square 64x64 pixel canvas and show a centered bust only (head and shoulders), with the full hair silhouette inside the crop, a small safe margin, and a face readable at native size. Hi-bit pixel shading, crisp hard-edged pixel clusters, limited coordinated palette, no anti-aliasing. Flat solid pure magenta (#FF00FF) background, no text, letters, speech bubbles, border, watermark, logo, or extra characters.
 Avoid: full-body character sheet, scene or scenery, background illustration, poster, tileset, UI mockup, photorealism, 3D, blur, soft gradients, painterly texture, logos, existing game characters or copied art styles.
-Subject: Adult man carpenter, rolled sleeves, sawdust on a simple work vest, a small pencil behind one ear, expressive amused eyes and a playful confident grin; warm handmade-wood motif, not a blacksmith and no weapon.
+Subject: Adult man carpenter, playful and humorous, a confident storyteller who is kind to children; not aggressive.
+Reference image: Use the attached UX-approved visual identity reference for this exact NPC from #140 (prefer a front-facing idle/walk frame, or the approved character concept if no sprite frame is ready). Match its hair, skin, face shape, outfit, accessories, proportions, and palette. Do not invent or redesign those features. If no approved #140 reference is attached, do not generate the portrait yet; wait for that NPC's reference.
 Output: Show exactly four separate bust portraits of the same character in a clean 2x2 grid, one portrait per 64x64 cell, in this order: normal/default, happy, sad, angry. Change only the facial expression. Keep face, hair, outfit, apparent age, crop, and colors identical across all four.
 This is a visual concept reference only. Do not present it as a final game sprite; the final transparent portrait will be redrawn by hand on the project grid.
 ```
@@ -80,7 +86,8 @@ This is a visual concept reference only. Do not present it as a final game sprit
 ```text
 Pixel art game asset reference for an original NPC dialogue portrait in a cozy small-town farming game. Each portrait must fit one square 64x64 pixel canvas and show a centered bust only (head and shoulders), with the full hair silhouette inside the crop, a small safe margin, and a face readable at native size. Hi-bit pixel shading, crisp hard-edged pixel clusters, limited coordinated palette, no anti-aliasing. Flat solid pure magenta (#FF00FF) background, no text, letters, speech bubbles, border, watermark, logo, or extra characters.
 Avoid: full-body character sheet, scene or scenery, background illustration, poster, tileset, UI mockup, photorealism, 3D, blur, soft gradients, painterly texture, logos, existing game characters or copied art styles.
-Subject: Older adult woman ranch-supply keeper, silver strands in practical tied-back hair, sturdy farm blouse and apron, firm caring eyes, small egg or animal-care motif; wise and capable, not frail or caricatured.
+Subject: Older adult woman ranch-supply keeper, firm but affectionate, capable and dignified; not frail or caricatured.
+Reference image: Use the attached UX-approved visual identity reference for this exact NPC from #140 (prefer a front-facing idle/walk frame, or the approved character concept if no sprite frame is ready). Match its hair, skin, face shape, outfit, accessories, proportions, and palette. Do not invent or redesign those features. If no approved #140 reference is attached, do not generate the portrait yet; wait for that NPC's reference.
 Output: Show exactly four separate bust portraits of the same character in a clean 2x2 grid, one portrait per 64x64 cell, in this order: normal/default, happy, sad, angry. Change only the facial expression. Keep face, hair, outfit, apparent age, crop, and colors identical across all four.
 This is a visual concept reference only. Do not present it as a final game sprite; the final transparent portrait will be redrawn by hand on the project grid.
 ```
@@ -93,7 +100,8 @@ This is a visual concept reference only. Do not present it as a final game sprit
 ```text
 Pixel art game asset reference for an original NPC dialogue portrait in a cozy small-town farming game. Each portrait must fit one square 64x64 pixel canvas and show a centered bust only (head and shoulders), with the full hair silhouette inside the crop, a small safe margin, and a face readable at native size. Hi-bit pixel shading, crisp hard-edged pixel clusters, limited coordinated palette, no anti-aliasing. Flat solid pure magenta (#FF00FF) background, no text, letters, speech bubbles, border, watermark, logo, or extra characters.
 Avoid: full-body character sheet, scene or scenery, background illustration, poster, tileset, UI mockup, photorealism, 3D, blur, soft gradients, painterly texture, logos, existing game characters or copied art styles.
-Subject: Adult woman village food-stall cook, hair tied with a simple cloth band, practical bright apron, energetic eyebrows and confident warm smile; lively, quick-moving personality, subtle cooking/steam motif, not a restaurant chef uniform.
+Subject: Adult woman cook, energetic and quick-tempered but caring; confident and lively, not a restaurant-chef stereotype.
+Reference image: Use the attached UX-approved visual identity reference for this exact NPC from #140 (prefer a front-facing idle/walk frame, or the approved character concept if no sprite frame is ready). Match its hair, skin, face shape, outfit, accessories, proportions, and palette. Do not invent or redesign those features. If no approved #140 reference is attached, do not generate the portrait yet; wait for that NPC's reference.
 Output: Show exactly four separate bust portraits of the same character in a clean 2x2 grid, one portrait per 64x64 cell, in this order: normal/default, happy, sad, angry. Change only the facial expression. Keep face, hair, outfit, apparent age, crop, and colors identical across all four.
 This is a visual concept reference only. Do not present it as a final game sprite; the final transparent portrait will be redrawn by hand on the project grid.
 ```
@@ -106,7 +114,8 @@ This is a visual concept reference only. Do not present it as a final game sprit
 ```text
 Pixel art game asset reference for an original NPC dialogue portrait in a cozy small-town farming game. Each portrait must fit one square 64x64 pixel canvas and show a centered bust only (head and shoulders), with the full hair silhouette inside the crop, a small safe margin, and a face readable at native size. Hi-bit pixel shading, crisp hard-edged pixel clusters, limited coordinated palette, no anti-aliasing. Flat solid pure magenta (#FF00FF) background, no text, letters, speech bubbles, border, watermark, logo, or extra characters.
 Avoid: full-body character sheet, scene or scenery, background illustration, poster, tileset, UI mockup, photorealism, 3D, blur, soft gradients, painterly texture, logos, existing game characters or copied art styles.
-Subject: Adult man town administrator, neat but slightly rumpled vest and shirt, a folded town notice or simple civic pin, earnest worried eyes with a kind expression; responsible and approachable, not wealthy or authoritarian.
+Subject: Adult man town administrator, earnest and slightly anxious but kind; responsible and approachable, not wealthy or authoritarian.
+Reference image: Use the attached UX-approved visual identity reference for this exact NPC from #140 (prefer a front-facing idle/walk frame, or the approved character concept if no sprite frame is ready). Match its hair, skin, face shape, outfit, accessories, proportions, and palette. Do not invent or redesign those features. If no approved #140 reference is attached, do not generate the portrait yet; wait for that NPC's reference.
 Output: Show exactly four separate bust portraits of the same character in a clean 2x2 grid, one portrait per 64x64 cell, in this order: normal/default, happy, sad, angry. Change only the facial expression. Keep face, hair, outfit, apparent age, crop, and colors identical across all four.
 This is a visual concept reference only. Do not present it as a final game sprite; the final transparent portrait will be redrawn by hand on the project grid.
 ```
@@ -119,7 +128,8 @@ This is a visual concept reference only. Do not present it as a final game sprit
 ```text
 Pixel art game asset reference for an original NPC dialogue portrait in a cozy small-town farming game. Each portrait must fit one square 64x64 pixel canvas and show a centered bust only (head and shoulders), with the full hair silhouette inside the crop, a small safe margin, and a face readable at native size. Hi-bit pixel shading, crisp hard-edged pixel clusters, limited coordinated palette, no anti-aliasing. Flat solid pure magenta (#FF00FF) background, no text, letters, speech bubbles, border, watermark, logo, or extra characters.
 Avoid: full-body character sheet, scene or scenery, background illustration, poster, tileset, UI mockup, photorealism, 3D, blur, soft gradients, painterly texture, logos, existing game characters or copied art styles.
-Subject: Young adult woman pet-fashion shopkeeper, stylish layered everyday outfit with one bold but tasteful accessory, a fabric or paw-shaped brooch, confident expressive eyes and friendly trend-aware smile; distinct from the tailor and from the older Jun.
+Subject: Young adult woman pet-and-fashion shopkeeper, expressive and trend-aware; distinct in personality from older Jun and the tailor, but do not add accessories absent from the reference.
+Reference image: Use the attached UX-approved visual identity reference for this exact NPC from #140 (prefer a front-facing idle/walk frame, or the approved character concept if no sprite frame is ready). Match its hair, skin, face shape, outfit, accessories, proportions, and palette. Do not invent or redesign those features. If no approved #140 reference is attached, do not generate the portrait yet; wait for that NPC's reference.
 Output: Show exactly four separate bust portraits of the same character in a clean 2x2 grid, one portrait per 64x64 cell, in this order: normal/default, happy, sad, angry. Change only the facial expression. Keep face, hair, outfit, apparent age, crop, and colors identical across all four.
 This is a visual concept reference only. Do not present it as a final game sprite; the final transparent portrait will be redrawn by hand on the project grid.
 ```
@@ -132,7 +142,8 @@ This is a visual concept reference only. Do not present it as a final game sprit
 ```text
 Pixel art game asset reference for an original NPC dialogue portrait in a cozy small-town farming game. Each portrait must fit one square 64x64 pixel canvas and show a centered bust only (head and shoulders), with the full hair silhouette inside the crop, a small safe margin, and a face readable at native size. Hi-bit pixel shading, crisp hard-edged pixel clusters, limited coordinated palette, no anti-aliasing. Flat solid pure magenta (#FF00FF) background, no text, letters, speech bubbles, border, watermark, logo, or extra characters.
 Avoid: full-body character sheet, scene or scenery, background illustration, poster, tileset, UI mockup, photorealism, 3D, blur, soft gradients, painterly texture, logos, existing game characters or copied art styles.
-Subject: Adult man village police officer, modest original local uniform without real-world insignia, tidy collar, slightly tired but kind eyes, restrained shy smile, subtle coffee-cup warmth; trustworthy, not intimidating or militarized.
+Subject: Adult man local police officer, serious and shy, trustworthy rather than intimidating or militarized; no real-world insignia.
+Reference image: Use the attached UX-approved visual identity reference for this exact NPC from #140 (prefer a front-facing idle/walk frame, or the approved character concept if no sprite frame is ready). Match its hair, skin, face shape, outfit, accessories, proportions, and palette. Do not invent or redesign those features. If no approved #140 reference is attached, do not generate the portrait yet; wait for that NPC's reference.
 Output: Show exactly four separate bust portraits of the same character in a clean 2x2 grid, one portrait per 64x64 cell, in this order: normal/default, happy, sad, angry. Change only the facial expression. Keep face, hair, outfit, apparent age, crop, and colors identical across all four.
 This is a visual concept reference only. Do not present it as a final game sprite; the final transparent portrait will be redrawn by hand on the project grid.
 ```
@@ -145,7 +156,8 @@ This is a visual concept reference only. Do not present it as a final game sprit
 ```text
 Pixel art game asset reference for an original NPC dialogue portrait in a cozy small-town farming game. Each portrait must fit one square 64x64 pixel canvas and show a centered bust only (head and shoulders), with the full hair silhouette inside the crop, a small safe margin, and a face readable at native size. Hi-bit pixel shading, crisp hard-edged pixel clusters, limited coordinated palette, no anti-aliasing. Flat solid pure magenta (#FF00FF) background, no text, letters, speech bubbles, border, watermark, logo, or extra characters.
 Avoid: full-body character sheet, scene or scenery, background illustration, poster, tileset, UI mockup, photorealism, 3D, blur, soft gradients, painterly texture, logos, existing game characters or copied art styles.
-Subject: Adult male village doctor, clean practical clinic coat over everyday clothes, small medicine pouch, calm attentive eyes and reassuring expression; subtle family resemblance to Leo without copying his face, no logos or dramatic medical symbols.
+Subject: Adult male village doctor, calm and reassuring, attentive to patients; no logos or dramatic medical symbols.
+Reference image: Use the attached UX-approved visual identity reference for this exact NPC from #140 (prefer a front-facing idle/walk frame, or the approved character concept if no sprite frame is ready). Match its hair, skin, face shape, outfit, accessories, proportions, and palette. Do not invent or redesign those features. If no approved #140 reference is attached, do not generate the portrait yet; wait for that NPC's reference.
 Output: Show exactly four separate bust portraits of the same character in a clean 2x2 grid, one portrait per 64x64 cell, in this order: normal/default, happy, sad, angry. Change only the facial expression. Keep face, hair, outfit, apparent age, crop, and colors identical across all four.
 This is a visual concept reference only. Do not present it as a final game sprite; the final transparent portrait will be redrawn by hand on the project grid.
 ```
@@ -158,7 +170,8 @@ This is a visual concept reference only. Do not present it as a final game sprit
 ```text
 Pixel art game asset reference for an original NPC dialogue portrait in a cozy small-town farming game. Each portrait must fit one square 64x64 pixel canvas and show a centered bust only (head and shoulders), with the full hair silhouette inside the crop, a small safe margin, and a face readable at native size. Hi-bit pixel shading, crisp hard-edged pixel clusters, limited coordinated palette, no anti-aliasing. Flat solid pure magenta (#FF00FF) background, no text, letters, speech bubbles, border, watermark, logo, or extra characters.
 Avoid: full-body character sheet, scene or scenery, background illustration, poster, tileset, UI mockup, photorealism, 3D, blur, soft gradients, painterly texture, logos, existing game characters or copied art styles.
-Subject: Adult woman seasonal tailor, precise composed expression, elegant but practical clothes, measuring tape draped neatly and a small fabric swatch, warm mentor energy; mature and distinct from the younger fashionable Fah.
+Subject: Adult woman seasonal tailor, precise and composed, with a warm mentor personality toward Fah; mature without looking like Fah.
+Reference image: Use the attached UX-approved visual identity reference for this exact NPC from #140 (prefer a front-facing idle/walk frame, or the approved character concept if no sprite frame is ready). Match its hair, skin, face shape, outfit, accessories, proportions, and palette. Do not invent or redesign those features. If no approved #140 reference is attached, do not generate the portrait yet; wait for that NPC's reference.
 Output: Show exactly four separate bust portraits of the same character in a clean 2x2 grid, one portrait per 64x64 cell, in this order: normal/default, happy, sad, angry. Change only the facial expression. Keep face, hair, outfit, apparent age, crop, and colors identical across all four.
 This is a visual concept reference only. Do not present it as a final game sprite; the final transparent portrait will be redrawn by hand on the project grid.
 ```
@@ -171,7 +184,8 @@ This is a visual concept reference only. Do not present it as a final game sprit
 ```text
 Pixel art game asset reference for an original NPC dialogue portrait in a cozy small-town farming game. Each portrait must fit one square 64x64 pixel canvas and show a centered bust only (head and shoulders), with the full hair silhouette inside the crop, a small safe margin, and a face readable at native size. Hi-bit pixel shading, crisp hard-edged pixel clusters, limited coordinated palette, no anti-aliasing. Flat solid pure magenta (#FF00FF) background, no text, letters, speech bubbles, border, watermark, logo, or extra characters.
 Avoid: full-body character sheet, scene or scenery, background illustration, poster, tileset, UI mockup, photorealism, 3D, blur, soft gradients, painterly texture, logos, existing game characters or copied art styles.
-Subject: Adult man fisherman, sun- and sea-weathered but cheerful face, practical coastal shirt and simple knit cap, subtle rope or net detail, warm eyes; understated family resemblance to Ice and the blacksmith brothers, no pirate costume.
+Subject: Adult man fisherman, cheerful and sea-loving, with a relaxed dependable manner; no pirate costume.
+Reference image: Use the attached UX-approved visual identity reference for this exact NPC from #140 (prefer a front-facing idle/walk frame, or the approved character concept if no sprite frame is ready). Match its hair, skin, face shape, outfit, accessories, proportions, and palette. Do not invent or redesign those features. If no approved #140 reference is attached, do not generate the portrait yet; wait for that NPC's reference.
 Output: Show exactly four separate bust portraits of the same character in a clean 2x2 grid, one portrait per 64x64 cell, in this order: normal/default, happy, sad, angry. Change only the facial expression. Keep face, hair, outfit, apparent age, crop, and colors identical across all four.
 This is a visual concept reference only. Do not present it as a final game sprite; the final transparent portrait will be redrawn by hand on the project grid.
 ```
@@ -184,7 +198,8 @@ This is a visual concept reference only. Do not present it as a final game sprit
 ```text
 Pixel art game asset reference for an original NPC dialogue portrait in a cozy small-town farming game. Each portrait must fit one square 64x64 pixel canvas and show a centered bust only (head and shoulders), with the full hair silhouette inside the crop, a small safe margin, and a face readable at native size. Hi-bit pixel shading, crisp hard-edged pixel clusters, limited coordinated palette, no anti-aliasing. Flat solid pure magenta (#FF00FF) background, no text, letters, speech bubbles, border, watermark, logo, or extra characters.
 Avoid: full-body character sheet, scene or scenery, background illustration, poster, tileset, UI mockup, photorealism, 3D, blur, soft gradients, painterly texture, logos, existing game characters or copied art styles.
-Subject: Adult male traveling merchant, personable clever smile, practical layered travel clothes with a compact ledger and a few distinct trade tags, lively eyes; charming but trustworthy, no villain styling, no luxury overload.
+Subject: Adult male traveling merchant, charming and tactful, a clever negotiator who remains trustworthy; no villain styling or luxury overload.
+Reference image: Use the attached UX-approved visual identity reference for this exact NPC from #140 (prefer a front-facing idle/walk frame, or the approved character concept if no sprite frame is ready). Match its hair, skin, face shape, outfit, accessories, proportions, and palette. Do not invent or redesign those features. If no approved #140 reference is attached, do not generate the portrait yet; wait for that NPC's reference.
 Output: Show exactly four separate bust portraits of the same character in a clean 2x2 grid, one portrait per 64x64 cell, in this order: normal/default, happy, sad, angry. Change only the facial expression. Keep face, hair, outfit, apparent age, crop, and colors identical across all four.
 This is a visual concept reference only. Do not present it as a final game sprite; the final transparent portrait will be redrawn by hand on the project grid.
 ```
@@ -192,8 +207,8 @@ This is a visual concept reference only. Do not present it as a final game sprit
 ## ขั้นตอนส่งงานสำหรับทีม
 
 1. เปิด #139 แล้วคอมเมนต์ `รับ <ชื่อตัวละคร>` เพื่อกันทำซ้ำ; รับได้ครั้งละหนึ่งตัวหรือหลายตัว
-2. เปิด [Gemini](https://gemini.google.com), วาง **prompt เต็มของ NPC คนนั้นทั้งบล็อก**; ชื่อเกม/ศิลปิน/แบรนด์และตัวละครจากสื่ออื่นห้ามอยู่ใน prompt
-3. เลือก concept ที่หน้า/ชุด/silhouette อ่านชัดและแยกจากตัวอื่น แล้วแนบภาพในคอมเมนต์ #139 โดยพิมพ์ชื่อ NPC และคำว่า `AI concept — reference only` ก่อนภาพ; Demo ใช้ prompt เฟสปกติภาพเดียว ส่วน MVP ใช้ prompt สี่อารมณ์
+2. เปิด #140 แล้วตรวจว่ามีภาพอ้างอิงที่ UX อนุมัติสำหรับ NPC คนนั้นหรือยัง; ถ้ายังไม่มี ให้หยุดก่อนเจน concept. เมื่อมีแล้ว แนบภาพนั้นใน [Gemini](https://gemini.google.com) และวาง **prompt เต็มของ NPC คนนั้นทั้งบล็อก**; ชื่อเกม/ศิลปิน/แบรนด์และตัวละครจากสื่ออื่นห้ามอยู่ใน prompt
+3. เลือก concept ที่หน้า/ชุด/silhouette ตรงกับ #140 และอ่านชัดที่ขนาดจริง แล้วแนบภาพในคอมเมนต์ #139 โดยพิมพ์ชื่อ NPC และคำว่า `AI concept — reference only` ก่อนภาพ; Demo ใช้ prompt เฟสปกติภาพเดียว ส่วน MVP ใช้ prompt สี่อารมณ์
 4. ขอให้ทีม UX รีวิว concept ก่อน; ถ้ายังสับสนกับบุคลิกหรือซ้ำ NPC อื่น ให้แก้ prompt และแนบ concept รอบใหม่
 5. เมื่อ concept ผ่าน ให้วาดใหม่เองบน canvas `64×64 px` ตาม #139, แยกเลเยอร์ `base/eyes/mouth/brows`; Demo วาดปกติก่อนและเติมดีใจ/เศร้า/โกรธให้ครบก่อน MVP ส่วน MVP ทำครบ 4 อารมณ์ (ปกติ/ดีใจ/เศร้า/โกรธ); **ห้าม trace, pixelize, หรือ commit ภาพ AI**
 6. ส่ง PR เฉพาะไฟล์งานวาดจริงใน `art/source/characters/portraits/` และไฟล์ export ที่ `public/game/sprites/npc/portraits/`; ทีม UX + ผู้ตรวจอีกหนึ่งคนตรวจในบทสนทนาจริง

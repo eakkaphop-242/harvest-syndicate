@@ -1,5 +1,5 @@
 {
- "_note": "อาคารในเมือง (มติผังเมืองข้อ 2) — buildings = ชนิดอาคาร: ฐานตาม docs/core/14 รวมของหน้าร้านที่ติดกัน (ช่างเหล็ก 6×3 + เตาหลอม 2×2 = 8×3) · room = แมปห้องข้างใน (1 อาคารต่อ 1 ห้อง บ้าน NPC แต่ละหลังจึงแยกรายการ) · lots = แมป → ล็อต → อาคาร (null = ที่ว่าง) เติมเมื่อมีแมปเมืองจริง",
+ "_note": "อาคารในเมือง (มติผังเมืองข้อ 2) — buildings = ชนิดอาคาร: ฐานตาม docs/core/14 รวมของหน้าร้านที่ติดกัน (ช่างเหล็ก 6×3 + เตาหลอม 2×2 = 8×3) · room = แมปห้องข้างใน (1 อาคารต่อ 1 ห้อง บ้าน NPC แต่ละหลังจึงแยกรายการ) · lots = แมป → ล็อต → อาคาร (null = ที่ว่าง) · แมปเมืองตอนนี้เป็นร่าง (pnpm town:draft)",
  "buildings": {
   "seed-shop": {
    "sprite": "seed-shop",
@@ -15,7 +15,8 @@
     8,
     3
    ],
-   "room": "interior-blacksmith-t1"
+   "room": "interior-blacksmith-t1",
+   "doorTx": 1
   },
   "carpenter": {
    "sprite": "carpenter",
@@ -23,7 +24,8 @@
     8,
     3
    ],
-   "room": "interior-carpenter-t1"
+   "room": "interior-carpenter-t1",
+   "doorTx": 2
   },
   "livestock-shop": {
    "sprite": "livestock-shop",
@@ -31,7 +33,8 @@
     8,
     4
    ],
-   "room": "interior-livestock-shop-t1"
+   "room": "interior-livestock-shop-t1",
+   "doorTx": 4
   },
   "pet-fashion-shop": {
    "sprite": "pet-fashion-shop",
@@ -39,7 +42,8 @@
     6,
     3
    ],
-   "room": "interior-pet-fashion-shop-t1"
+   "room": "interior-pet-fashion-shop-t1",
+   "doorTx": 4
   },
   "town-hall": {
    "sprite": "town-hall",
@@ -55,7 +59,8 @@
     8,
     4
    ],
-   "room": "interior-police-station-t1"
+   "room": "interior-police-station-t1",
+   "doorTx": 3
   },
   "food-stall": {
    "sprite": "food-stall",
@@ -73,5 +78,31 @@
    "room": "interior-home-mint-t1"
   }
  },
- "lots": {}
+ "lots": {
+  "town-civic": {
+   "hall": "town-hall",
+   "clinic": null,
+   "museum": null
+  },
+  "town-plaza": {
+   "seed": "seed-shop",
+   "carpenter": "carpenter",
+   "smith": "blacksmith",
+   "ranch": "livestock-shop",
+   "pet": "pet-fashion-shop",
+   "food": "food-stall",
+   "police": "police-station",
+   "home-1": "npc-home-mint",
+   "home-2": null,
+   "home-3": null,
+   "stall-1": null,
+   "stall-2": null,
+   "auction": null
+  },
+  "town-docks": {
+   "bait": null,
+   "black-market": null,
+   "tailor": null
+  }
+ }
 }

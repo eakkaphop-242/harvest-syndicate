@@ -23,6 +23,7 @@
     "try:swat": "tsx scripts/try-swat.ts",
     "try:levels": "tsx scripts/try-levels.ts",
     "try:town": "tsx scripts/try-town.ts",
+    "try:board": "tsx scripts/try-board.ts",
     "build": "vite build && tsc -p tsconfig.server.json",
     "start": "NODE_ENV=production node dist/server/index.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
@@ -42,6 +43,7 @@
     "art:sweep": "tsx scripts/art-sweep.ts",
     "try:art-sweep": "tsx scripts/try-art-sweep.ts",
     "tiles": "tsx scripts/tiles.ts",
+    "town:draft": "tsx scripts/town-draft.ts",
     "try:tiles": "tsx scripts/try-tiles.ts",
     "badges": "tsx scripts/badges.ts",
     "try:badges": "tsx scripts/try-badges.ts"

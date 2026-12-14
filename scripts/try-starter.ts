@@ -1,7 +1,7 @@
 /**
  * ลองชุดเริ่มต้นตอนสร้างตัวละคร (#78) — `pnpm try:starter`
  * DB ในหน่วยความจำ + แมป dev-sandbox (มี 2 แปลง) + API บัญชีจริง (ล็อกอิน dev) บนพอร์ตสุ่ม · ไม่ต้องเปิด server/DB
- * ⚠️ พรวน/หว่านท้ายสคริปต์ใช้กติกาตัวแทน (stand-in-rules.ts) จนกว่า #75/#51/#52/#77/#79 จะ merge
+ * ⚠️ พรวน/หว่านท้ายสคริปต์ใช้กติกาตัวแทน (stand-in-rules.ts) (การโตเป็นของจริง #51)
  */
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";

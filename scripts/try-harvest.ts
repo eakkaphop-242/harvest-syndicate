@@ -66,7 +66,7 @@ check("fast ปกติ = 30/34/39/45/60", STARS.map((s) => sellPrice("fast", s
 check("long หนาว = 480/552/624/720/960", STARS.map((s) => sellPrice("long", s, "winter")).join("/") === "480/552/624/720/960");
 
 // ---------- 4. ผ่าน server ----------
-console.log("\n4) เก็บผ่าน server (สูตรเก็บเกี่ยว + Stamina ตัวจริง · การโต/กระเป๋ายังเป็นตัวแทน)");
+console.log("\n4) เก็บผ่าน server (การโต + เก็บเกี่ยว + Stamina ตัวจริง · กระเป๋ายังเป็นตัวแทน)");
 const g = await openTryFarm(seeded(seed));
 try {
   await g.db.insert(inventoryItems).values([

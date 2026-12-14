@@ -4,7 +4,7 @@
  "name": "ground",
  "tilewidth": 32,
  "tileheight": 32,
- "tilecount": 345,
+ "tilecount": 347,
  "columns": 16,
  "image": "ground.png",
  "imagewidth": 512,
@@ -4583,6 +4583,26 @@
      "name": "name",
      "type": "string",
      "value": "canal-1110@3"
+    }
+   ]
+  },
+  {
+   "id": 345,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "tilled-fertilized"
+    }
+   ]
+  },
+  {
+   "id": 346,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "tilled-wet-fertilized"
     }
    ]
   }

@@ -36,7 +36,9 @@
     "art:sweep": "tsx scripts/art-sweep.ts",
     "try:art-sweep": "tsx scripts/try-art-sweep.ts",
     "tiles": "tsx scripts/tiles.ts",
-    "try:tiles": "tsx scripts/try-tiles.ts"
+    "try:tiles": "tsx scripts/try-tiles.ts",
+    "badges": "tsx scripts/badges.ts",
+    "try:badges": "tsx scripts/try-badges.ts"
   },
   "dependencies": {
     "@colyseus/core": "^0.18.30",

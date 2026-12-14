@@ -56,9 +56,11 @@ async function scene(tiles: TileInfo[], frame: number, sprites: { img: Rgba; x: 
 
 const tilled = tiles.find((t) => t.name === "tilled")!.img;
 const wet = tiles.find((t) => t.name === "tilled-wet")!.img;
+const fert = tiles.find((t) => t.name === "tilled-fertilized")!.img;
+const fertWet = tiles.find((t) => t.name === "tilled-wet-fertilized")!.img;
 const sprites: Parameters<typeof scene>[1] = [];
 for (let y = 3; y <= 8; y++)
-  for (let x = 13; x <= 21; x++) if (y !== 5) sprites.push({ img: (x + y) % 3 ? wet : tilled, x: x * T, y: y * T });
+  for (let x = 13; x <= 21; x++) if (y !== 5) sprites.push({ img: y >= 7 ? (x < 17 ? fert : fertWet) : (x + y) % 3 ? wet : tilled, x: x * T, y: y * T });
 const crops = ["green-onion", "cabbage"].map((c) => `public/game/sprites/crops/${c}-stages.png`).filter(existsSync);
 for (const [k, file] of crops.entries()) {
   const img = await readImage(file);

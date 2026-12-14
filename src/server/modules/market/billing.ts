@@ -1,4 +1,6 @@
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { baseSellPrice, starMultiplier } from "../../../shared/items.js";
+import { freshView, freshnessValueRatio } from "../../../shared/spoilage.js";
 import type { Job } from "../../core/scheduler.js";
 import { recordEvent } from "../../db/events.js";
 import { changeCash } from "../../db/ledger.js";
@@ -37,8 +39,8 @@ export async function issueBill(tx: Tx, b: { playerId: number; kind: string; amo
 
 export interface BillingDeps {
   rules: BillingRules;
-  /** ราคาตลาดต่อชิ้นของของใน Silo (ใช้ตีราคายึด) — null = ไม่ยึดชิ้นนี้ */
-  siloValue: (row: typeof inventoryItems.$inferSelect) => { marketValue: number; freshnessRatio: number } | null;
+  /** ราคาของใน Silo ทั้งกอง ณ เวลายึด (ms) — null = ไม่ยึดกองนี้ (ขายไม่ได้/เน่าแล้ว) */
+  siloValue: (row: typeof inventoryItems.$inferSelect, at: number) => { marketValue: number; freshnessRatio: number } | null;
 }
 
 const owed = (b: typeof bills.$inferSelect) => b.amount + b.lateFee - b.seized;
@@ -96,7 +98,7 @@ export async function runBilling(tx: Tx, period: number, at: Date, deps: Billing
       const [{ cash: cashNow }] = (await tx.select({ cash: players.cash }).from(players).where(eq(players.id, playerId))) as [{ cash: number }];
       const siloRows = await tx.select().from(inventoryItems).where(and(eq(inventoryItems.playerId, playerId), eq(inventoryItems.container, "silo"))).for("update");
       const silo: SiloAsset[] = siloRows.flatMap((row) => {
-        const v = deps.siloValue(row);
+        const v = deps.siloValue(row, now);
         return v ? [{ id: row.id, itemId: row.itemId, ...v }] : [];
       });
       // ปศุสัตว์/แปลงเสริม ยังไม่มีใน Demo → ส่งว่าง
@@ -128,6 +130,12 @@ export async function runBilling(tx: Tx, period: number, at: Date, deps: Billing
   }
   return report;
 }
+
+/** ราคายึดของใน Silo = ราคาตามดาวเดิม × ตัวคูณความสด (ส่วนลด 25% อยู่ในกติกา #80) · เน่า = มูลค่า 0 ไม่ยึด */
+export const siloValue: BillingDeps["siloValue"] = (row, at) => {
+  const base = baseSellPrice(row.itemId), freshnessRatio = freshnessValueRatio(freshView(row, "silo", at).stage);
+  return base == null || freshnessRatio === 0 ? null : { marketValue: Math.floor(base * starMultiplier(row.star)) * row.qty, freshnessRatio };
+};
 
 export const billingJob = (deps: BillingDeps): Job => ({
   name: "market.billing",

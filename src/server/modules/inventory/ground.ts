@@ -1,5 +1,6 @@
 import { and, asc, eq, gt, lte } from "drizzle-orm";
 import { BALANCE } from "../../../shared/balance-config.js";
+import { agedHoursAt } from "../../../shared/spoilage.js";
 import { frontTile, levelsReach, standingTile, type Facing, type GameMap, type Level, type TileXY } from "../../../shared/tilemap.js";
 import { GameError } from "../../core/errors.js";
 import { groundItems } from "../../db/schema/index.js";
@@ -56,8 +57,7 @@ export function createGround(deps: GroundDeps) {
       if (!rows.length) return fail("inventory.nothing_here");
       const row = rows.find((r) => r.reservedFor == null || r.reservedFor === a.playerId || !r.reservedUntil || r.reservedUntil.getTime() <= now);
       if (!row) return fail("inventory.reserved");
-      const aged = row.agedSeconds + Math.max(0, now - row.agedAt.getTime()) / 1000 * BALANCE.spoilage.rateMultiplier.backpack;
-      await deps.farm.putInBackpack(tx, a.playerId, { itemId: row.itemId, star: row.star as Star, rotten: row.rotten, count: row.qty, agedHours: aged / 3600 }, now);
+      await deps.farm.putInBackpack(tx, a.playerId, { itemId: row.itemId, star: row.star as Star, rotten: row.rotten, count: row.qty, agedHours: agedHoursAt(row, "backpack", now) }, now);
       await tx.delete(groundItems).where(eq(groundItems.id, row.id));
       return row;
     });

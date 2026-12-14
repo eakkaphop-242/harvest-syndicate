@@ -1,6 +1,7 @@
 import { and, eq, inArray, lte } from "drizzle-orm";
 import { BALANCE } from "../../../shared/balance-config.js";
 import { baseSellPrice, starMultiplier } from "../../../shared/items.js";
+import { freshView } from "../../../shared/spoilage.js";
 import type { Job } from "../../core/scheduler.js";
 import { recordEvent } from "../../db/events.js";
 import { changeCash } from "../../db/ledger.js";
@@ -12,6 +13,7 @@ type BinRow = typeof inventoryItems.$inferSelect;
 
 /**
  * ราคาต่อชิ้นของของใน Bin ณ รอบตัด (ก่อนหักค่าสะดวก) — null = ขายไม่ได้ (ปล่อยไว้ใน Bin)
+ * `row.star` / `row.rotten` = หลังคิดความสดแล้ว (#53)
  * ตัวคูณตลาด (slippage/ฟื้นตัว C1) มาจาก #82 — ระหว่างรอใช้ `marketRatio` = 1
  */
 export type BinPricer = (row: BinRow, ctx: { season: Season; marketRatio: (itemId: string) => number }) => number | null;
@@ -44,7 +46,10 @@ export async function cutShippingBin(tx: Tx, period: number, cutoffAt: Date, dep
     .for("update");
 
   const byPlayer = new Map<number, { ids: number[]; gross: number; items: { itemId: string; star: number | null; qty: number; value: number }[] }>();
-  for (const r of rows) {
+  for (const row of rows) {
+    // ความสด ณ เวลาตัดรอบ (ไม่ใช่เวลาที่ job ทำงานจริง — server ปิดนานแล้วไล่งวดย้อนหลังได้ราคาเท่าเดิม)
+    const { star, rotten } = freshView(row, "shippingBin", cutoffAt.getTime());
+    const r = { ...row, star, rotten };
     const unit = pricer(r, { season, marketRatio });
     if (unit == null) continue;
     const value = Math.floor(unit * r.qty);

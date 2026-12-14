@@ -1,6 +1,7 @@
 import { BALANCE } from "./balance-config.js";
 import type { Star } from "./crop-harvest.js";
 import { parseCropItem } from "./items.js";
+import { freshStage } from "./spoilage.js";
 
 /**
  * กระเป๋า + กอง + ความจุคลัง (#77 · มติ docs/core/14 ข้อ 1.1 แถว กระเป๋า & คลัง · docs/game-design/15) — ฟังก์ชันล้วน ไม่แตะ DB
@@ -36,22 +37,15 @@ export function stackLimit(itemId: string): number {
   return itemId.startsWith("tool.") ? backpack.toolStackSize : backpack.nonCropStackSize;
 }
 
-/** ขั้นความสดของกอง: 0 สด · 1 ลดดาวแล้ว · 2 เน่า (เฉพาะผัก — ของอื่นไม่เน่า) */
-function freshStage(s: Stack): 0 | 1 | 2 {
-  if (s.rotten) return 2;
-  if (parseCropItem(s.itemId)?.kind !== "crop") return 0;
-  const { rotRealHours, dropQualityRealHours } = BALANCE.spoilage;
-  return s.agedHours >= rotRealHours ? 2 : s.agedHours >= dropQualityRealHours ? 1 : 0;
-}
-
-/** กองนี้เน่าแล้วไหม (ติดป้ายเน่า หรือผักที่อายุครบเวลาเน่า) */
-export const isRotten = (s: Stack) => freshStage(s) === 2;
-
 /**
  * รวมกองกันได้ไหม: ชนิด + ดาว + ขั้นความสดตรงกัน
  * เทียบขั้นความสดด้วย ไม่งั้นผักที่เพิ่งเก็บไปรวมกับกองที่ลดดาว/เน่าแล้ว จะเสียตามทันที
  */
 export const canStack = (a: Stack, b: Stack) => a.itemId === b.itemId && a.star === b.star && freshStage(a) === freshStage(b);
+
+/** รวม 2 กองที่ `canStack` แล้ว: ทั้งกองใช้อายุของชิ้นที่เก่าที่สุด */
+export const mergeStacks = (a: Stack, b: Stack): Stack =>
+  ({ ...a, count: a.count + b.count, agedHours: Math.max(a.agedHours, b.agedHours), rotten: a.rotten || b.rotten });
 
 /**
  * ใส่ของเข้ากระเป๋า: เติมกองเดิมที่รวมได้ก่อน (ช่องเลขน้อยก่อน) แล้วค่อยเปิดช่องว่าง
@@ -61,13 +55,11 @@ export function addToBackpack(slots: readonly (Stack | null)[], s: Stack, level:
   const open = backpackSlots(level), max = stackLimit(s.itemId);
   const next = Array.from({ length: Math.max(open, slots.length) }, (_, i) => (slots[i] ? { ...slots[i]! } : null));
   let left = s.count;
-  for (const x of next) {
-    if (left <= 0) break;
+  for (let i = 0; i < next.length && left > 0; i++) {
+    const x = next[i];
     if (!x || x.count >= max || !canStack(x, s)) continue;
     const n = Math.min(left, max - x.count);
-    x.count += n;
-    x.agedHours = Math.max(x.agedHours, s.agedHours);
-    x.rotten ||= s.rotten;
+    next[i] = mergeStacks(x, { ...s, count: n });
     left -= n;
   }
   for (let i = 0; i < open && left > 0; i++) {

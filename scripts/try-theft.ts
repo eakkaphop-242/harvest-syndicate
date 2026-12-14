@@ -1,8 +1,8 @@
 /**
  * ลองขโมยผักแบบร่าย (#83 ส่วน 1) — `pnpm try:theft`
  * DB ในหน่วยความจำ + แมป dev-sandbox (แปลง 1 = แดง, แปลง 2 = ขาว) · จำลองเวลาไปข้างหน้า (ไม่ต้องรอ 20 วิจริง)
- * ⚠️ Stamina/การโต/ดาว/กระเป๋า ยังเป็นกติกาตัวแทน (stand-in-rules.ts) จนกว่า #75/#51/#52/#77 จะ merge
- *    สิ่งที่ลองได้จริง: ระยะ, สิทธิ์, เพดาน 25%, เกณฑ์บัญชีใหม่, แจ้งเตือนเจ้าของ (ไม่บอกชื่อโจร), ยกเลิกเมื่อเดินหนี, บันทึกเหตุการณ์
+ * ⚠️ การหัก Stamina/การโต/ดาว/กระเป๋า ใช้กติกาตัวแทน (stand-in-rules.ts) ให้ผลคงที่
+ *    สิ่งที่ลองได้จริง: ระยะ, สิทธิ์, เพดาน 25%, เกณฑ์บัญชีใหม่ + Stamina ผลิตจริง 50/24 ชม. (#132), แจ้งเตือนเจ้าของ (ไม่บอกชื่อโจร), ยกเลิกเมื่อเดินหนี, บันทึกเหตุการณ์
  */
 import { eq } from "drizzle-orm";
 import { BALANCE } from "../src/shared/balance-config.js";
@@ -10,6 +10,7 @@ import type { Facing } from "../src/shared/tilemap.js";
 import { absenceSummary } from "../src/server/db/events.js";
 import { createMemoryDb } from "../src/server/db/memory-db.js";
 import { accounts, inventoryItems, players, theftEvents, weatherDays } from "../src/server/db/schema/index.js";
+import { productiveStaminaLast24h, recordStaminaSpend } from "../src/server/db/stamina.js";
 import { createFarm, type FarmAction } from "../src/server/modules/farm/service.js";
 import { standInFarmRules } from "../src/server/modules/farm/stand-in-rules.js";
 import { loadMaps } from "../src/server/modules/movement/maps.js";
@@ -39,6 +40,7 @@ const inbox: string[] = [];
 const alerts: object[] = [];
 const theft = createTheft({
   maps, farm,
+  staminaUsedLast24h: productiveStaminaLast24h, // ตัวเดียวกับ server
   notify: {
     raidAlert: (to, p) => { alerts.push(p); inbox.push(`📣 ถึง${name.get(to)}: มีคนกำลังขโมยแปลง ${p.plot} ช่อง (${p.tileX},${p.tileY})`); },
     raidEnded: (to, p) => inbox.push(`📣 ถึง${name.get(to)}: การขโมยช่อง (${p.tileX},${p.tileY}) จบ → ${p.outcome}`),
@@ -81,39 +83,52 @@ const CAST = BALANCE.theft.castSecondsCrop * 1000;
 
 console.log(`ขาวปลูกผักช่องเร็ว 3 ต้นในแปลง 2 แล้วรอจนสุก · เวลาร่าย ${BALANCE.theft.castSecondsCrop} วิ · เพดาน ${BALANCE.theft.farmDamageCapRatio * 100}%/${BALANCE.theft.farmDamageCapWindowHours} ชม. (ปัดลง)\n`);
 await grow([[13, 10], [14, 10], [15, 10]]);
-check("1) สุก 3 ต้น → ⌊25%×3⌋ = 0 ขโมยไม่ได้", await start(red, 13), "crime.capped");
+const used = () => productiveStaminaLast24h(db, red, now);
+const NEED = BALANCE.antiAlt.minStaminaLast24h;
+check(`1) แดง (บัญชี 2 วัน) ยังไม่ทำงานเลย → ขโมยไม่ได้`, await start(red, 13), "crime.new_account");
+await recordStaminaSpend(db, { playerId: red, action: "swat", amount: 60, at: new Date(now) });
+check("2) หวดคนอื่นไป 60 แต้ม ก็ไม่นับ", `${await used()}/${NEED} ${await start(red, 13)}`, `0/${NEED} crime.new_account`);
+for (const y of [5, 6]) for (let x = 1; x <= 6; x++) { await farmAct(red, "till", x, y); await farmAct(red, "water", x, y); }
+check("3) พรวน+รด 12 ช่อง = 48 ยังขาด 2", `${await used()}/${NEED} ${await start(red, 13)}`, `48/${NEED} crime.new_account`);
+await farmAct(red, "till", 1, 7);
+check("4) พรวนอีก 1 ช่อง → ครบเกณฑ์", `${await used()}/${NEED}`, `50/${NEED}`);
+await recordStaminaSpend(db, { playerId: black, action: "water", amount: NEED, at: new Date(now) }); // ดำไม่มีแปลงในแมปลอง — ใส่ประวัติให้
+check("5) สุก 3 ต้น → ⌊25%×3⌋ = 0 ขโมยไม่ได้", await start(red, 13), "crime.capped");
 await grow([[16, 10], [17, 10], [18, 10], [13, 11], [14, 11]]);
 console.log("   ขาวปลูกเพิ่มจนสุกรวม 8 ต้น → ขโมยได้ ⌊25%×8⌋ = 2 ต้นใน 24 ชม.");
-check("2) แดงขโมยแปลงตัวเอง", await start(red, 3, 6), "crime.own_plot");
-check("3) เขียว (บัญชีอายุ 1 ชม.) ขโมย", await start(green, 13), "crime.new_account");
-check("4) ยืนผิดที่ (ช่องที่ขอไม่ใช่ช่องตรงหน้า)", await theft.start(db, { playerId: red, body: facingTo(13, 11), tileX: 13, tileY: 10 }, (now += 600)).then(() => "ok", (e) => e.code), "farm.out_of_range");
+check("6) แดงขโมยแปลงตัวเอง", await start(red, 3, 6), "crime.own_plot");
+check("7) เขียว (บัญชีอายุ 1 ชม.) ขโมย", await start(green, 13), "crime.new_account");
+check("8) ยืนผิดที่ (ช่องที่ขอไม่ใช่ช่องตรงหน้า)", await theft.start(db, { playerId: red, body: facingTo(13, 11), tileX: 13, tileY: 10 }, (now += 600)).then(() => "ok", (e) => e.code), "farm.out_of_range");
 const st0 = await stamina(red);
-check("5) แดงเริ่มร่ายที่ (13,10)", await start(red, 13), "ok");
-check("6) Stamina แดงหักทันที", `${st0} → ${await stamina(red)}`, `${st0} → ${st0 - BALANCE.stamina.cost.stealCast}`);
-check("7) แจ้งเตือนถึงขาวไม่มีข้อมูลตัวโจร", Object.keys(alerts.at(-1)!), ["zone", "plot", "tileX", "tileY", "endsAt"]);
+check("9) แดงเริ่มร่ายที่ (13,10)", await start(red, 13), "ok");
+check("10) Stamina แดงหักทันที", `${st0} → ${await stamina(red)}`, `${st0} → ${st0 - BALANCE.stamina.cost.stealCast}`);
+check("11) แจ้งเตือนถึงขาวไม่มีข้อมูลตัวโจร", Object.keys(alerts.at(-1)!), ["zone", "plot", "tileX", "tileY", "endsAt"]);
 const t5 = now;
 await tickAt(t5 + CAST - 100);
-check("8) ผ่านไป 19.9 วิ ยังร่ายอยู่", theft.isCasting(red), true);
+check("12) ผ่านไป 19.9 วิ ยังร่ายอยู่", theft.isCasting(red), true);
 await tickAt(t5 + CAST);
-check("9) ครบ 20 วิ → แดงได้ผักทั้งต้น", await bag(red), ["crop.spring.fast 4★×1"]);
+check("13) ครบ 20 วิ → แดงได้ผักทั้งต้น", await bag(red), ["crop.spring.fast 4★×1"]);
 
-check("10) ดำเริ่มร่ายที่ (14,10)", await start(black, 14), "ok");
+check("14) ดำเริ่มร่ายที่ (14,10)", await start(black, 14), "ok");
 bodies.set(black, { ...facingTo(14, 10), y: 13 * 32 }); // ถอยออกไป 2 ช่อง
 const st1 = await stamina(black);
 await tickAt(now + 5_000);
-check("11) ดำเดินหนีห่างเป้า 2 ช่อง → ยกเลิก", theft.isCasting(black), false);
-check("12) ...Stamina ไม่คืน", await stamina(black), st1);
-check("13) ดำร่ายใหม่ที่ (14,10) แล้วรอครบ", await start(black, 14), "ok");
+check("15) ดำเดินหนีห่างเป้า 2 ช่อง → ยกเลิก", theft.isCasting(black), false);
+check("16) ...Stamina ไม่คืน", await stamina(black), st1);
+check("17) ดำร่ายใหม่ที่ (14,10) แล้วรอครบ", await start(black, 14), "ok");
 await tickAt(now + CAST);
-check("14) ดำได้ผัก (ต้นที่ 2 ของฟาร์มนี้)", await bag(black), ["crop.spring.fast 4★×1"]);
-check("15) แดงจะเอาต้นที่ 3 → ฟาร์มขาวเต็มเพดานแล้ว", await start(red, 15), "crime.capped");
+check("18) ดำได้ผัก (ต้นที่ 2 ของฟาร์มนี้)", await bag(black), ["crop.spring.fast 4★×1"]);
+check("19) แดงจะเอาต้นที่ 3 → ฟาร์มขาวเต็มเพดานแล้ว", await start(red, 15), "crime.capped");
 
 const ev = await db.select().from(theftEvents).orderBy(theftEvents.id);
-check("16) บันทึกเหตุการณ์ (1 แถวต่อการร่าย)", ev.map((e) => `${name.get(e.thiefId)}:${e.outcome}`), ["แดง:success", "ดำ:outOfRange", "ดำ:success"]);
+check("20) บันทึกเหตุการณ์ (1 แถวต่อการร่าย)", ev.map((e) => `${name.get(e.thiefId)}:${e.outcome}`), ["แดง:success", "ดำ:outOfRange", "ดำ:success"]);
 const sum = await absenceSummary(db, white, new Date(EPOCH));
-check("17) ขาวกลับมาเห็นใน Absence Summary", sum.theft.crop, { times: 2, qty: 2, value: ev.reduce((v, e) => v + e.value, 0) });
+check("21) ขาวกลับมาเห็นใน Absence Summary", sum.theft.crop, { times: 2, qty: 2, value: ev.reduce((v, e) => v + e.value, 0) });
 now += BALANCE.theft.farmDamageCapWindowHours * H;
-check("18) พ้น 24 ชม. แดงขโมยได้อีก", await start(red, 15), "ok");
+check("22) พ้น 24 ชม. เพดานว่างแล้ว แต่งานเมื่อวานของแดงหมดอายุ", await start(red, 15), "crime.new_account");
+await db.update(players).set({ stamina: BALANCE.stamina.max, staminaAt: new Date(now) }).where(eq(players.id, red)); // พักข้ามคืน = เต็มหลอด
+for (let i = 0; i < NEED / BALANCE.stamina.cost.water; i++) await farmAct(red, "water", (i % 6) + 1, i % 12 < 6 ? 5 : 6);
+check("23) แดงรดน้ำ 25 ครั้ง → ขโมยได้อีก", await start(red, 15), "ok");
 
 console.log(`\nผล: ${fail ? "ไม่ผ่าน" : "ผ่าน"} ${pass}/${pass + fail}`);
 await close();

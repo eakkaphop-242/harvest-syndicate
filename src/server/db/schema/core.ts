@@ -64,7 +64,7 @@ export const playerEvents = pgTable("player_events", {
 }, (t) => [index("player_events_player_time_idx").on(t.playerId, t.createdAt)]);
 
 /**
- * ประวัติการใช้ Stamina (#75 → #132 เกณฑ์ Q4 "ใช้ Stamina ≥ 50 ใน 24 ชม." · ตลาด/ประมูลใช้เกณฑ์เดียวกัน)
+ * ประวัติการใช้ Stamina (#75 · เกณฑ์ Q4 "ใช้ Stamina ≥ 50 ใน 24 ชม." · ตลาด/ประมูลใช้เกณฑ์เดียวกัน)
  * 1 แถว = 1 ครั้งที่หักสำเร็จ (ใคร · ทำอะไร · เท่าไร · เมื่อไร) เขียนใน Tx เดียวกับการหัก Stamina
  * `created_at` = เวลาของ server ตอนหัก (ตัวเดียวกับ `players.stamina_at`) — ไม่ใช้ `now()` ของ DB เพื่อให้เทสคุมเวลาได้
  * ไม่เก็บแถวที่ไม่พอ/ถูกปฏิเสธ · ค่าแรง 0 ไม่เขียน

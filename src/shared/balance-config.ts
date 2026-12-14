@@ -183,6 +183,8 @@ export const BALANCE = {
   antiAlt: {
     minAccountAgeHours: 6,
     minStaminaLast24h: 50,
+    /** งานที่นับเป็น "ใช้ Stamina ผลิตจริง" — ไม่นับร่ายขโมย/หวด (ไอดีรองหวดกันเองปั๊มแต้มได้) · มติ 2026-12-14 (#132) · งานผลิตใหม่ (ตกปลา ฯลฯ) ให้เพิ่มที่นี่ */
+    productiveActions: ['till', 'water', 'chop', 'mine'],
   },
   /** ค่าขโมย/ป้องกันที่เคาะเป็นตัวเลขชัดแล้ว (โกดัง Silo/Barn ขโมยไม่ได้; Shipping Bin & แผงหน้าฟาร์มแยกไม่นับรวมในเพดาน 25%) — มติ D1/D2/Q3/Q4 */
   theft: {

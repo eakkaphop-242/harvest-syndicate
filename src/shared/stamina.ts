@@ -58,7 +58,7 @@ export const staminaWindowStartMs = (nowMs: number, windowMs: number) => nowMs -
 /**
  * รวม Stamina ที่ใช้ในช่วง `(now − windowMs, now]` · บันทึกในอนาคตไม่นับ
  * `windowMs` และ `actions` เป็นพารามิเตอร์: ความยาวหน้าต่างของแต่ละเกณฑ์และ "Action ไหนนับเป็นทำงานจริง"
- * ยังไม่ได้เคาะเป็น Config → ผู้เรียก (#132) เป็นคนส่ง · ไม่ส่ง `actions` = นับทุก Action
+ * ผู้เรียกเป็นคนส่ง (เกณฑ์ Q4 ใช้ `BALANCE.antiAlt.productiveActions` — มติ #132) · ไม่ส่ง `actions` = นับทุก Action
  */
 export function staminaSpentInWindow(
   records: readonly StaminaSpendRecord[],

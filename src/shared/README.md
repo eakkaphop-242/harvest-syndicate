@@ -3,6 +3,7 @@
 | ไฟล์/โฟลเดอร์ | หน้าที่ |
 | :--- | :--- |
 | `balance-config.ts` | ตัวเลขบาลานซ์จุดเดียว — **ใส่เฉพาะค่าที่ทีมเคาะแล้ว** พร้อมอ้างเอกสาร |
+| `crop-growth.ts` | พืชโตแบบ lazy (#51): `plotState` โต/สุก/ดินแห้ง/รดครบ/เหี่ยว จากเวลาหว่าน + ช่วงดินชุ่ม + เวลาสิ้นฤดู · `mergeWetIntervals` · `growNeedMs` — ฟังก์ชันล้วน ตัวเลขมาจาก `BALANCE.crops` |
 | `crop-harvest.ts` | เก็บเกี่ยว (#52): `rollHarvest` จำนวนผล + ดาวทีละผล (ปุ๋ย + ทักษะปลูก 2★/5★) · `starChances` ตารางโอกาสดาวของต้น · `sellPrice(slot, star, season)` ราคาขายต่อผล — ฟังก์ชันล้วน `rng` ฉีดเข้ามา ตัวเลขมาจาก `BALANCE.crops` |
 | `protocol.ts` | สัญญา client↔server: ชื่อ message + Zod (`ClientMessages`), ซอง `{reqId, data}`, `Ack`/`AckCode`, ตัวช่วย `uint`/`posInt` |
 | `stamina.ts` | Stamina แบบ lazy (#75): `staminaNow` / `spend` / `settleStamina` + นับประวัติการใช้ย้อนหลัง `staminaSpentInWindow` (ฟังก์ชันล้วน ตัวเลขมาจาก `BALANCE.stamina`) |

@@ -47,6 +47,8 @@ export const AckCode = z.enum([
   "farm.already_fertilized", // ช่องนี้ใส่ปุ๋ยรอบปลูกนี้แล้ว
   "farm.not_enough_stamina", // Stamina ไม่พอ
   "farm.not_ready", //          พืชยังไม่สุก
+  "farm.withered", //           พืชเหี่ยวแล้ว (ค้างแปลงเกินผ่อนผันเปลี่ยนฤดู)
+  "farm.wrong_season", //       หว่านเมล็ดไม่ตรงฤดูปัจจุบัน (ไม่เสียเมล็ด)
   "farm.backpack_full", //      กระเป๋าเต็ม เก็บเกี่ยวไม่ได้ (ไม่มีอะไรเปลี่ยน)
   // --- ขโมย (#83) · ระยะ/ช่อง/สุก/Stamina/คูลดาวน์ใช้รหัส farm.* ด้านบน ---
   "crime.own_plot", //    แปลงตัวเอง ขโมยไม่ได้ (ใช้เก็บเกี่ยว)

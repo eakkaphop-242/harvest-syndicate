@@ -12,6 +12,10 @@ import { grantStarterKit, type StarterDeps } from "./starter.js";
 let kickHook: ((playerId: number) => void) | null = null;
 export const onCharacterDeleted = (fn: (playerId: number) => void) => void (kickHook = fn);
 
+/** ห้องเกมอ่านกระดานย่านใหม่เมื่อมีตัวละครเกิด/ถูกลบ */
+let rosterHook: (() => void) | null = null;
+export const onRosterChanged = (fn: () => void) => void (rosterHook = fn);
+
 /** ชุดเริ่มต้น (#78): ฤดูจากนาฬิกาโลก · แปลงในแมปเริ่มต้น */
 const starterDeps = (): StarterDeps => ({
   seasonAt: (t) => calendar(t, runtime().world.epoch).season,
@@ -39,6 +43,7 @@ export function getAccounts(): Accounts {
       if (r.plot == null) log.warn("แปลงในแมปเริ่มต้นเต็ม — ตัวละครใหม่ยังไม่มีแปลง", { playerId, zone: getMovement().startZone });
     },
     onCharacterDeleted: (id) => kickHook?.(id),
+    onRosterChanged: () => rosterHook?.(),
   }));
 }
 

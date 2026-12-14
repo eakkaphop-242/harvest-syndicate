@@ -20,6 +20,7 @@
     "try:swat": "tsx scripts/try-swat.ts",
     "try:levels": "tsx scripts/try-levels.ts",
     "try:town": "tsx scripts/try-town.ts",
+    "try:board": "tsx scripts/try-board.ts",
     "build": "vite build && tsc -p tsconfig.server.json",
     "start": "NODE_ENV=production node dist/server/index.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",

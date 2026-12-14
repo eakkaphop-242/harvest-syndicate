@@ -236,6 +236,7 @@ const clear = (x: number, y: number, m: number) =>
   roadDist(x, y) > m && // นอกชิ้นแมพ = ป่ารอบนอก (อยู่ในภาพอย่างเดียว ไม่ลงไฟล์แมพ)
   (x > 52 || (![-1, 0, 1].some((d) => water(Math.round(x + d), Math.round(y))) && (y < wallTop(Math.min(51, Math.floor(x))) - 0.2 || y > wallTop(Math.min(51, Math.floor(x))) + 4.8))) &&
   !lots.some((l) => !/^home-\d+$/.test(l.name) || l.piece !== "farm-lane-1" ? x > l.x - 1 && x < l.x + l.w + 1 && y > l.y - 1.2 && y < l.y + l.h + 2.4 : false) &&
+  !homes.some((h) => (x > h.hx - 0.8 && x < h.hx + 7.8 && y > h.hy - 0.5 && y < h.hy + 5) || (x > h.fx - 0.6 && x < h.fx + 4.6 && y > h.fy - 0.3 && y < h.fy + 5)) && // ตัวบ้าน + แปลงผัก ต้องโล่งแม้ยังไม่มีเจ้าของ
   !homes.some((h) => h.n <= OWNED && x > h.x - 0.7 && x < h.x + h.w + 0.7 && y > h.y - 0.6 && y < h.y + h.h + 2.2) && !(x > 57 && x < 64 && y > 30 && y < 38);
 const trees: Pt[] = [];
 for (let n = 0; n < 16000; n++) {
@@ -255,6 +256,7 @@ type Zone = { type: string; name: string; x: number; y: number; w: number; h: nu
 const zones = new Map<string, Zone[]>(PIECES.map((p) => [p.name, []]));
 const zone = (piece: string, z: Zone) => { const p = PIECES.find((q) => q.name === piece)!; zones.get(piece)!.push({ ...z, x: z.x - p.x, y: z.y - p.y }); };
 for (const l of lots) zone(l.piece, { type: "lot", name: l.name, x: l.x, y: l.y, w: l.w, h: l.h });
+for (const h of homes) zone("farm-lane-1", { type: "plot", name: String(h.n), x: h.fx, y: h.fy, w: 4, h: 4 }); // แปลงเริ่มต้น 16 ช่อง (docs/game-design/16)
 zone("town-plaza", { type: "spawn", name: "start", x: 18, y: 39.5, w: 0, h: 0 });
 for (const [name, x, level] of [["ตีนสะพานตะวันตก", BX0 - 2, 0], ["หัวสะพานตะวันตก", BX0 - 1, 1], ["หัวสะพานตะวันออก", BX1 + 1, 1], ["ตีนสะพานตะวันออก", BX1 + 2, 0]] as const)
   zone("town-plaza", { type: "level", name, x, y: BY, w: 1, h: 2, props: { level } });

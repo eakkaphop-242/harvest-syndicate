@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blocked, levelsReach, parseTiledMap, plotAt, step, type MoveParams } from "./tilemap.js";
+import { blocked, levelsReach, parseTiledMap, plotAt, step, storeAt, type MoveParams } from "./tilemap.js";
 
 // ค่าทดสอบเท่านั้น (ความเร็ว/กล่องชนจริงยังไม่เคาะ)
 const P: MoveParams = { speedTilesPerSec: 4, hitbox: { w: 20, h: 12 } };
@@ -53,6 +53,20 @@ describe("step (ขยับ 1 tick)", () => {
     expect(e.y).toBeCloseTo(12, 1); // ชิดขอบบน (กล่องสูง 12)
     const r = step(map, { x: 20, y: 7 * T }, { dx: 0, dy: 1 }, 2000, P);
     expect(r.y).toBeLessThanOrEqual(8 * T);
+  });
+});
+
+describe("ที่เก็บของ (type = store)", () => {
+  const mk = (name: string, plot?: string, w = 2 * T) => parseTiledMap("s", { width: 4, height: 4, tilewidth: T, tileheight: T, layers: [{ name: "Zones", type: "objectgroup", objects: [
+    { id: 1, type: "plot", name: "1", x: 0, y: 2 * T, width: T, height: T },
+    { id: 2, type: "store", name, x: 0, y: 0, width: w, height: T, ...(plot ? { properties: [{ name: "plot", value: plot }] } : {}) },
+  ] }] });
+  it("หาเจอเฉพาะช่องที่ครอบ · ชื่อผิด/ไม่มีขนาด/ผูกแปลงที่ไม่มี = error ตอนโหลด", () => {
+    expect(storeAt(mk("silo", "1"), { tx: 1, ty: 0 })).toMatchObject({ kind: "silo", plot: "1", level: 0 });
+    expect(storeAt(mk("fridge"), { tx: 2, ty: 0 })).toBeUndefined();
+    expect(() => mk("chest")).toThrow(/silo/);
+    expect(() => mk("silo", "1", 0)).toThrow(/ขนาด/);
+    expect(() => mk("silo", "9")).toThrow(/แปลง "9"/);
   });
 });
 

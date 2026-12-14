@@ -10,7 +10,7 @@
  "tileheight": 32,
  "infinite": false,
  "nextlayerid": 4,
- "nextobjectid": 102,
+ "nextobjectid": 108,
  "tilesets": [],
  "layers": [
   {
@@ -438,6 +438,114 @@
      "height": 96,
      "rotation": 0,
      "visible": true
+    },
+    {
+     "id": 102,
+     "name": "silo",
+     "type": "store",
+     "x": 32,
+     "y": 32,
+     "width": 64,
+     "height": 64,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "plot",
+       "type": "string",
+       "value": "1"
+      }
+     ]
+    },
+    {
+     "id": 103,
+     "name": "barn",
+     "type": "store",
+     "x": 96,
+     "y": 0,
+     "width": 160,
+     "height": 96,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "plot",
+       "type": "string",
+       "value": "1"
+      }
+     ]
+    },
+    {
+     "id": 104,
+     "name": "shippingBin",
+     "type": "store",
+     "x": 32,
+     "y": 320,
+     "width": 64,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "plot",
+       "type": "string",
+       "value": "1"
+      }
+     ]
+    },
+    {
+     "id": 105,
+     "name": "silo",
+     "type": "store",
+     "x": 448,
+     "y": 160,
+     "width": 64,
+     "height": 64,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "plot",
+       "type": "string",
+       "value": "2"
+      }
+     ]
+    },
+    {
+     "id": 106,
+     "name": "barn",
+     "type": "store",
+     "x": 480,
+     "y": 32,
+     "width": 160,
+     "height": 96,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "plot",
+       "type": "string",
+       "value": "2"
+      }
+     ]
+    },
+    {
+     "id": 107,
+     "name": "shippingBin",
+     "type": "store",
+     "x": 416,
+     "y": 416,
+     "width": 64,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "plot",
+       "type": "string",
+       "value": "2"
+      }
+     ]
     }
    ]
   }

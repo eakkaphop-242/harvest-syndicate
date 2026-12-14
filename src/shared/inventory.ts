@@ -1,6 +1,6 @@
 import { BALANCE } from "./balance-config.js";
 import type { Star } from "./crop-harvest.js";
-import { parseCropItem } from "./items.js";
+import { baseSellPrice, parseCropItem, parseFertilizerItem } from "./items.js";
 import { freshStage } from "./spoilage.js";
 
 /**
@@ -29,6 +29,28 @@ export const upgradePrice = (level: number): number | null => backpack.upgradePr
 export function storeCapacity(kind: "silo" | "barn", upgrades = 0, maxUpgrades = 0): number {
   const s = BALANCE.storage[kind];
   return s.startItems + Math.min(Math.max(0, Math.floor(upgrades)), maxUpgrades) * s.itemsPerUpgrade;
+}
+
+/** ที่เก็บที่เปิดใช้แล้ว (#202) — กล่องเก็บของยังไม่เคาะความจุ จึงยังไม่อยู่ในนี้ */
+export const STORE_IDS = ["silo", "barn", "fridge", "shippingBin"] as const;
+export type StoreId = (typeof STORE_IDS)[number];
+
+/** ความจุเป็นชิ้น · ตู้เย็นยังไม่มีที่ซื้ออัปเกรด = ความจุเริ่มต้น · Shipping Bin ไม่จำกัด (ของขายออกทุกตัดรอบอยู่แล้ว) */
+export const storeLimit = (kind: StoreId): number =>
+  kind === "shippingBin" ? Infinity : kind === "fridge" ? BALANCE.spoilage.fridge.startItems : storeCapacity(kind);
+
+/**
+ * ที่เก็บนี้รับของชิ้นนี้ไหม (docs/game-design/15 ข้อ 1):
+ * Silo = ผลผลิตดิบ + เมล็ด · Barn = ปุ๋ย/เครื่องมือ/วัสดุ · ตู้เย็น = ผัก · Shipping Bin = ของที่ขายได้และยังไม่เน่า
+ */
+export function storeAccepts(kind: StoreId, itemId: string, rotten: boolean): boolean {
+  const farm = parseCropItem(itemId);
+  switch (kind) {
+    case "silo": return farm != null;
+    case "barn": return parseFertilizerItem(itemId) != null || itemId.startsWith("tool.");
+    case "fridge": return farm?.kind === "crop";
+    case "shippingBin": return !rotten && baseSellPrice(itemId) != null;
+  }
 }
 
 /** 1 ช่องใส่ได้กี่ชิ้น: ผัก · เครื่องมือ (กองไม่ได้) · อย่างอื่น */

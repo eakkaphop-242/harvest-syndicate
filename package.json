@@ -15,6 +15,7 @@
     "try:backpack": "tsx scripts/try-backpack.ts",
     "try:fertilizer": "tsx scripts/try-fertilizer.ts",
     "try:spoilage": "tsx scripts/try-spoilage.ts",
+    "try:storage": "tsx scripts/try-storage.ts",
     "try:harvest": "tsx scripts/try-harvest.ts",
     "try:stamina": "tsx scripts/try-stamina.ts",
     "try:ops": "tsx scripts/try-ops.ts",

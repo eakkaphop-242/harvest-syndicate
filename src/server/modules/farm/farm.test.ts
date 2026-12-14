@@ -9,6 +9,7 @@ import type { Database } from "../../db/types.js";
 import { loadMaps } from "../movement/maps.js";
 import { lastCutoff, REAL_DAY_MS } from "../world/clock.js";
 import { mergeWetIntervals, plotState } from "../../../shared/crop-growth.js";
+import { addToBackpack, backpackSlots } from "../../../shared/inventory.js";
 import { rollHarvest } from "../../../shared/crop-harvest.js";
 import { spend } from "../../../shared/stamina.js";
 import { farmRulesWith } from "./rules.js";
@@ -209,15 +210,39 @@ describe("ฤดู (#51)", () => {
     expect(await code(act("plant", 2, 6, { itemId: "seed.summer.fast" }))).toBe("ok");
   });
 
-  it("ผักสุกค้างแปลง: เก็บได้ในช่วงผ่อนผัน · ครบแล้วเหี่ยว เก็บไม่ได้ และไม่นับเป็นต้นสุก", async () => {
+  it("ผักสุกค้างแปลง: เก็บได้ในช่วงผ่อนผัน · ครบแล้วเหี่ยว ไม่นับเป็นต้นสุก", async () => {
     await give("seed.spring.fast", 2);
     for (const x of [2, 3]) { await act("till", x, 6); await act("water", x, 6); await act("plant", x, 6, { itemId: "seed.spring.fast" }); }
     now = EPOCH + SEASON + WITHER - 2000;
     expect(await code(act("harvest", 2, 6))).toBe("ok");
     expect(await db.transaction((tx) => farm.readyCountTx(tx, me, now))).toBe(1);
     now = EPOCH + SEASON + WITHER;
-    expect(await code(act("harvest", 3, 6))).toBe("farm.withered");
     expect(await db.transaction((tx) => farm.readyCountTx(tx, me, now))).toBe(0);
+  });
+
+  it("เก็บกวาดต้นเหี่ยว: ได้ผักเน่า · ไม่เสีย Stamina ไม่ได้แต้ม · ดินยังพรวน ปลูกต่อได้ · กระเป๋าเต็ม = ไม่มีอะไรเปลี่ยน", async () => {
+    await give("seed.spring.long", 2);
+    for (const x of [2, 3]) { await act("till", x, 6); await act("plant", x, 6, { itemId: "seed.spring.long" }); }
+    now = EPOCH + SEASON + WITHER;
+    const st = await stamina(), calls = rules.calls.rollHarvest.length;
+    for (const x of [2, 3]) expect(await act("harvest", x, 6)).toEqual({ harvested: [expect.objectContaining({ rotten: true, count: BALANCE.crops.witheredRottenPerPlant })] });
+    expect(await backpack()).toEqual([expect.objectContaining({ itemId: "crop.spring.long", rotten: true, qty: 2 * BALANCE.crops.witheredRottenPerPlant })]); // รวมกองเดียว
+    expect(await stamina()).toBe(st);
+    expect(await productiveStaminaLast24h(db, me, now)).toBe(0);
+    expect(rules.calls.rollHarvest.length).toBe(calls); // ไม่ใช่การเก็บเกี่ยว
+    expect(await tile(2, 6)).toMatchObject({ cropId: null, plantedAt: null });
+    await db.insert(inventoryItems).values({ playerId: me, container: "backpack", slot: 5, itemId: "seed.summer.fast", qty: 1 });
+    expect(await code(act("plant", 2, 6, { itemId: "seed.summer.fast" }))).toBe("ok");
+  });
+
+  it("เก็บกวาดต้นเหี่ยวตอนกระเป๋าเต็ม → backpack_full ต้นยังอยู่", async () => {
+    await give("seed.spring.long");
+    await act("till", 2, 6);
+    await act("plant", 2, 6, { itemId: "seed.spring.long" });
+    for (let slot = 0; slot < BALANCE.storage.backpack.startSlots; slot++) await db.insert(inventoryItems).values({ playerId: me, container: "backpack", slot, itemId: "tool.hoe.wood", qty: 1 });
+    now = EPOCH + SEASON + WITHER;
+    expect(await code(act("harvest", 2, 6))).toBe("farm.backpack_full");
+    expect((await tile(2, 6))!.cropId).toBe("crop.spring.long");
   });
 });
 
@@ -324,15 +349,29 @@ describe("กติกายังไม่ merge", () => {
     expect(await db.select().from(farmPlots).where(eq(farmPlots.ownerId, me))).toHaveLength(1);
   });
 
+  it("กติกาชุดที่ server ใช้จริง: พรวน → หว่าน → รด → เก็บเกี่ยว ครบรอบ", async () => {
+    const { farmRules } = await import("./index.js");
+    const f = createFarm({ maps, rules: farmRules, world: { epoch: EPOCH, worldSeed: 1 }, rng: () => 0.99 });
+    await db.insert(inventoryItems).values({ playerId: me, container: "backpack", slot: 0, itemId: "seed.spring.fast", qty: 1 });
+    const go = (a: FarmAction, t: number, itemId?: string) => f.act(db, a, { playerId: me, body: facingTo(2, 6), tileX: 2, tileY: 6, itemId }, t);
+    await go("till", now);
+    await go("plant", now + 1000, "seed.spring.fast");
+    await go("water", now + 2000);
+    const r = await go("harvest", now + 2000 + BALANCE.crops.slots.fast.growRealMinutes * MIN);
+    expect(r.harvested).toEqual([expect.objectContaining({ itemId: "crop.spring.fast", rotten: false, count: 1 })]);
+    expect(await backpack()).toEqual([expect.objectContaining({ itemId: "crop.spring.fast", qty: 1, slot: 0 })]);
+  });
+
   it("farmRulesWith({ spend }) → Stamina ใช้ของจริง · ตัวอื่นยังพังพร้อมบอก issue", async () => {
     const { farmRules } = await import("./index.js"); // ตัวที่ getFarm() ใช้จริง
     expect(farmRules.spend).toBe(spend);
     expect(farmRules.rollHarvest).toBe(rollHarvest);
     expect(farmRules.plotState).toBe(plotState);
+    expect(farmRules.addToBackpack).toBe(addToBackpack);
+    expect(farmRules.backpackSlots).toBe(backpackSlots);
     expect(farmRules.mergeWetIntervals).toBe(mergeWetIntervals);
     const r = farmRulesWith({ spend });
     expect(r.spend).toBe(spend);
-    expect(() => r.backpackSlots(0)).toThrow("รอ #77");
     expect(() => r.canFertilize({ tilled: true }, "compost")).toThrow("รอ #79");
   });
 });

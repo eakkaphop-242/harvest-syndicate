@@ -8,8 +8,7 @@ import { GameError } from "../../core/errors.js";
 import { accounts, farmPlots, farmTiles, inventoryItems, players, theftEvents } from "../../db/schema/index.js";
 import { withTx } from "../../db/tx.js";
 import type { Database, Tx } from "../../db/types.js";
-import type { Farm } from "../farm/service.js";
-import type { Stack } from "../farm/rules.js";
+import type { Farm, HarvestStack } from "../farm/service.js";
 import type { Ground, GroundRow } from "../inventory/ground.js";
 
 /**
@@ -136,7 +135,7 @@ export function createTheft(deps: TheftDeps) {
   const record = (db: Database | Tx, thiefId: number, c: Cast, outcome: TheftOutcome, now: number, got?: { itemId: string; qty: number; value: number; star: number | null }) =>
     db.insert(theftEvents).values({ thiefId, victimId: c.victimId, target: "crop", outcome, itemId: got?.itemId ?? null, qty: got?.qty ?? 0, star: got?.star ?? null, value: got?.value ?? 0, createdAt: new Date(now) });
 
-  function ended(thiefId: number, c: Cast, outcome: TheftOutcome, items?: Stack[]) {
+  function ended(thiefId: number, c: Cast, outcome: TheftOutcome, items?: HarvestStack[]) {
     casts.delete(thiefId);
     deps.notify.raidEnded(c.victimId, { zone: c.zone, tileX: c.tile.tx, tileY: c.tile.ty, outcome });
     deps.notify.castEnded(thiefId, { outcome, ...(items ? { items: items.map((s) => ({ itemId: s.itemId, star: s.star, count: s.count })) } : {}) });
@@ -175,7 +174,7 @@ export function createTheft(deps: TheftDeps) {
     const c = casts.get(thiefId);
     if (!c) return;
     let outcome: TheftOutcome = "success";
-    let items: Stack[] | undefined;
+    let items: HarvestStack[] | undefined;
     try {
       items = await withTx(db, async (tx) => {
         const [tile] = await lockTile(tx, c);

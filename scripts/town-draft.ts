@@ -166,7 +166,8 @@ const terrain = grid((i, j): Terrain => { const w = wet(i, j); return w === "sea
 const paved = (i: number, j: number) => Math.hypot(i - PC[0], j - PC[1]) <= 8.1 || Math.hypot(i - FC[0], j - FC[1]) <= 4.3 || (Math.abs(i - 18) <= 2.6 && j > 18 && j < 34) || Math.hypot(i - GATE[0], j - GATE[1]) <= 2.7;
 
 // ---------- เลเยอร์ช่อง ----------
-const LAYERS = ["Ground", "Water", "Walls", "Bridge", "Above"] as const;
+/** `Snow` = กองหิมะ ใส่ property `season = winter` → client เปิดเฉพาะฤดูหนาว */
+const LAYERS = ["Ground", "Water", "Snow", "Walls", "Bridge", "Above"] as const;
 type Layer = (typeof LAYERS)[number];
 const layers = Object.fromEntries(LAYERS.map((l) => [l, Array(W * H).fill(-1) as number[]])) as Record<Layer, number[]>;
 const put = (l: Layer, x: number, y: number, n: string) => { if (x >= X0 && x < X1 && y >= Y0 && y < Y1) layers[l][at(x, y)] = id(n); };
@@ -353,7 +354,7 @@ const q = (v: number) => Math.round(v * T * 100) / 100;
 function tmj(w: number, h: number, tileLayers: [string, number[]][], objLayers: [string, Zone[]][]) {
   let oid = 1, lid = 1;
   const ls = [
-    ...tileLayers.map(([name, d]) => ({ id: lid++, name, type: "tilelayer", width: w, height: h, x: 0, y: 0, opacity: 1, visible: true, data: d.map((v) => v + 1) })),
+    ...tileLayers.map(([name, d]) => ({ id: lid++, name, type: "tilelayer", width: w, height: h, x: 0, y: 0, opacity: 1, visible: name !== "Snow", ...(name === "Snow" ? { properties: propList({ season: "winter" }) } : {}), data: d.map((v) => v + 1) })),
     ...objLayers.map(([name, zs]) => ({
       id: lid++, name, type: "objectgroup", x: 0, y: 0, opacity: 1, visible: !name.startsWith("Collision"),
       objects: zs.map((z) => ({ id: oid++, name: z.name, type: z.type, x: q(z.x), y: q(z.y), width: q(z.w), height: q(z.h), rotation: 0, visible: true, ...(z.w || z.h ? {} : { point: true }), ...(z.props ? { properties: propList(z.props) } : {}) })),
@@ -361,6 +362,22 @@ function tmj(w: number, h: number, tileLayers: [string, number[]][], objLayers: 
   ];
   return { type: "map", version: "1.10", tiledversion: "1.11.0", orientation: "orthogonal", renderorder: "right-down", width: w, height: h, tilewidth: T, tileheight: T, infinite: false, nextlayerid: lid, nextobjectid: oid, tilesets: [{ firstgid: 1, source: "../tiles/ground.tsj" }], properties: propList({ devOnly: true, draft: true }), layers: ls };
 }
+// กองหิมะ (ฤดูหนาว): เกาะตามขอบถนน/ลาน + กองเล็ก ๆ ประปราย · ทางเดินกลาง หน้าประตู และริมน้ำโล่งเสมอ
+const smooth = (x: number, y: number, s: number) => { const a = Math.floor(x), b = Math.floor(y), u = x - a, v = y - b, m = (p: number, q: number, t: number) => p + (q - p) * t * t * (3 - 2 * t); return m(m(rnd(a, b, s), rnd(a + 1, b, s), u), m(rnd(a, b + 1, s), rnd(a + 1, b + 1, s), u), v); };
+const doorsAt = lots.filter(kindAt).map((l) => [doorX(l), l.y + l.h] as Pt);
+const edgeGap = grid((i, j) => { for (let r = 1; r <= 3; r++) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (Math.max(Math.abs(a), Math.abs(b)) === r && land(i + a, j + b) === "grass") return r; return 4; });
+const drift = grid((i, j) => {
+  if (land(i, j) !== "path" || AROUND.some(([a, b]) => wet(i + a, j + b)) || doorsAt.some(([x, y]) => Math.abs(i - x) < 1.6 && j > y - 1 && j < y + 2.6)) return false;
+  if (roads.some((r) => near(r.pts, i, j) < Math.max(0.8, r.w - 0.45))) return false; // แนวเดินของทุกถนนโล่งเสมอ ไม่งั้นมองไม่เห็นทางไปบ้านคนอื่น
+  const n = smooth(i / 2.6, j / 2.6, 301), gap = edgeGap(i, j);
+  return gap === 1 ? n > 0.4 : gap === 2 ? n > 0.66 : n > 0.8 && rnd(i, j, 302) > 0.35;
+});
+for (let y = Y0; y < Y1; y++)
+  for (let x = X0; x < X1; x++) {
+    const cs = [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]] as Pt[];
+    if (cs.some(([i, j]) => drift(i, j))) put("Snow", x, y, `snow-${cs.map(([i, j]) => (drift(i, j) || (land(i, j) === "grass" && !wet(i, j)) ? 1 : 0)).join("")}`);
+  }
+
 const save = (f: string, o: unknown) => writeFileSync(`${MAPS}/${f}`, JSON.stringify(o) + "\n");
 const clip = (rs: Rect[], p: Rect): Zone[] => rs.flatMap((r) => {
   const x = Math.max(r.x, p.x), y = Math.max(r.y, p.y), x2 = Math.min(r.x + r.w, p.x + p.w), y2 = Math.min(r.y + r.h, p.y + p.h);
@@ -401,10 +418,11 @@ const labels: Label[] = [
 const tint = (s: Rgba, c: [number, number, number]): Rgba => { const o = { ...s, data: new Uint8ClampedArray(s.data) as unknown as Rgba["data"] }; for (let i = 0; i < o.data.length; i += 4) if (i / 4 / s.w < s.h * 0.56) for (let k = 0; k < 3; k++) o.data[i + k] = Math.min(255, o.data[i + k]! * c[k]!); return o; };
 let noArt = false;
 const ROOF: [number, number, number][] = [[1.35, 0.72, 0.66], [0.72, 0.95, 1.35], [0.8, 1.2, 0.8], [1.15, 0.85, 1.3]];
-async function render(ts: TileInfo[], pr: Record<string, Rgba>, variant: 0 | 1 | 2) {
+async function render(ts: TileInfo[], pr: Record<string, Rgba>, variant: 0 | 1 | 2 | 3) { // 0 กลางวัน · 1 หิมะ · 2 กลางคืน · 3 กลางคืน + หิมะ
+  const snow = variant === 1 || variant === 3;
   const img = blank(W * T, H * T), OX = -X0 * T, OY = -Y0 * T;
   const layer = (l: Layer) => layers[l].forEach((v, i) => { if (v >= 0) blit(img, ts[v]!.img, (i % W) * T, Math.floor(i / W) * T); });
-  for (const l of ["Ground", "Water", "Walls", "Bridge"] as const) layer(l);
+  for (const l of ["Ground", "Water", "Snow", "Walls", "Bridge"] as const) if (l !== "Snow" || snow) layer(l);
   const sprites: { y: number; draw: () => void }[] = [];
   const load = async (s: string) => (existsSync(`public/game/sprites/buildings/${s}.png`) ? readImage(`public/game/sprites/buildings/${s}.png`) : null);
   const single = await load("npc-home-single");
@@ -413,7 +431,7 @@ async function render(ts: TileInfo[], pr: Record<string, Rgba>, variant: 0 | 1 |
     const bottom = (l.y + l.h) * T;
     if (b || (farm && n <= OWNED)) {
       const w = (b?.size[0] ?? 7) * T, x = (l.x + Math.floor((l.w - w / T) / 2)) * T, own = b ? await load(b.sprite) : null;
-      const s = own ?? (single && variant === 1 ? single : single && tint(single, b ? (k === "seed-shop" ? ROOF[2]! : [1.2, 1, 0.8]) : ROOF[n - 1]!)); // ยังไม่มีภาพ = ยืมบ้านเดี่ยวย้อมสี
+      const s = own ?? (single && snow ? single : single && tint(single, b ? (k === "seed-shop" ? ROOF[2]! : [1.2, 1, 0.8]) : ROOF[n - 1]!)); // ยังไม่มีภาพ = ยืมบ้านเดี่ยวย้อมสี
       if (!s) { noArt = true; sprites.push({ y: bottom, draw: () => { for (let j = bottom - 4 * T; j < bottom; j++) for (let i = x; i < x + w; i++) img.data.set(j < bottom - 1.5 * T ? [150, 84, 66, 255] : [206, 184, 150, 255], ((j + OY) * img.w + i + OX) * 4); } }); labels.push({ text: b ? TH[k!]! : `บ้านผู้เล่น ${n}`, x: (x + w / 2) / T, y: l.y + l.h - 4.2 }); continue; }
       const fw = own ? w : 160;
       sprites.push({ y: bottom, draw: () => blit(img, s, OX + x + (w - fw) / 2, OY + bottom - s.h, variant * fw, 0, fw, s.h) });
@@ -421,7 +439,7 @@ async function render(ts: TileInfo[], pr: Record<string, Rgba>, variant: 0 | 1 |
     } else if (farm) labels.push({ text: `แปลงว่าง ${n}`, x: homes[n - 1]!.x + 6, y: homes[n - 1]!.y + 5, size: 20, color: "#d9e8c8" });
     else if (EMPTY[l.name]) labels.push({ text: EMPTY[l.name]!, x: l.x + l.w / 2 + (l.name === "stall-1" ? 1.5 : 0), y: l.y + l.h / 2 + (l.name === "stall-1" ? -1.6 : 0.3), size: 18, color: "#e8e0cc" });
   }
-  for (const d of decor) { const s = pr[d.k]!; sprites.push({ y: d.y * T, draw: () => blit(img, s, OX + Math.round(d.x * T - s.w / 2), OY + Math.round(d.y * T - s.h)) }); }
+  for (const d of decor) { if (snow && d.k === "parasol") continue; const s = pr[d.k]!; sprites.push({ y: d.y * T, draw: () => blit(img, s, OX + Math.round(d.x * T - s.w / 2), OY + Math.round(d.y * T - s.h)) }); }
   for (const h of homes.slice(0, OWNED)) { // ผักตัวอย่างในแปลง
     const s = await readImage(`public/game/sprites/crops/${["cabbage", "tomato", "pumpkin", "corn"][h.n - 1]}-stages.png`).catch(() => null);
     if (s) for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) sprites.push({ y: (h.fy + j + 1) * T, draw: () => blit(img, s, OX + (h.fx + i) * T, OY + (h.fy + j + 1) * T - s.h, Math.min(3, 1 + ((i + j) % 3)) * T, 0, T, s.h) });
@@ -437,7 +455,35 @@ async function out(file: string, img: Rgba, ls: Label[], extra = "", scale = 1) 
   const png = await sharp(Buffer.from(img.data), { raw: { width: img.w, height: img.h, channels: 4 } }).composite(ls.length || extra ? [{ input: Buffer.from(svg) }] : []).png().toBuffer();
   await (scale === 1 ? sharp(png) : sharp(png).resize(Math.round(img.w * scale))).png().toFile(`${INBOX}/${file}`);
 }
-const day = await render(tiles, makeProps(pal), 0);
+/** หิมะเกาะด้านบนของภาพชั่วคราว (ต้นไม้ ม้านั่ง ป้าย ฯลฯ) จนกว่าภาพจริงจะมา */
+function frost(pr: Record<string, Rgba>) {
+  const SNOW = palW.snow!;
+  for (const [k, s] of Object.entries(pr)) {
+    const leafy = /^(tree|pine|palm|flowers)/.test(k), deep = leafy ? 7 : 3;
+    const solid = (x: number, y: number) => y >= 0 && s.data[(y * s.w + x) * 4 + 3]! > 127;
+    const src = { ...s, data: s.data.slice() };
+    for (let x = 0; x < s.w; x++) {
+      let run = 99;
+      for (let y = 0; y < s.h * (leafy ? 0.8 : 0.9); y++) {
+        if (!solid(x, y)) { run = 0; continue; }
+        run++;
+        const clump = leafy && smooth(x / 5, y / 4, 311) > 0.66 && y < s.h * 0.6;
+        if (run <= deep * (0.5 + smooth(x / 4, 0, 312)) || clump) src.data.set([...SNOW[run <= 1 ? 4 : clump ? 2 : 3]!, 255], (y * s.w + x) * 4);
+      }
+    }
+    if (k !== "onsen" && k !== "fountain" && k !== "mine") pr[k] = src;
+  }
+  return pr;
+}
+/** ใช้ภาพจริงจาก #164 แทนพุ่มไม้/หินชั่วคราว (row = แถวฤดู) */
+async function withNature(pr: Record<string, Rgba>, row: number) {
+  const pick = async (f: string, cell: number, i: number) => { const s = await readImage(`public/game/sprites/nature/${f}.png`), o = blank(cell, cell); blit(o, s, 0, 0, i * cell, 0, cell, cell); return o; };
+  for (let k = 0; k < 3; k++) pr[`bush-${k}`] = await pick("bush-small", 32, row * 3 + k);
+  for (let k = 0; k < 2; k++) pr[`rock-${k}`] = await pick("boulder", 64, k);
+  return pr;
+}
+const propsS = await withNature(makeProps(pal), 0);
+const day = await render(tiles, propsS, 0);
 const named = [...labels];
 await out("town-draft.png", day, named);
 const line = (p: Pt[]) => `<polyline points="${p.map(([x, y]) => `${x * T},${y * T}`).join(" ")}" fill="none" stroke="#1b1420" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><polyline points="${p.map(([x, y]) => `${x * T},${y * T}`).join(" ")}" fill="none" stroke="#ffd34d" stroke-width="9" stroke-linecap="round" stroke-dasharray="2 22"/>`;
@@ -445,8 +491,10 @@ const pin = (n: number, x: number, y: number) => `<circle cx="${x * T}" cy="${y 
 await out("town-draft-route.png", day, named, [ROUTE, ...toHome].map(line).join("") + pin(1, 18, 38.5) + pin(2, 35.5, 36) + pin(3, 56, 37) + pin(4, 70.5, 25) + pin(4, 70.5, 50));
 const glow = lamps.map(([x, y]) => [(x - X0) * T, (y - Y0) * T] as [number, number]);
 await out("town-draft-evening.png", lit(day, EVENING, 0.25, glow), []);
-await out("town-draft-night.png", lit(await render(tiles, makeProps(pal), 2), NIGHT, 0.85, glow), []);
-await out("town-draft-winter.png", await render(winter, makeProps(palW), 1), []);
+await out("town-draft-night.png", lit(await render(tiles, propsS, 2), NIGHT, 0.85, glow), []);
+const propsW = await withNature(frost(makeProps(palW)), 3);
+await out("town-draft-winter.png", await render(winter, propsW, 1), []);
+await out("town-draft-winter-night.png", lit(await render(winter, propsW, 3), NIGHT, 0.4, glow), []);
 console.log(`แมพ: ${PIECES.map((p) => `${p.name} ${p.w}×${p.h}`).join(" · ")} · town.world`);
-console.log(`ภาพ: ${INBOX}/town-draft.png (มีชื่ออาคาร) · -route (ทางไปบ้านผู้เล่น) · -evening · -night · -winter`);
+console.log(`ภาพ: ${INBOX}/town-draft.png (มีชื่ออาคาร) · -route (ทางไปบ้านผู้เล่น) · -evening · -night · -winter · -winter-night`);
 if (noArt) console.log("⚠️ ยังไม่มีภาพอาคารในเครื่อง ใช้กล่องแทน — โหลดด้วย pnpm art:sweep buildings-town-mvp");

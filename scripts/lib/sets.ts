@@ -3,6 +3,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { parsePalette, pixelize, preview } from "./pixelize.js";
+import { addNightSnow } from "./night-snow.js";
 import { readImage, writePng } from "./image-io.js";
 import { INBOX, PALETTE_FILE } from "./crops.js";
 
@@ -16,6 +17,9 @@ export type Sheet = {
   variants: string[];
   what: string;
   seasons?: boolean;
+  seasonRows?: string; // สีของแต่ละฤดูเฉพาะชิ้น เช่น สนไม่ผลัดใบ
+  nightSnow?: boolean; // ต่อช่องที่ 4 = กลางคืน + หิมะ (lib/night-snow.ts)
+  grow?: boolean; // แต่ละแบบเป็นคนละขนาด (ต้นกล้า → ต้นเล็ก)
   bg?: "magenta" | "cyan";
 };
 export type ArtSet = { slug: string; th: string; issue: number; dir: string; sheets: Sheet[] };
@@ -65,8 +69,9 @@ export function validateSets(sets: ArtSet[]): string[] {
 
 // สไตล์เดียวกับ prompt ผัก (docs/proposals/issue-49 บรีฟ) — มุม 3/4 เดียวกันทั้งเกม
 const BG = { magenta: "pure magenta (#FF00FF)", cyan: "pure cyan (#00FFFF)" };
-const SEASON_ROWS =
-  "Arrange the sheet in FOUR rows, one row per season, top to bottom: spring (fresh light green), summer (deep lush green), autumn (orange, gold and red-brown), winter (dull dry brown-grey with a little snow on top). Every row has the same variations in the same order and position, so each column is the same object through the seasons.";
+const SEASONS = "spring (fresh light green), summer (deep lush green), autumn (orange, gold and red-brown), winter (dull dry brown-grey with a little snow on top)";
+const seasonRows = (rows = SEASONS) =>
+  `Arrange the sheet in FOUR rows, one row per season, top to bottom: ${rows}. Every row has the same variations in the same order and position, so each column is the same object through the seasons.`;
 
 /** prompt ของชิ้นหนึ่ง พร้อมวางใน Gemini */
 export function sheetPrompt(sh: Sheet): string {
@@ -78,8 +83,8 @@ export function sheetPrompt(sh: Sheet): string {
     `Subject: ${sh.what}. Object only, no floor tile, no background wall or scenery, no ground patch under it (at most a tiny contact shadow).`,
     n === 1 && !sh.seasons
       ? `Draw exactly ONE object, large and centered: ${sh.variants[0]}. No second object, no alternate versions.`
-      : `Draw ${n} small variations of this same object side by side in one row, left to right: ${sh.variants.map((v, i) => `(${i + 1}) ${v}`).join(", ")}. Same size, same camera angle, same pixel scale; only the listed details change.`,
-    ...(sh.seasons ? [SEASON_ROWS] : []),
+      : `Draw ${n} small variations of this same object side by side in one row, left to right: ${sh.variants.map((v, i) => `(${i + 1}) ${v}`).join(", ")}. ${sh.grow ? "Sizes differ as described; same" : "Same size, same"} camera angle, same pixel scale; only the listed details change.`,
+    ...(sh.seasons ? [seasonRows(sh.seasonRows)] : []),
     n === 1 && !sh.seasons
       ? "Every part of the object touches the rest (one connected silhouette, no floating bits), with clear empty background all around, nothing touching the image edge."
       : "Each item is drawn separately with clear empty background space around it, nothing overlapping, nothing touching the image edge.",
@@ -105,10 +110,15 @@ export async function convertSheet(set: ArtSet, sh: Sheet, file: string): Promis
   const prev = join(INBOX, `${sheetInbox(set, sh)}-preview.png`);
   try {
     const r = pixelize(await readImage(join(INBOX, file)), { frames, rows, cellW: cw, cellH: ch, palette, fit: "shared", dropShadow: true });
+    if (sh.nightSnow) {
+      const n = addNightSnow(r.sheet, cw);
+      r.sheet = n.sheet;
+      if (n.match < 0.6) r.warnings.push(`ภาพหิมะกับภาพปกติไม่ตรงกัน (${Math.round(n.match * 100)}%) — ดูช่องที่ 4 (กลางคืน + หิมะ) ว่าไฟเหลื่อมหน้าต่างไหม`);
+    }
     await writePng(out, r.sheet);
     await writePng(prev, preview(r.sheet, cw >= 64 ? 4 : 8, cw));
     const kb = (statSync(out).size / 1024).toFixed(1);
-    const shape = rows > 1 ? `${sh.variants.length} แบบ × ${rows} ฤดู` : `${sh.variants.length} แบบ`;
+    const shape = rows > 1 ? `${sh.variants.length} แบบ × ${rows} ฤดู` : `${sh.variants.length} แบบ${sh.nightSnow ? " + กลางคืนมีหิมะ" : ""}`;
     return {
       ok: true,
       out,

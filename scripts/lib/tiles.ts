@@ -52,7 +52,7 @@ export function parseGround(json: GroundJson, season: Season = "spring"): Ground
     });
     if (out[k].length !== 5) throw new Error(`${k} ต้องมี 5 สี (มืด → สว่าง)`);
   }
-  for (const k of [...TERRAINS, "tilled", "wet", "rock", "stone", "canal", "compost", "wood", "plaza"]) if (!out[k]) throw new Error(`ground.json ขาดวัสดุ ${k}`);
+  for (const k of [...TERRAINS, "tilled", "wet", "rock", "stone", "canal", "compost", "wood", "plaza", "snow"]) if (!out[k]) throw new Error(`ground.json ขาดวัสดุ ${k}`);
   return out;
 }
 
@@ -626,6 +626,21 @@ export function plazaTile(pal: GroundPalette, c: Corners): Rgba {
   return img;
 }
 
+/**
+ * กองหิมะบนถนน/ลาน (เลเยอร์ `Snow` เปิดเฉพาะฤดูหนาว · มุม 1 = มีหิมะ) — ใช้เส้นขอบและลายเดียวกับขอบหญ้า/ทาง
+ * จึงต่อกับหญ้าที่เป็นหิมะในช่องข้าง ๆ ได้พอดี · ฝั่งล่างมีเงาบาง ๆ ให้ดูเป็นกอง
+ */
+export function snowTile(pal: GroundPalette, c: Corners): Rgba {
+  const img = blank(T, T);
+  for (let y = 0; y < T; y++)
+    for (let x = 0; x < T; x++) {
+      const { g, dfdy } = field(c, x, y);
+      if (g >= 0.5) put(img, x, y, g < 0.545 && !c.every(Boolean) ? pal.snow[dfdy < 0 ? 1 : 2] : color({ ...pal, grass: pal.snow }, "grass", grass(x, y, 0)));
+      else if (dfdy < 0 && g > 0.44) put(img, x, y, pal.snow[0]);
+    }
+  return img;
+}
+
 // ---------- tileset ----------
 export type TileInfo = { name: string; img: Rgba; wang?: [Terrain, Terrain, Terrain, Terrain]; anim?: number[]; probability?: number; /** ชุดคลอง: มุมที่เป็นบก = 1 */ canal?: Corners };
 
@@ -685,6 +700,7 @@ export function buildTileset(pal: GroundPalette): TileInfo[] {
   for (const part of WATERFALL_PARTS) animated({ name: `canalfall-${part}` }, (f) => waterfallTile(pal, part, f, "canal"));
   for (const c of [[0, 0, 0, 0] as Corners, ...CORNER_SETS]) add({ name: `plaza-${c.join("")}`, img: plazaTile(pal, c) });
   for (const c of CORNER_SETS) animated({ name: `quay-${c.join("")}` }, (f) => quayTile(pal, c, f));
+  for (const c of [...CORNER_SETS, [1, 1, 1, 1] as Corners]) add({ name: `snow-${c.join("")}`, img: snowTile(pal, c) });
   return tiles;
 }
 

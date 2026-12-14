@@ -104,7 +104,7 @@ export async function convertSheet(set: ArtSet, sh: Sheet, file: string): Promis
   const out = sheetOut(set, sh);
   const prev = join(INBOX, `${sheetInbox(set, sh)}-preview.png`);
   try {
-    const r = pixelize(await readImage(join(INBOX, file)), { frames, rows, cellW: cw, cellH: ch, palette, fit: "shared" });
+    const r = pixelize(await readImage(join(INBOX, file)), { frames, rows, cellW: cw, cellH: ch, palette, fit: "shared", dropShadow: true });
     await writePng(out, r.sheet);
     await writePng(prev, preview(r.sheet, cw >= 64 ? 4 : 8, cw));
     const kb = (statSync(out).size / 1024).toFixed(1);

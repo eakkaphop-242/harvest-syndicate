@@ -13,6 +13,7 @@ export type PixelizeOptions = {
   colors?: number; // จำนวนสีสูงสุดถ้าไม่มี palette (ค่าเริ่ม 24)
   palette?: Rgb[]; // palette ทีม — ถ้ามี จะบังคับใช้แค่สีนี้
   fit?: "shared" | "each"; // shared = ทุกเฟรมขนาดเดียวกัน (ระยะโต) · each = ขยายแต่ละช่องให้เต็ม (ไอคอน)
+  dropShadow?: boolean; // ตัดเงา/แสงไฟที่ผสมกับพื้นหลังออก (งานกลุ่ม) — ผักไม่ใช้ เพราะผักบางชนิดสีม่วงใกล้บานเย็น
   bgTolerance?: number; // ระยะสีที่ถือว่าเป็นพื้นหลัง (ค่าเริ่ม 48)
 };
 
@@ -92,6 +93,23 @@ function foregroundMask(img: Rgba, bg: Rgb, tol: number): Uint8Array {
     if (comp.length < minArea) for (const q of comp) mask[q] = 0;
   }
   return mask;
+}
+
+/**
+ * เงาโปร่งแสง/แสงไฟที่ Gemini วาดทับพื้นหลัง ได้สีพื้นหลังเข้ม ๆ หรืออมส้ม (เงาบานเย็นใต้พุ่มไม้) → ตัดออก เกมวาดเงาเอง
+ * ลามจากพื้นหลังเข้าไปเท่านั้น ของสีใกล้เคียงที่มีเส้นขอบล้อมจึงไม่โดน
+ */
+function cutSpill(img: Rgba, mask: Uint8Array, bg: Rgb) {
+  const on = [0, 1, 2].filter((k) => bg[k]! > 170), off = [0, 1, 2].filter((k) => bg[k]! < 85);
+  if (!on.length || !off.length) return; // พื้นหลังไม่ใช่สีจัด แยกเงาไม่ได้
+  const tinted = (p: number) => Math.min(...on.map((k) => img.data[p * 4 + k]!)) - Math.max(...off.map((k) => img.data[p * 4 + k]!)) >= 64;
+  const stack: number[] = [];
+  for (let p = 0; p < mask.length; p++) if (!mask[p]) stack.push(p);
+  while (stack.length) {
+    const p = stack.pop()!, x = p % img.w;
+    for (const q of [x > 0 ? p - 1 : -1, x < img.w - 1 ? p + 1 : -1, p - img.w, p + img.w])
+      if (q >= 0 && q < mask.length && mask[q] && tinted(q)) { mask[q] = 0; stack.push(q); }
+  }
 }
 
 /** หาช่วงที่มีวัตถุตามแกนเดียว แล้วรวมช่วงที่ห่างกันน้อยสุดจนเหลือ n ช่วง */
@@ -338,6 +356,7 @@ export function pixelize(img: Rgba, opt: PixelizeOptions): PixelizeResult {
 
   const bg = detectBackground(img);
   const mask = foregroundMask(img, bg, opt.bgTolerance ?? 48);
+  if (opt.dropShadow) cutSpill(img, mask, bg);
   const boxes = findFrames(mask, img.w, img.h, opt.frames, rows, warnings);
 
   // เว้นขอบซ้าย-ขวาช่องละ 1px กันปลายใบล้นช่อง (บรีฟข้อ 5) · วางชิดล่าง (ดิน) กึ่งกลางแนวนอน

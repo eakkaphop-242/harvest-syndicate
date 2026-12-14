@@ -10,8 +10,9 @@ import { runtime } from "../core/runtime.js";
 import type { MessageContext } from "../core/module.js";
 import { RateLimiter } from "../core/rate-limit.js";
 import { allMessages } from "../core/registry.js";
-import { getAccounts, onCharacterDeleted } from "../modules/account/index.js";
+import { getAccounts, onCharacterDeleted, onRosterChanged } from "../modules/account/index.js";
 import { getMovement } from "../modules/movement/index.js";
+import { createRefresher, readPlotOwners, syncPlots } from "../modules/farm/plot-board.js";
 import { getTheft, setCrimeRoom } from "../modules/crime/index.js";
 import { getGround, setGroundListener } from "../modules/inventory/index.js";
 import type { GroundRow } from "../modules/inventory/ground.js";
@@ -66,6 +67,14 @@ export class TownRoom extends Room<{ state: TownState }> {
     });
     const movement = getMovement();
     const theft = getTheft();
+    // กระดานย่าน: อ่านตอนเปิดห้อง และทุกครั้งที่มีตัวละครเกิด/ถูกลบ · งาน Archive (B6) ที่คืนแปลงต้องเรียกตัวเดียวกันนี้
+    const refreshPlots = createRefresher(
+      async () => syncPlots(this.state.plots, await readPlotOwners(runtime().db, movement.maps)),
+      (e) => log.error("โหลดกระดานย่านไม่ได้", { err: e }),
+      (fn) => void this.clock.setTimeout(fn, 5_000),
+    );
+    onRosterChanged(refreshPlots);
+    refreshPlots();
     // ส่งถึงผู้เล่นตาม playerId (ไม่ออนไลน์ = ไม่ส่ง · เจ้าของออฟไลน์ดูใน Absence Summary)
     const send = (playerId: number, type: string, payload: unknown) => this.byPlayer.get(playerId)?.send(type, payload);
     const locate = (playerId: number) => {

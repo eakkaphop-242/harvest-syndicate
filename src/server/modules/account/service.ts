@@ -59,6 +59,8 @@ export interface AccountDeps {
   onCharacterCreated?: (tx: Tx, playerId: number, nowMs: number) => Promise<void>;
   /** แจ้งห้องเกมให้เตะตัวละครที่เพิ่งถูกลบ */
   onCharacterDeleted?: (playerId: number) => void;
+  /** หลังบันทึกแล้ว: มีตัวละครเกิด/ถูกลบ → เจ้าของแปลงอาจเปลี่ยน (กระดานย่าน) */
+  onRosterChanged?: () => void;
 }
 
 const hashToken = (t: string) => createHash("sha256").update(t).digest("hex");
@@ -132,7 +134,7 @@ export function createAccounts(deps: AccountDeps) {
     const len = [...name].length;
     if (len < cfg.nameMin || len > cfg.nameMax || !NAME_PATTERN.test(name)) return { ok: false, code: "account.invalid_name" };
     try {
-      return await withTx(deps.db(), async (tx) => {
+      const r = await withTx(deps.db(), async (tx) => {
         const [acc] = await tx.select().from(accounts).where(eq(accounts.id, accountId)).for("update");
         if (!acc) return { ok: false as const, code: "account.unauthenticated" as const };
         if (acc.playerId != null) return { ok: false as const, code: "account.has_character" as const };
@@ -141,6 +143,8 @@ export function createAccounts(deps: AccountDeps) {
         await deps.onCharacterCreated?.(tx, p!.id, now());
         return { ok: true as const, playerId: p!.id };
       });
+      if (r.ok) deps.onRosterChanged?.();
+      return r;
     } catch (e) {
       const { code, constraint } = pgError(e);
       if (code === "23505" && constraint === "players_name_unique") return { ok: false, code: "account.name_taken" };
@@ -165,7 +169,7 @@ export function createAccounts(deps: AccountDeps) {
       await tx.update(accounts).set({ lastCharacterDeletedAt: new Date(t) }).where(eq(accounts.id, accountId));
       return { ok: true as const, playerId: p.id };
     });
-    if (r.ok) deps.onCharacterDeleted?.(r.playerId);
+    if (r.ok) { deps.onCharacterDeleted?.(r.playerId); deps.onRosterChanged?.(); }
     return r;
   }
 

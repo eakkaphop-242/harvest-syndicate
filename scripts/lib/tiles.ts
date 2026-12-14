@@ -51,7 +51,7 @@ export function parseGround(json: GroundJson, season: Season = "spring"): Ground
     });
     if (out[k].length !== 5) throw new Error(`${k} ต้องมี 5 สี (มืด → สว่าง)`);
   }
-  for (const k of [...TERRAINS, "tilled", "wet"]) if (!out[k]) throw new Error(`ground.json ขาดวัสดุ ${k}`);
+  for (const k of [...TERRAINS, "tilled", "wet", "rock", "stone", "canal"]) if (!out[k]) throw new Error(`ground.json ขาดวัสดุ ${k}`);
   return out;
 }
 
@@ -121,25 +121,26 @@ function dirt(x: number, y: number, v: number): Px {
   return step3(fbm(x, y, 43) + bayer(x, y) * 0.14, 0.34, 0.66);
 }
 
-const PATH_POINTS = 7;
-function pathCell(x: number, y: number) {
-  let d1 = 1e9, d2 = 1e9;
-  for (let i = 0; i < PATH_POINTS; i++) {
-    const px = hash(i, 0, 51) * T, py = hash(i, 1, 51) * T;
-    let dx = Math.abs(wrap(x, T) + 0.5 - px), dy = Math.abs(wrap(y, T) + 0.5 - py);
+/** แผ่นหินทางเดิน: จุดกระจายสม่ำเสมอ (สุ่มล้วนทำให้เกิดแผ่นสามเหลี่ยมยาวเห็นซ้ำชัด) */
+const PATH_STONES: [number, number][] = [[4, 3], [15, 8], [26, 1], [6, 14], [17, 19], [27, 12], [5, 25], [15, 30], [26, 23]];
+function pathNear(x: number, y: number) {
+  let d1 = 1e9, d2 = 1e9, id = 0;
+  PATH_STONES.forEach(([px, py], i) => {
+    let dx = Math.abs(wrap(x, T) - px), dy = Math.abs(wrap(y, T) - py);
     dx = Math.min(dx, T - dx);
     dy = Math.min(dy, T - dy);
     const d = Math.hypot(dx, dy);
-    if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
-  }
-  return d2 - d1 < 1.3;
+    if (d < d1) { d2 = d1; d1 = d; id = i; } else if (d < d2) d2 = d;
+  });
+  return { id, gap: d2 - d1 < 1.3 };
 }
+const pathCell = (x: number, y: number) => pathNear(x, y).gap;
 function path(x: number, y: number, v: number): Px {
   if (pathCell(x, y)) return 0;
   if (pathCell(x, y - 1)) return 4;
   if (pathCell(x, y + 1)) return 1;
   if (v > 0 && inner(x, y) && ph(x, y, 55 + v) < 0.03) return 1;
-  return step3(fbm(x, y, 53) + bayer(x, y) * 0.2, 0.45, 0.6);
+  return step3(fbm(x, y, 53) + bayer(x, y) * 0.12 + (hash(pathNear(x, y).id, 0, 57) - 0.5) * 0.3, 0.36, 0.58);
 }
 
 function sand(x: number, y: number, v: number): Px {
@@ -156,6 +157,15 @@ function water(x: number, y: number, f: number, seed: number, deep: boolean): Px
   if (Math.abs(a - b) < 0.012 && t > 0.5) return deep ? 4 : 3;
   const s = step3(t + bayer(x, y) * 0.08, 0.41, 0.6);
   return deep ? s - 1 + (t > 0.56 ? 1 : 0) : s;
+}
+
+/** น้ำคลอง: นิ่งกว่าแม่น้ำ สีเข้มอมเขียว คลื่นเส้นนอนบาง ๆ + ประกายแสงกะพริบเป็นจุด */
+function canalWater(x: number, y: number, f: number): number {
+  const a = vnoise(x - f * 8, y * 2, 4, 191), b = vnoise(x + f * 8, y * 2 + 7, 4, 193);
+  const t = (a + b) / 2;
+  const line = (yy: number) => ph(Math.floor(wrap(x - f * 8, T) / 8), yy, 195) < 0.07;
+  if (wrap(x + y * 3, 8) < 5 && line(y)) return t > 0.55 ? 4 : 3;
+  return t + bayer(x, y) * 0.1 < 0.42 ? 1 : 2;
 }
 
 export function texture(m: Terrain, x: number, y: number, v: number, f: number): Px {
@@ -246,6 +256,47 @@ export function edgeTile(pal: GroundPalette, a: Terrain, b: Terrain, c: Corners,
   return img;
 }
 
+// ---------- ขอบคลองหิน ----------
+const COPING = 5, CANAL_WALL = 9, CANAL_SHADE = 5, WEST_SHADE = 3;
+/**
+ * คลองในเมือง (วางเลเยอร์ทับพื้น ฝั่งบกโปร่ง → ใช้กับพื้นอะไรก็ได้): มุมฉาก แนวตัดกลางช่อง (ต่อข้ามช่องตรงเป๊ะ) · แสงจากบนซ้าย
+ * ฝั่งเหนือ: เห็นผนังอิฐลงไปหาน้ำ + เส้นระดับน้ำ + เงาผนังบนน้ำ · ฝั่งตะวันตก: เงาบาง ๆ · ฝั่งใต้/ตะวันออก: เห็นแค่สันหิน
+ */
+export function canalTile(pal: GroundPalette, c: Corners, f: number): Rgba {
+  const img = blank(T, T), H = T / 2;
+  const land = (x: number, y: number) => c[y < H ? (x < H ? 0 : 1) : x < H ? 3 : 2] === 1;
+  const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < T && y < T;
+  for (let y = 0; y < T; y++)
+    for (let x = 0; x < T; x++) {
+      if (land(x, y)) {
+        let d = 99; // ระยะถึงขอบน้ำ
+        for (let oy = -COPING; oy <= COPING; oy++)
+          for (let ox = -COPING; ox <= COPING; ox++)
+            if (inside(x + ox, y + oy) && !land(x + ox, y + oy)) d = Math.min(d, Math.max(Math.abs(ox), Math.abs(oy)));
+        if (d > COPING) continue;
+        // รอยต่อแผ่นหินตั้งฉากกับแนวขอบ
+        const vertical = [-COPING, COPING].some((o) => inside(x + o, y) && !land(x + o, y));
+        const joint = wrap(vertical ? y : x, 16) === 7;
+        put(img, x, y, pal.stone[d === COPING ? 0 : joint ? 1 : d === 1 ? 4 : 3]);
+        continue;
+      }
+      let up = 99, west = 99;
+      for (let k = 1; k <= CANAL_WALL + CANAL_SHADE; k++) if (inside(x, y - k) && land(x, y - k)) { up = k; break; }
+      for (let k = 1; k <= WEST_SHADE; k++) if (inside(x - k, y) && land(x - k, y)) { west = k; break; }
+      if (up <= CANAL_WALL) {
+        const s = up === 1 ? 0 : brickShade(x, y - H);
+        put(img, x, y, pal.stone[Math.max(0, up >= CANAL_WALL - 2 || west <= WEST_SHADE ? s - 2 : s - 1)]);
+      } else if (up === CANAL_WALL + 1) {
+        put(img, x, y, pal.canal[ph(x - f * 8, 0, 197) < 0.45 ? 4 : 3]); // เส้นระดับน้ำกระเพื่อม
+      } else {
+        const s = canalWater(x, y, f);
+        const dark = up < 99 || west < 99;
+        put(img, x, y, pal.canal[dark ? Math.max(0, Math.min(s, 2) - 1) : s]);
+      }
+    }
+  return img;
+}
+
 // ---------- น้ำตก (มติน้ำ 2026-12-11: สคริปต์สร้าง ขยับ 4 เฟรม สีตามฤดูจาก ramp น้ำตื้น) ----------
 export const WATERFALL_PARTS = ["top", "body", "foam"] as const;
 /** สายน้ำตก: ทุกคอลัมน์มีเฟสสุ่มของตัวเอง ไหลลง 8 px/เฟรม → 4 เฟรมวนครบ 32 px · ต่อกันได้ทั้งแนวตั้งและแนวนอน */
@@ -282,8 +333,130 @@ export function waterfallTile(pal: GroundPalette, part: (typeof WATERFALL_PARTS)
   return img;
 }
 
+// ---------- หน้าผา / กำแพงหิน / บันได (มติผังเมืองสองระดับ 2026-12-14) ----------
+// วางเลเยอร์ทับพื้น (มีส่วนโปร่ง): แถวบนสุด = top → body ×n → base · ปลายซ้าย/ขวาใช้ l/r · edge-* = ขอบลานบนด้านที่ไม่เห็นผนัง
+export const LEVEL_KINDS = ["cliff", "wall"] as const;
+export type LevelKind = (typeof LEVEL_KINDS)[number];
+export const FACE_ROWS = ["top", "body", "base"] as const;
+export const FACE_COLS = ["l", "m", "r"] as const;
+/** in* = มุมเว้า (ลานบนหักมุม) */
+export const EDGE_PARTS = ["n", "w", "e", "nw", "ne", "inw", "ine"] as const;
+type FaceRow = (typeof FACE_ROWS)[number];
+type FaceCol = (typeof FACE_COLS)[number];
+/** ขอบบนของผนัง (ตรงกับสันน้ำตก y=12) และขอบล่าง */
+const LIP_Y = 12, FOOT_Y = 22;
+
+const ROCKS: [number, number][] = [[4, 5], [15, 3], [26, 7], [9, 15], [21, 16], [31, 18], [3, 25], [14, 27], [25, 27]];
+/** ก้อนหิน: แต่ละก้อนเฉดของตัวเอง ขอบบนสว่าง ร่องมืด */
+function rockShade(x: number, y: number): number {
+  const near = (yy: number) => {
+    let d1 = 1e9, d2 = 1e9, id = 0;
+    ROCKS.forEach(([px, py], i) => {
+      let dx = Math.abs(wrap(x, T) - px), dy = Math.abs(wrap(yy, T) - py);
+      dx = Math.min(dx, T - dx); dy = Math.min(dy, T - dy);
+      const d = Math.hypot(dx, dy * 1.25);
+      if (d < d1) { d2 = d1; d1 = d; id = i; } else if (d < d2) d2 = d;
+    });
+    return { id, crack: d2 - d1 < 1.5 };
+  };
+  const c = near(y);
+  if (c.crack) return 0;
+  if (near(y - 1).crack) return 4;
+  if (near(y + 1).crack || near(y + 2).crack) return 1;
+  return fbm(x, y, 151) + bayer(x, y) * 0.2 + (hash(c.id, 0, 153) - 0.5) * 0.3 > 0.5 ? 3 : 2;
+}
+/** อิฐหินสกัด: แถวสูง 8 px สลับครึ่งก้อน */
+function brickShade(x: number, y: number): number {
+  const row = Math.floor(wrap(y, T) / 8), ly = wrap(y, 8), sx = wrap(x + (row % 2) * 8, T), lx = sx % 16;
+  if (ly === 7 || lx === 15) return 0;
+  if (ly === 0) return 4;
+  if (ly === 6 || lx === 14) return 1;
+  return hash(Math.floor(sx / 16), row, 161) + (ph(x, y, 163) - 0.5) * 0.35 > 0.5 ? 3 : 2;
+}
+const wobble = (kind: LevelKind, k: number, s: number, amp: number) => (kind === "wall" ? 0 : Math.round((vnoise(k, 0, 8, s) - 0.5) * 2 * amp));
+/** ความหนาขอบข้าง ใช้ร่วมกันทั้งผนังและขอบลานบน → เส้นต่อกัน */
+const sideInset = (kind: LevelKind, y: number) => 2 + wobble(kind, y, 171, 1);
+
+export function faceTile(pal: GroundPalette, kind: LevelKind, row: FaceRow, col: FaceCol): Rgba {
+  const img = blank(T, T);
+  const body = pal[kind === "cliff" ? "rock" : "stone"], lip = kind === "cliff" ? pal.grass : pal.stone;
+  for (let y = 0; y < T; y++)
+    for (let x = 0; x < T; x++) {
+      const inset = sideInset(kind, y);
+      const dl = col === "l" ? x - inset : 99, dr = col === "r" ? T - 1 - x - inset : 99;
+      if (dl < 0 || dr < 0) continue;
+      const top = LIP_Y + wobble(kind, x, 173, 2), foot = FOOT_Y + wobble(kind, x, 175, 2);
+      if (row === "top" && y < top) {
+        // ลานบนโผล่จากเลเยอร์พื้น · วาดแค่สันสว่าง 2 px + ขอบข้าง
+        if (dl < 2 || dr < 2) put(img, x, y, dl === 0 || dr === 0 ? body[0] : lip[4]);
+        else if (y >= top - 2) put(img, x, y, lip[kind === "wall" && y === top - 1 ? 3 : 4]);
+        continue;
+      }
+      if (row === "top" && y < top + 2) { put(img, x, y, lip[y === top ? 1 : 0]); continue; }
+      if (row === "base" && y >= foot) {
+        if (y === foot) put(img, x, y, body[0]); // เท้าผนัง แล้วปล่อยพื้นล่างโผล่
+        continue;
+      }
+      let s = kind === "cliff" ? rockShade(x, y) : brickShade(x, y);
+      if (row === "top" && y < top + 5) s = Math.max(0, s - 1); // เงาใต้สัน
+      if (row === "base" && y > foot - 4) s = Math.max(0, s - 1);
+      if (dl === 0 || dr === 0) s = 0;
+      else if (dl === 1) s = Math.min(4, s + 1);
+      else if (dr <= 2) s = Math.max(0, s - 1);
+      put(img, x, y, body[s]);
+    }
+  return img;
+}
+
+/** ขอบลานบนด้านเหนือ/ข้าง: เส้นเข้ม 1 px + สันสว่าง 1 px (วางทับพื้นของลานบน) */
+export function levelEdgeTile(pal: GroundPalette, kind: LevelKind, part: (typeof EDGE_PARTS)[number]): Rgba {
+  const img = blank(T, T);
+  const dark = pal[kind === "cliff" ? "rock" : "stone"][0], light = (kind === "cliff" ? pal.grass : pal.stone)[4];
+  for (let y = 0; y < T; y++)
+    for (let x = 0; x < T; x++) {
+      const ix = sideInset(kind, y), iy = sideInset(kind, x);
+      const dw = x - ix, de = T - 1 - x - ix, dn = y - iy;
+      let d = 99;
+      if (part === "n") d = dn;
+      else if (part === "w") d = dw;
+      else if (part === "e") d = de;
+      else if (part === "nw") d = Math.min(dn, dw);
+      else if (part === "ne") d = Math.min(dn, de);
+      else if (part === "inw") d = Math.max(dn, dw);
+      else d = Math.max(dn, de);
+      if (d === 0) put(img, x, y, dark);
+      else if (d === 1) put(img, x, y, light);
+    }
+  return img;
+}
+
+/** บันไดหินขึ้นทิศเหนือ: ขั้นละ 8 px · l/r มีราวหินข้าง · กว้างได้ไม่จำกัด (m ต่อกัน) */
+export function stairTile(pal: GroundPalette, row: FaceRow, col: FaceCol): Rgba {
+  const img = blank(T, T), r = pal.stone;
+  for (let y = 0; y < T; y++)
+    for (let x = 0; x < T; x++) {
+      const side = col === "l" ? x : col === "r" ? T - 1 - x : 99;
+      const rail = side < 6;
+      if (row === "top" && y < (rail ? LIP_Y - 6 : LIP_Y - 2)) continue;
+      if (row === "base" && y >= (rail ? FOOT_Y + 4 : FOOT_Y + 2)) continue;
+      let s: number;
+      if (rail) {
+        s = side === 0 || side === 5 ? 0 : side === 1 ? 4 : 3;
+        if ((row === "top" && y === LIP_Y - 6) || (row === "base" && y === FOOT_Y + 3)) s = 0;
+        else if (wrap(y, 16) === 15) s = 1;
+      } else {
+        const k = wrap(y, 8); // 0–4 ลูกนอน (สว่าง) · 5–7 ลูกตั้ง (เงา)
+        s = k <= 3 ? (ph(x, y, 181) < 0.12 ? 3 : 4) : k === 4 ? 3 : k === 7 ? 0 : 1;
+        if (side === 6 && k <= 4) s = 2; // เงาราว
+        if (row === "base" && y === FOOT_Y + 1) s = 0;
+      }
+      put(img, x, y, r[s]);
+    }
+  return img;
+}
+
 // ---------- tileset ----------
-export type TileInfo = { name: string; img: Rgba; wang?: [Terrain, Terrain, Terrain, Terrain]; anim?: number[]; probability?: number };
+export type TileInfo = { name: string; img: Rgba; wang?: [Terrain, Terrain, Terrain, Terrain]; anim?: number[]; probability?: number; /** ชุดคลอง: มุมที่เป็นบก = 1 */ canal?: Corners };
 
 /** 16 แบบมุม ตัด 0000 / 1111 (= พื้นเดี่ยว) เหลือ 14 */
 export const CORNER_SETS: Corners[] = Array.from({ length: 16 }, (_, i) => [(i >> 3) & 1, (i >> 2) & 1, (i >> 1) & 1, i & 1] as Corners).filter(
@@ -321,6 +494,13 @@ export function buildTileset(pal: GroundPalette): TileInfo[] {
       animated({ name: `${a}/${b}-${c.join("")}`, wang }, (f) => edgeTile(pal, a, b, c, f));
     }
   for (const part of WATERFALL_PARTS) animated({ name: `waterfall-${part}` }, (f) => waterfallTile(pal, part, f));
+  // ---- ต่อท้าย (เพิ่ม 2026-12-14) หน้าผา/กำแพง/บันได ----
+  for (const kind of LEVEL_KINDS) {
+    for (const r of FACE_ROWS) for (const c of FACE_COLS) add({ name: `${kind}-${r}-${c}`, img: faceTile(pal, kind, r, c) });
+    for (const e of EDGE_PARTS) add({ name: `${kind}-edge-${e}`, img: levelEdgeTile(pal, kind, e) });
+  }
+  for (const r of FACE_ROWS) for (const c of FACE_COLS) add({ name: `stairs-${r}-${c}`, img: stairTile(pal, r, c) });
+  for (const c of [[0, 0, 0, 0] as Corners, ...CORNER_SETS]) animated({ name: `canal-${c.join("")}`, canal: c }, (f) => canalTile(pal, c, f));
   return tiles;
 }
 
@@ -378,6 +558,18 @@ export function tsj(tiles: TileInfo[], pal: GroundPalette, image: string) {
         wangtiles: tiles.flatMap((t, tileid) =>
           t.wang ? [{ tileid, wangid: [0, colorId(t.wang[1]), 0, colorId(t.wang[2]), 0, colorId(t.wang[3]), 0, colorId(t.wang[0])] }] : [],
         ),
+      },
+      {
+        // วางบนเลเยอร์ทับพื้น: มุมที่ไม่ใช่คลอง = ว่าง (โปร่ง)
+        name: "canal",
+        type: "corner",
+        tile: -1,
+        colors: [{ name: "canal", color: hex(pal.canal[2]), tile: tiles.findIndex((t) => t.canal?.every((v) => !v)), probability: 1 }],
+        wangtiles: tiles.flatMap((t, tileid) => {
+          if (!t.canal) return [];
+          const w = t.canal.map((v) => (v ? 0 : 1));
+          return [{ tileid, wangid: [0, w[1], 0, w[2], 0, w[3], 0, w[0]] }];
+        }),
       },
     ],
   };

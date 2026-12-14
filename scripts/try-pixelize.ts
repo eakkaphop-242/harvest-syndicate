@@ -103,6 +103,18 @@ for (let p = 0; p < 400 * 200; p++) {
 const packRes = pixelize(pack, { frames: 2, fit: "each" });
 const tanAt = (packRes.sheet.data[(16 * 64 + 48) * 4] ?? 0) - (packRes.sheet.data[(16 * 64 + 48) * 4 + 1] ?? 0);
 check(tanAt > 20, `สีน้ำตาลไม่ถูกเปลี่ยนเป็นเขียว (R−G ช่องซอง = ${tanAt})`);
+// เงาโปร่งแสงบนพื้นบานเย็น (บทเรียน #164/#173): งานกลุ่มต้องตัดทิ้ง · ของสีม่วงที่มีเส้นขอบล้อมต้องอยู่ครบ
+const shade: Rgba = { w: 400, h: 200, data: new Uint8Array(400 * 200 * 4) };
+for (let p = 0; p < 400 * 200; p++) {
+  const x = p % 400, y = (p / 400) | 0;
+  const inside = (m: number) => x >= 100 + m && x < 300 - m && y >= 20 + m && y < 140 - m;
+  shade.data.set(inside(20) ? [200, 40, 190, 255] : inside(0) ? [40, 60, 30, 255] : x >= 90 && x < 310 && y >= 140 && y < 170 ? [176, 0, 176, 255] : [255, 0, 255, 255], p * 4);
+}
+const pinkRows = (r: Rgba) => Array.from({ length: r.h }, (_, y) => y).filter((y) => Array.from({ length: r.w }, (_, x) => (y * r.w + x) * 4).some((i) => r.data[i + 3] === 255 && r.data[i]! - r.data[i + 1]! > 80));
+const cut = pixelize(shade, { frames: 1, dropShadow: true }).sheet;
+check(!pinkRows(cut).includes(31), "เงาบานเย็นใต้ของถูกตัด (dropShadow)");
+check(pinkRows(cut).length > 5, "ของสีม่วงที่มีเส้นขอบล้อมไม่โดนตัด");
+check(pinkRows(pixelize(shade, { frames: 1 }).sheet).includes(31), "ผัก (ไม่เปิด dropShadow) ได้ผลเหมือนเดิม");
 for (const w of res.warnings) console.log(`⚠️  ${w}`);
 console.log(`\n${pass}/${pass + fail} ผ่าน · ดูภาพ: art/inbox/try-pixelized-preview.png`);
 process.exit(fail ? 1 : 0);

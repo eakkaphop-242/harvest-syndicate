@@ -98,6 +98,39 @@ export function props(pal: GroundPalette): Record<string, Rgba> {
   const crates = blank(58, 48); for (const [x, y] of [[2, 20], [30, 20], [15, 0]] as const) { box(crates, x, y, 27, 27, wood[0]!, wood[2]!, wood[4]!); rect(crates, x + 4, y + 4, 19, 3, wood[3]!); rect(crates, x + 4, y + 18, 19, 3, wood[3]!); for (let i = 0; i < 12; i++) rect(crates, x + 7 + i, y + 7 + i, 2, 1, wood[1]!); } out.crates = crates;
   const boat = blank(60, 110); for (let y = 0; y < 110; y++) { const t = y / 109, w = Math.round(28 * Math.min(1, Math.sin(Math.min(1, t * 1.6) * Math.PI / 2) ** 0.8) * (t > 0.9 ? 1 - (t - 0.9) * 2 : 1)); for (let x = 30 - w; x < 30 + w; x++) { const e = Math.min(x - 30 + w, 29 + w - x); px(boat, x, y, e < 1 || y === 109 ? INK : e < 5 ? wood[4]! : e < 7 ? wood[0]! : wood[y % 12 < 1 ? 0 : 2]!); } } for (const y of [40, 74]) box(boat, 8, y, 44, 9, wood[0]!, wood[3]!, wood[4]!); out.boat = boat;
   const stall = blank(100, 92); for (const x of [6, 90]) box(stall, x, 24, 5, 68, wood[0]!, wood[3]!); box(stall, 4, 62, 92, 26, wood[0]!, wood[2]!, wood[4]!); for (let x = 2; x < 98; x++) { const c: Rgb = Math.floor((x - 2) / 12) % 2 ? [236, 226, 204] : [170, 70, 62]; for (let y = 8; y < 36 + (((x - 2) % 12) > 1 && ((x - 2) % 12) < 10 ? 4 : 0); y++) px(stall, x, y, y === 8 || x === 2 || x === 97 ? INK : y > 32 ? mix(c, INK, 0.25) : c); } out["stall-empty"] = stall;
+  // ---- ดอย / น้ำพุร้อน / ชายหาด ----
+  const rockR: Rgb[] = pal.rock!;
+  for (let k = 0; k < 2; k++) {
+    const p = blank(56, 104); // สน
+    box(p, 24, 84, 8, 18, wood[0]!, wood[1]!);
+    foliage(p, [[28, 16, 9], [28, 28, 14], [28, 42, 18], [28, 58, 22], [28, 72, 25]].map(([x, y, r]) => [x!, y!, r! - k * 2]), leaf(pal, 0).map((c) => mix(c, [26, 58, 66], 0.35)), 121 + k);
+    out[`pine-${k}`] = p;
+    const r = blank(60, 42);
+    foliage(r, k ? [[20, 24, 16], [40, 27, 14], [30, 16, 13]] : [[30, 24, 17], [14, 31, 10]], rockR, 131 + k);
+    out[`rock-${k}`] = r;
+    const c = blank(92, 112); // มะพร้าว เอนซ้าย/ขวา
+    for (let y = 30; y < 110; y++) { const x = Math.round(46 + (k ? 1 : -1) * Math.sin((110 - y) / 80) * 14); rect(c, x - 4, y, 8, 1, wood[0]!); rect(c, x - 3, y, 6, 1, y % 7 === 0 ? wood[1]! : wood[3]!); }
+    const hx = 46 + (k ? 1 : -1) * 12, lf = leaf(pal, 2);
+    for (const [ax, ay] of [[-38, 8], [-30, -14], [-8, -24], [14, -23], [32, -10], [38, 10], [-20, 26], [22, 26]] as const)
+      for (let t = 0; t <= 40; t++) { const u = t / 40, x = hx + ax * u, y = 30 + ay * u + u * u * 12, w = Math.round(6 * Math.sin(Math.PI * Math.min(1, u * 0.9 + 0.12))); for (let d = -w; d <= w; d++) px(c, Math.round(x), Math.round(y + d), Math.abs(d) === w ? lf[0]! : d < 0 ? lf[4]! : lf[2]!); }
+    for (const dx of [-5, 1, 6]) box(c, hx + dx - 3, 31, 7, 7, INK, wood[2]!);
+    out[`palm-${k}`] = c;
+  }
+  const on = blank(212, 150), HOT: Rgb[] = [[56, 128, 136], [84, 168, 170], [116, 198, 192], [160, 222, 210], [222, 246, 236]]; // บ่อน้ำพุร้อนล้อมหิน + ไอน้ำ
+  for (let y = 40; y < 150; y++) for (let x = 0; x < 212; x++) { const d = Math.hypot((x - 106) / 88, (y - 92) / 42) + (rnd(x >> 3, y >> 3, 141) - 0.5) * 0.05; if (d < 1) px(on, x, y, HOT[d > 0.93 ? 0 : rnd(x >> 2, y, 142) > 0.93 ? 4 : rnd(x >> 3, y >> 2, 143) > 0.55 ? 2 : d > 0.7 ? 1 : 3]!); }
+  const ringR: [number, number, number][] = []; for (let a = 0; a < 24; a++) { const t = (a / 24) * Math.PI * 2; if (a >= 5 && a <= 7) continue; ringR.push([106 + Math.cos(t) * 93, 92 + Math.sin(t) * 45, 9 + rnd(a, 1, 144) * 5]); }
+  ringR.sort((a, b) => a[1] - b[1]).forEach((r, i) => foliage(on, [r], rockR, 150 + i));
+  for (let i = 0; i < 9; i++) { const cx = 40 + i * 16, cy = 34 + ((i * 29) % 44); for (let y = -22; y < 16; y++) { const x = Math.round(cx + Math.sin(y / 6 + i) * 4), w = 3 + ((y + 22) % 9 < 5 ? 2 : 0); for (let d = -w; d <= w; d++) if ((x + d + cy + y) % 2 === 0) px(on, x + d, cy + y, [240, 248, 250]); } }
+  out.onsen = on;
+  const mine = blank(84, 84);
+  for (let y = 0; y < 84; y++) for (let x = 0; x < 84; x++) if (Math.hypot((x - 42) / 30, (y - 84) / 64) < 1) px(mine, x, y, [26, 20, 26]);
+  for (const x of [6, 68]) { box(mine, x, 16, 10, 68, wood[0]!, wood[2]!); rect(mine, x + 1, 17, 3, 66, wood[4]!); }
+  box(mine, 0, 8, 84, 12, wood[0]!, wood[3]!, wood[4]!); for (const y of [62, 70, 78]) rect(mine, 26, y, 32, 3, wood[1]!); rect(mine, 30, 56, 3, 28, stone[3]!); rect(mine, 51, 56, 3, 28, stone[3]!);
+  out.mine = mine;
+  const um = blank(88, 84); rect(um, 43, 20, 3, 58, wood[4]!); // ร่มชายหาด + เสื่อ
+  box(um, 50, 62, 34, 18, INK, [232, 196, 120], [248, 226, 166]); rect(um, 50, 68, 34, 3, [206, 92, 84]);
+  for (let y = 4; y < 40; y++) for (let x = 0; x < 88; x++) { const d = Math.hypot((x - 44) / 42, (y - 38) / 33); if (d < 1) px(um, x, y, d > 0.95 || y === 39 ? INK : Math.floor((Math.atan2(38 - y, x - 44) / Math.PI) * 7) % 2 ? [240, 232, 214] : [214, 88, 80]); }
+  out.parasol = um;
   return out;
 }
 export const PROP_T = T;

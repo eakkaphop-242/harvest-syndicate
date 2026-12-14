@@ -26,6 +26,7 @@
 | 17 | [`17-dynamic-market-and-economy-spec.md`](game-design/17-dynamic-market-and-economy-spec.md) | สูตรตลาดผันผวน Bulk Tax Upkeep ฤดู |
 | 18 | [`18-home-and-building-decoration.md`](game-design/18-home-and-building-decoration.md) | ตกแต่งบ้าน/โรงเรือน & ม้า |
 | 25 | [`25-npc-daily-requests-and-dialogue.md`](game-design/25-npc-daily-requests-and-dialogue.md) | คำขอ/เควส NPC รายวัน, รายชื่อ NPC ร่าง, การ์ดเควส 100 ใบ & บทพูด (`F10`) |
+| 29 | [`29-town-map.md`](game-design/29-town-map.md) | **แผนที่เมือง:** ภาพผังทั้งหมด ชิ้นแมพ + พิกัด ทางเดิน ย่านบ้านผู้เล่น ดอย/น้ำพุร้อน/ชายหาด กระดานหน้าซอย วิธีแก้แมพ |
 | **`benchmarks/`** | | **เทียบเกมอ้างอิง** |
 | 02 | [`02-hayday-benchmark.md`](benchmarks/02-hayday-benchmark.md) | Hay Day |
 | 07 | [`07-stardew-benchmark.md`](benchmarks/07-stardew-benchmark.md) | Stardew Valley 1.6 |
@@ -61,7 +62,7 @@ harvest-syndicate/
 ├── docs/                           # ดูสารบัญที่ docs/README.md
 │   ├── README.md                   # สารบัญเอกสารทั้งหมด (หาไฟล์จากเลขได้ที่นี่)
 │   ├── core/                       # ภาพรวม & การตัดสินใจ: 00 Feature Map, 01 Open Questions, 13 Dependency Matrix, 14 Decision Record, 20 Design Review, 21 Build Matrix, 28 สถานะโปรเจกต์ & ประกาศมติ
-│   ├── game-design/                # สเปกระบบเกม: 03, 04, 06, 08, 09, 10, 11, 15, 16, 17, 18
+│   ├── game-design/                # สเปกระบบเกม: 03, 04, 06, 08, 09, 10, 11, 15, 16, 17, 18, 29
 │   ├── benchmarks/                 # เทียบเกมอ้างอิง: 02 Hay Day, 07 Stardew Valley
 │   ├── tech/                       # สถาปัตยกรรม: 12 Tech Stack & Art Pipeline, 19 Tech Foundation (+ มติโครงสร้าง), 26 Architecture Review
 │   ├── references/                 # ไฟล์อ้างอิง: 22 AI Art Prompt Guide (ภาพ AI ใช้เป็น concept/mood เท่านั้น), 23 Gemini Asset Brief Pack (กติกาภาพที่ล็อกแล้ว + บรีฟ/ref ทีละชิ้น → วาดเอง + checklist), 27 ข้อมูลเวลาโต/ราคาพืชจากเกมอื่น

@@ -25,8 +25,8 @@ Vite เสิร์ฟโฟลเดอร์นี้ที่ `/game/...` �
   - **แมปห้องของอาคารในล็อต** มี spawn ชื่อ `entry` และประตูออกใส่ `targetMap = @outside` (`targetSpawn` ใส่ `-`) → ย้ายอาคารแล้วประตูพาออกถูกที่เอง · 1 ห้องต่อ 1 อาคาร
   - ช่องต่อที่เรียงติดกันไปชิ้นเดียวกัน = ทางกว้างทางเดียว เดินคร่อมรอยต่อได้
   - ไฟล์ขึ้นต้น `dev-` โหลดเฉพาะเครื่อง dev
-- **ช่องชุดเมือง** (ต่อท้าย tileset เลข 347 ขึ้นไป): สะพานหิน `bridge-deck-n/m/s` + `bridge-pier` / `bridge-arch-l/m/r` · บันไดข้าง `sidestairs-east/west-1/2-n/m/s/f` (ชื่อทิศ = ทิศที่เดินขึ้น) · ท่าเรือไม้ `jetty-*` · เสาไฟ `lamp-top/base` (วาง `lamp-top` ในเลเยอร์ `Above`) · น้ำตกคลอง `canalfall-*` · ลานปูอิฐขอบโค้ง `plaza-<มุม>` (เลเยอร์ทับพื้น)
-- **ร่างแมปเมืองจริง** `town-civic` / `town-plaza` / `town-docks` / `farm-lane-1` (ย่านบ้านผู้เล่น 16 แปลง) + `town.world` + ห้องเปล่า `interior-*` สร้างจาก `pnpm town:draft` (ยังเป็น `devOnly`) — รันซ้ำ = **ทับไฟล์** เริ่มแก้ใน Tiled แล้วห้ามรันอีก
+- **ช่องชุดเมือง** (ต่อท้าย tileset เลข 347 ขึ้นไป): สะพานหิน `bridge-deck-n/m/s` + `bridge-pier` / `bridge-arch-l/m/r` · บันไดข้าง `sidestairs-east/west-1/2-n/m/s/f` (ชื่อทิศ = ทิศที่เดินขึ้น) · ท่าเรือไม้ `jetty-*` · เสาไฟ `lamp-top/base` (วาง `lamp-top` ในเลเยอร์ `Above`) · น้ำตกคลอง `canalfall-*` · ลานปูอิฐขอบโค้ง `plaza-<มุม>` · ขอบท่าหินติดทะเล `quay-<มุม>` (เลเยอร์ทับพื้น)
+- **ร่างแมปเมืองจริง** `town-civic` / `town-plaza` / `town-docks` / `farm-lane-1` (ย่านบ้านผู้เล่น 16 แปลง) / `mountain` / `beach` + `town.world` (แผนที่ + พิกัด: `docs/game-design/29`) + ห้องเปล่า `interior-*` สร้างจาก `pnpm town:draft` (ยังเป็น `devOnly`) — รันซ้ำ = **ทับไฟล์** เริ่มแก้ใน Tiled แล้วห้ามรันอีก
 - ภายในบ้านผู้เล่นเป็นเขตปลอดขโมย (`docs/game-design/15`) — ใส่ property `safeZone = true` ที่แมปภายในบ้าน
 - การแบ่ง/ขยาย Farm District เคาะแล้วใน `Q3` (ดู `docs/game-design/15`) — เริ่มจาก `farm-district-01` แมปเดียว แล้วค่อยเพิ่มตามจำนวนผู้เล่น
 

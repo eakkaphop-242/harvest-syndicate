@@ -1,1 +1,1 @@
-{"type":"world","onlyShowAdjacentMaps":false,"maps":[{"fileName":"town-civic.tmj","x":0,"y":0},{"fileName":"town-plaza.tmj","x":0,"y":544},{"fileName":"town-docks.tmj","x":0,"y":1792},{"fileName":"farm-lane-1.tmj","x":1664,"y":384}]}
+{"type":"world","onlyShowAdjacentMaps":false,"maps":[{"fileName":"mountain.tmj","x":0,"y":-1408},{"fileName":"beach.tmj","x":-1280,"y":1664},{"fileName":"town-civic.tmj","x":0,"y":0},{"fileName":"town-plaza.tmj","x":0,"y":544},{"fileName":"town-docks.tmj","x":0,"y":1792},{"fileName":"farm-lane-1.tmj","x":1664,"y":384}]}

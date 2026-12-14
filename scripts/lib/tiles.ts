@@ -284,7 +284,10 @@ const COPING = 5, CANAL_WALL = 9, CANAL_SHADE = 5, WEST_SHADE = 3;
  * คลองในเมือง (วางเลเยอร์ทับพื้น ฝั่งบกโปร่ง → ใช้กับพื้นอะไรก็ได้): มุมฉาก แนวตัดกลางช่อง (ต่อข้ามช่องตรงเป๊ะ) · แสงจากบนซ้าย
  * ฝั่งเหนือ: เห็นผนังอิฐลงไปหาน้ำ + เส้นระดับน้ำ + เงาผนังบนน้ำ · ฝั่งตะวันตก: เงาบาง ๆ · ฝั่งใต้/ตะวันออก: เห็นแค่สันหิน
  */
-export function canalTile(pal: GroundPalette, c: Corners, f: number): Rgba {
+/** ขอบท่าหินติดทะเล = ขอบคลองเดิม แต่น้ำเป็นลาย/สีทะเล ต่อกับพื้น `sea` ได้พอดี */
+export const quayTile = (pal: GroundPalette, c: Corners, f: number) => canalTile({ ...pal, canal: pal.sea }, c, f, (x, y) => texture("sea", x, y, 0, f) as number);
+
+export function canalTile(pal: GroundPalette, c: Corners, f: number, waterAt = (x: number, y: number) => canalWater(x, y, f)): Rgba {
   const img = blank(T, T), H = T / 2;
   const land = (x: number, y: number) => c[y < H ? (x < H ? 0 : 1) : x < H ? 3 : 2] === 1;
   const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < T && y < T;
@@ -311,7 +314,7 @@ export function canalTile(pal: GroundPalette, c: Corners, f: number): Rgba {
       } else if (up === CANAL_WALL + 1) {
         put(img, x, y, pal.canal[ph(x - f * 8, 0, 197) < 0.45 ? 4 : 3]); // เส้นระดับน้ำกระเพื่อม
       } else {
-        const s = canalWater(x, y, f);
+        const s = waterAt(x, y);
         const dark = up < 99 || west < 99;
         put(img, x, y, pal.canal[dark ? Math.max(0, Math.min(s, 2) - 1) : s]);
       }
@@ -681,6 +684,7 @@ export function buildTileset(pal: GroundPalette): TileInfo[] {
   for (const l of ["top", "base"] as const) add({ name: `lamp-${l}`, img: lampTile(pal, l) });
   for (const part of WATERFALL_PARTS) animated({ name: `canalfall-${part}` }, (f) => waterfallTile(pal, part, f, "canal"));
   for (const c of [[0, 0, 0, 0] as Corners, ...CORNER_SETS]) add({ name: `plaza-${c.join("")}`, img: plazaTile(pal, c) });
+  for (const c of CORNER_SETS) animated({ name: `quay-${c.join("")}` }, (f) => quayTile(pal, c, f));
   return tiles;
 }
 

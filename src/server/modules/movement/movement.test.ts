@@ -152,7 +152,7 @@ describe("movement (แมป dev)", () => {
     const first = mk(); m.spawn(first);
     type At = { zone: string; x: number; y: number; level?: 0 | 1 };
     const key = (a: At) => `${a.zone}:${Math.round(a.x / 16)}:${Math.round(a.y / 16)}:${a.level ?? 0}`;
-    const seen = new Set([key(first)]), queue: At[] = [{ ...first }], zones = new Set<string>();
+    const seen = new Map<string, At>([[key(first), { ...first }]]), queue: At[] = [{ ...first }], zones = new Set<string>();
     while (queue.length) {
       const at = queue.pop()!;
       zones.add(at.zone);
@@ -160,12 +160,24 @@ describe("movement (แมป dev)", () => {
         const p = { ...mk(), ...at };
         m.setIntent("w", { dx, dy });
         m.tick([["w", p]], 125); // 4 ช่อง/วิ × 0.125 = ครึ่งช่อง
-        if (!seen.has(key(p))) { seen.add(key(p)); queue.push({ zone: p.zone, x: p.x, y: p.y, level: p.level }); }
+        if (!seen.has(key(p))) { const next = { zone: p.zone, x: p.x, y: p.y, level: p.level }; seen.set(key(p), next); queue.push(next); }
       }
     }
-    const rooms = ["town-civic", "town-plaza", "town-docks"].flatMap((z) => [...maps.get(z)!.built.values()].flatMap((b) => (b.door ? [b.door.targetMap] : [])));
-    expect(rooms).toHaveLength(8);
-    expect([...zones].sort()).toEqual(["farm-lane-1", "town-civic", "town-docks", "town-plaza", ...rooms].sort());
+    expect([...zones].filter((z) => !z.startsWith("interior-")).sort()).toEqual(["beach", "farm-lane-1", "mountain", "town-civic", "town-docks", "town-plaza"]);
+    // ประตูแคบกว่าก้าวครึ่งช่อง → จากจุดที่เดินถึงจริงหน้าร้าน ขยับให้ตรงประตูแล้วเดินขึ้น ต้องเข้าห้องได้ครบ
+    const doors = ["town-civic", "town-plaza", "town-docks"].flatMap((z) => [...maps.get(z)!.built.values()].flatMap((b) => (b.door ? [{ z, d: b.door }] : [])));
+    expect(doors).toHaveLength(8);
+    expect(doors.filter(({ z, d }) => {
+      const cx = d.x + d.w / 2;
+      return ![...seen.values()].filter((a) => a.zone === z && (a.level ?? 0) === (d.level ?? 0) && Math.abs(a.x - cx) < 32 && a.y > d.y + d.h && a.y < d.y + 64).some((a) => {
+        const p = { ...mk(), ...a };
+        for (let i = 0; i < 40 && p.zone === z; i++) {
+          m.setIntent("w", Math.abs(p.x - cx) > 3 ? { dx: p.x < cx ? 1 : -1, dy: 0 } : { dx: 0, dy: -1 });
+          m.tick([["w", p]], 25);
+        }
+        return p.zone === d.targetMap;
+      });
+    }).map(({ d }) => d.targetMap)).toEqual([]);
     const reached = (zone: string, tx: number, ty: number, level: number) => [0, 1].some((a) => [0, 1].some((b) => seen.has(`${zone}:${tx * 2 + a}:${ty * 2 + b}:${level}`)));
     expect(reached("town-plaza", 35, 18, 1)).toBe(true); // บนสะพานเหนือน้ำ
     expect(reached("town-plaza", 35, 18, 0)).toBe(false); // ในน้ำ
@@ -173,6 +185,12 @@ describe("movement (แมป dev)", () => {
     expect(reached("town-docks", 21, 15, 0)).toBe(true); // ปลายท่าเรือ
     expect(reached("town-docks", 15, 13, 0)).toBe(false); // ทะเลหน้าท่า
     expect(reached("town-civic", 46, 13, 0)).toBe(true); // ฝั่งพิพิธภัณฑ์ ข้ามสะพานเรียบ
+    expect(reached("mountain", 24, 28, 0)).toBe(true); // ข้างน้ำพุร้อน (ขึ้นบันไดชั้นแรก)
+    expect(reached("mountain", 26, 14, 0)).toBe(true); // จุดชมวิว (บันไดชั้นสอง)
+    expect(reached("mountain", 20, 2, 0)).toBe(false); // เหนือหน้าผาชั้นบนสุด ขึ้นไม่ได้
+    expect(reached("mountain", 47, 38, 0)).toBe(true); // ฝั่งตะวันออกของต้นคลอง ข้ามสะพานตีนดอย
+    expect(reached("beach", 22, 14, 0)).toBe(true); // บนหาด
+    expect(reached("beach", 20, 25, 0)).toBe(false); // ในทะเล
     const farm = maps.get("farm-lane-1")!;
     const homes = [...farm.lots.values()].filter((l) => /^home-\d+$/.test(l.name));
     expect(homes).toHaveLength(16);

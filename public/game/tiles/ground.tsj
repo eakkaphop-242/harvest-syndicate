@@ -4,11 +4,11 @@
  "name": "ground",
  "tilewidth": 32,
  "tileheight": 32,
- "tilecount": 405,
+ "tilecount": 461,
  "columns": 16,
  "image": "ground.png",
  "imagewidth": 512,
- "imageheight": 832,
+ "imageheight": 928,
  "margin": 0,
  "spacing": 0,
  "tiles": [
@@ -5237,6 +5237,818 @@
      "name": "name",
      "type": "string",
      "value": "plaza-1110"
+    }
+   ]
+  },
+  {
+   "id": 405,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-0001"
+    }
+   ],
+   "animation": [
+    {
+     "tileid": 405,
+     "duration": 250
+    },
+    {
+     "tileid": 406,
+     "duration": 250
+    },
+    {
+     "tileid": 407,
+     "duration": 250
+    },
+    {
+     "tileid": 408,
+     "duration": 250
+    }
+   ]
+  },
+  {
+   "id": 406,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-0001@1"
+    }
+   ]
+  },
+  {
+   "id": 407,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-0001@2"
+    }
+   ]
+  },
+  {
+   "id": 408,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-0001@3"
+    }
+   ]
+  },
+  {
+   "id": 409,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-0010"
+    }
+   ],
+   "animation": [
+    {
+     "tileid": 409,
+     "duration": 250
+    },
+    {
+     "tileid": 410,
+     "duration": 250
+    },
+    {
+     "tileid": 411,
+     "duration": 250
+    },
+    {
+     "tileid": 412,
+     "duration": 250
+    }
+   ]
+  },
+  {
+   "id": 410,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-0010@1"
+    }
+   ]
+  },
+  {
+   "id": 411,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-0010@2"
+    }
+   ]
+  },
+  {
+   "id": 412,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-0010@3"
+    }
+   ]
+  },
+  {
+   "id": 413,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-0011"
+    }
+   ],
+   "animation": [
+    {
+     "tileid": 413,
+     "duration": 250
+    },
+    {
+     "tileid": 414,
+     "duration": 250
+    },
+    {
+     "tileid": 415,
+     "duration": 250
+    },
+    {
+     "tileid": 416,
+     "duration": 250
+    }
+   ]
+  },
+  {
+   "id": 414,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-0011@1"
+    }
+   ]
+  },
+  {
+   "id": 415,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-0011@2"
+    }
+   ]
+  },
+  {
+   "id": 416,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-0011@3"
+    }
+   ]
+  },
+  {
+   "id": 417,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-0100"
+    }
+   ],
+   "animation": [
+    {
+     "tileid": 417,
+     "duration": 250
+    },
+    {
+     "tileid": 418,
+     "duration": 250
+    },
+    {
+     "tileid": 419,
+     "duration": 250
+    },
+    {
+     "tileid": 420,
+     "duration": 250
+    }
+   ]
+  },
+  {
+   "id": 418,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-0100@1"
+    }
+   ]
+  },
+  {
+   "id": 419,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-0100@2"
+    }
+   ]
+  },
+  {
+   "id": 420,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-0100@3"
+    }
+   ]
+  },
+  {
+   "id": 421,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-0101"
+    }
+   ],
+   "animation": [
+    {
+     "tileid": 421,
+     "duration": 250
+    },
+    {
+     "tileid": 422,
+     "duration": 250
+    },
+    {
+     "tileid": 423,
+     "duration": 250
+    },
+    {
+     "tileid": 424,
+     "duration": 250
+    }
+   ]
+  },
+  {
+   "id": 422,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-0101@1"
+    }
+   ]
+  },
+  {
+   "id": 423,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-0101@2"
+    }
+   ]
+  },
+  {
+   "id": 424,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-0101@3"
+    }
+   ]
+  },
+  {
+   "id": 425,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-0110"
+    }
+   ],
+   "animation": [
+    {
+     "tileid": 425,
+     "duration": 250
+    },
+    {
+     "tileid": 426,
+     "duration": 250
+    },
+    {
+     "tileid": 427,
+     "duration": 250
+    },
+    {
+     "tileid": 428,
+     "duration": 250
+    }
+   ]
+  },
+  {
+   "id": 426,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-0110@1"
+    }
+   ]
+  },
+  {
+   "id": 427,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-0110@2"
+    }
+   ]
+  },
+  {
+   "id": 428,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-0110@3"
+    }
+   ]
+  },
+  {
+   "id": 429,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-0111"
+    }
+   ],
+   "animation": [
+    {
+     "tileid": 429,
+     "duration": 250
+    },
+    {
+     "tileid": 430,
+     "duration": 250
+    },
+    {
+     "tileid": 431,
+     "duration": 250
+    },
+    {
+     "tileid": 432,
+     "duration": 250
+    }
+   ]
+  },
+  {
+   "id": 430,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-0111@1"
+    }
+   ]
+  },
+  {
+   "id": 431,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-0111@2"
+    }
+   ]
+  },
+  {
+   "id": 432,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-0111@3"
+    }
+   ]
+  },
+  {
+   "id": 433,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-1000"
+    }
+   ],
+   "animation": [
+    {
+     "tileid": 433,
+     "duration": 250
+    },
+    {
+     "tileid": 434,
+     "duration": 250
+    },
+    {
+     "tileid": 435,
+     "duration": 250
+    },
+    {
+     "tileid": 436,
+     "duration": 250
+    }
+   ]
+  },
+  {
+   "id": 434,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-1000@1"
+    }
+   ]
+  },
+  {
+   "id": 435,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-1000@2"
+    }
+   ]
+  },
+  {
+   "id": 436,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-1000@3"
+    }
+   ]
+  },
+  {
+   "id": 437,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-1001"
+    }
+   ],
+   "animation": [
+    {
+     "tileid": 437,
+     "duration": 250
+    },
+    {
+     "tileid": 438,
+     "duration": 250
+    },
+    {
+     "tileid": 439,
+     "duration": 250
+    },
+    {
+     "tileid": 440,
+     "duration": 250
+    }
+   ]
+  },
+  {
+   "id": 438,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-1001@1"
+    }
+   ]
+  },
+  {
+   "id": 439,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-1001@2"
+    }
+   ]
+  },
+  {
+   "id": 440,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-1001@3"
+    }
+   ]
+  },
+  {
+   "id": 441,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-1010"
+    }
+   ],
+   "animation": [
+    {
+     "tileid": 441,
+     "duration": 250
+    },
+    {
+     "tileid": 442,
+     "duration": 250
+    },
+    {
+     "tileid": 443,
+     "duration": 250
+    },
+    {
+     "tileid": 444,
+     "duration": 250
+    }
+   ]
+  },
+  {
+   "id": 442,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-1010@1"
+    }
+   ]
+  },
+  {
+   "id": 443,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-1010@2"
+    }
+   ]
+  },
+  {
+   "id": 444,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-1010@3"
+    }
+   ]
+  },
+  {
+   "id": 445,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-1011"
+    }
+   ],
+   "animation": [
+    {
+     "tileid": 445,
+     "duration": 250
+    },
+    {
+     "tileid": 446,
+     "duration": 250
+    },
+    {
+     "tileid": 447,
+     "duration": 250
+    },
+    {
+     "tileid": 448,
+     "duration": 250
+    }
+   ]
+  },
+  {
+   "id": 446,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-1011@1"
+    }
+   ]
+  },
+  {
+   "id": 447,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-1011@2"
+    }
+   ]
+  },
+  {
+   "id": 448,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-1011@3"
+    }
+   ]
+  },
+  {
+   "id": 449,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-1100"
+    }
+   ],
+   "animation": [
+    {
+     "tileid": 449,
+     "duration": 250
+    },
+    {
+     "tileid": 450,
+     "duration": 250
+    },
+    {
+     "tileid": 451,
+     "duration": 250
+    },
+    {
+     "tileid": 452,
+     "duration": 250
+    }
+   ]
+  },
+  {
+   "id": 450,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-1100@1"
+    }
+   ]
+  },
+  {
+   "id": 451,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-1100@2"
+    }
+   ]
+  },
+  {
+   "id": 452,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-1100@3"
+    }
+   ]
+  },
+  {
+   "id": 453,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-1101"
+    }
+   ],
+   "animation": [
+    {
+     "tileid": 453,
+     "duration": 250
+    },
+    {
+     "tileid": 454,
+     "duration": 250
+    },
+    {
+     "tileid": 455,
+     "duration": 250
+    },
+    {
+     "tileid": 456,
+     "duration": 250
+    }
+   ]
+  },
+  {
+   "id": 454,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-1101@1"
+    }
+   ]
+  },
+  {
+   "id": 455,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-1101@2"
+    }
+   ]
+  },
+  {
+   "id": 456,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-1101@3"
+    }
+   ]
+  },
+  {
+   "id": 457,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-1110"
+    }
+   ],
+   "animation": [
+    {
+     "tileid": 457,
+     "duration": 250
+    },
+    {
+     "tileid": 458,
+     "duration": 250
+    },
+    {
+     "tileid": 459,
+     "duration": 250
+    },
+    {
+     "tileid": 460,
+     "duration": 250
+    }
+   ]
+  },
+  {
+   "id": 458,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-1110@1"
+    }
+   ]
+  },
+  {
+   "id": 459,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-1110@2"
+    }
+   ]
+  },
+  {
+   "id": 460,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "quay-1110@3"
     }
    ]
   }

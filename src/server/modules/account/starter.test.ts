@@ -80,6 +80,12 @@ describe("ชุดเริ่มต้น (#78)", () => {
     const r = await call(t, "GET", "/character");
     expect(r.character).toMatchObject({ name: "ชาวนาเอ", cash: 50, plots: [{ zone: "dev-sandbox", plot: "1" }] });
     expect(r.character.backpack).toHaveLength(6);
+    expect(r.character.backpack[0]).toMatchObject({ itemId: "tool.hoe.wood", star: null, freshness: "fresh" });
+    // ดาวที่ส่งให้ client = หลังคิดความสดแล้ว (#53)
+    const [me] = await db.select().from(players).where(eq(players.name, "ชาวนาเอ"));
+    const [x] = await db.insert(inventoryItems).values({ playerId: me!.id, container: "backpack", slot: 9, itemId: "crop.spring.fast", qty: 1, star: 4, agedSeconds: 30 * 3600 }).returning();
+    expect((await call(t, "GET", "/character")).character.backpack.at(-1)).toMatchObject({ slot: 9, star: 3, freshness: "downgraded" });
+    await db.delete(inventoryItems).where(eq(inventoryItems.id, x!.id));
     expect((await call(await login("no-char"), "GET", "/character")).code).toBe("account.no_character");
   });
 

@@ -8,7 +8,7 @@ const mk = () => ({ zone: "", x: 0, y: 0, facing: "down" as const, moving: false
 
 describe("movement (แมป dev)", () => {
   it("โหลดแมป dev + production ไม่โหลดแมป dev", () => {
-    expect([...maps.keys()]).toEqual(["dev-bridge", "dev-house", "dev-room", "dev-sandbox", "dev-town-civic", "dev-town-plaza"]);
+    expect([...maps.keys()]).toEqual(expect.arrayContaining(["dev-bridge", "dev-house", "dev-room", "dev-sandbox", "dev-town-civic", "dev-town-plaza"]));
     expect(loadMaps().size).toBe(0);
   });
 
@@ -144,6 +144,35 @@ describe("movement (แมป dev)", () => {
       go(0, -1, () => false, 40);
       expect(p.y).toBeLessThan(4 * 32);
     });
+  });
+
+  it("ร่างเมืองจริง: จากจัตุรัสเดินถึงทุกร้าน ทุกย่าน ทั้งบนและใต้สะพาน", () => {
+    // ไล่เดินทีละครึ่งช่องจากจุดเกิดด้วยระบบเดินจริง (ชน/ชั้น/ช่องต่อ/ประตู) จนไม่มีที่ใหม่
+    const m = createMovement(maps, P, { zone: "town-plaza", spawn: "start" });
+    const first = mk(); m.spawn(first);
+    type At = { zone: string; x: number; y: number; level?: 0 | 1 };
+    const key = (a: At) => `${a.zone}:${Math.round(a.x / 16)}:${Math.round(a.y / 16)}:${a.level ?? 0}`;
+    const seen = new Set([key(first)]), queue: At[] = [{ ...first }], zones = new Set<string>();
+    while (queue.length) {
+      const at = queue.pop()!;
+      zones.add(at.zone);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const p = { ...mk(), ...at };
+        m.setIntent("w", { dx, dy });
+        m.tick([["w", p]], 125); // 4 ช่อง/วิ × 0.125 = ครึ่งช่อง
+        if (!seen.has(key(p))) { seen.add(key(p)); queue.push({ zone: p.zone, x: p.x, y: p.y, level: p.level }); }
+      }
+    }
+    const rooms = ["town-civic", "town-plaza", "town-docks"].flatMap((z) => [...maps.get(z)!.built.values()].flatMap((b) => (b.door ? [b.door.targetMap] : [])));
+    expect(rooms).toHaveLength(8);
+    expect([...zones].sort()).toEqual(["town-civic", "town-docks", "town-plaza", ...rooms].sort());
+    const reached = (zone: string, tx: number, ty: number, level: number) => [0, 1].some((a) => [0, 1].some((b) => seen.has(`${zone}:${tx * 2 + a}:${ty * 2 + b}:${level}`)));
+    expect(reached("town-plaza", 32, 14, 1)).toBe(true); // บนสะพานเหนือน้ำ
+    expect(reached("town-plaza", 32, 14, 0)).toBe(false); // ในน้ำ
+    for (const x of [28, 36]) expect(reached("town-plaza", x, 15, 0)).toBe(true); // ลอดใต้สะพานสองฝั่ง
+    expect(reached("town-docks", 21, 15, 0)).toBe(true); // ปลายท่าเรือ
+    expect(reached("town-docks", 15, 13, 0)).toBe(false); // ทะเลหน้าท่า
+    expect(reached("town-civic", 42, 13, 0)).toBe(true); // ฝั่งพิพิธภัณฑ์ ข้ามสะพานเรียบ
   });
 
   it("จุดเกิดไม่มีจริง → error ตอนบูต", () => {

@@ -39,6 +39,7 @@
     "art:sweep": "tsx scripts/art-sweep.ts",
     "try:art-sweep": "tsx scripts/try-art-sweep.ts",
     "tiles": "tsx scripts/tiles.ts",
+    "town:draft": "tsx scripts/town-draft.ts",
     "try:tiles": "tsx scripts/try-tiles.ts",
     "badges": "tsx scripts/badges.ts",
     "try:badges": "tsx scripts/try-badges.ts"

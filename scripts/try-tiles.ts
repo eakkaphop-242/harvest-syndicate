@@ -153,8 +153,8 @@ check("ฤดูหนาวน้ำตกสีเย็นลง (ไม่�
   check("คลองอยู่ใน wangset ของตัวเอง", ts.wangsets[1].name === "canal" && ts.wangsets[1].wangtiles.length === 15);
 }
 
-// 12. ดินใส่ปุ๋ย (#107): อยู่ท้ายสุด · ต่างจากดินพรวนธรรมดาพอให้เห็น · มุมโปร่งเหมือนเดิม · เศษปุ๋ยเหมือนกันทั้งแห้ง/เปียก
-check("ดินใส่ปุ๋ยเป็น 2 ช่องสุดท้าย", tiles.slice(-2).map((t) => t.name).join() === "tilled-fertilized,tilled-wet-fertilized", `เลขช่อง ${tiles.length - 2}, ${tiles.length - 1}`);
+// 12. ดินใส่ปุ๋ย (#107): เลขช่องคงที่ · ต่างจากดินพรวนธรรมดาพอให้เห็น · มุมโปร่งเหมือนเดิม · เศษปุ๋ยเหมือนกันทั้งแห้ง/เปียก
+check("ดินใส่ปุ๋ยเลขช่องคงที่ 345, 346", tiles.slice(345, 347).map((t) => t.name).join() === "tilled-fertilized,tilled-wet-fertilized");
 const changed = (a: string, b: string) => {
   const A = tiles.find((t) => t.name === a)!.img, B = tiles.find((t) => t.name === b)!.img;
   const out: number[] = [];
@@ -165,6 +165,19 @@ const dry = changed("tilled", "tilled-fertilized"), damp = changed("tilled-wet",
 check("ดินใส่ปุ๋ยต่างจากดินพรวน 5–15% ของช่อง", [dry, damp].every((d) => d.length >= T * T * 0.05 && d.length <= T * T * 0.15), `แห้ง ${dry.length} px · เปียก ${damp.length} px`);
 const fz = tiles.find((t) => t.name === "tilled-fertilized")!.img;
 check("ดินใส่ปุ๋ยมุมโปร่ง", fz.data[3] === 0);
+
+// 13. สะพาน/บันไดข้าง/ท่าเรือ/เสาไฟ/น้ำตกคลอง: เริ่มที่ 347 · ช่องโค้งมองทะลุได้ ตอม่อทึบ · บันไดสองทิศเป็นภาพกลับด้าน · น้ำตกคลองขยับ 4 เฟรม
+{
+  const im = (n: string) => tiles.find((t) => t.name === n)!.img;
+  const op = (n: string, x: number, y: number) => im(n).data[(y * T + x) * 4 + 3] > 0;
+  check("ชุดสะพานเริ่มที่ช่อง 347", tiles[347]!.name === "bridge-deck-n");
+  check("โค้งสะพานโปร่ง ตอม่อทึบ", !op("bridge-arch-m", 16, 28) && op("bridge-pier", 16, 20) && op("bridge-arch-m", 16, 2));
+  const a = im("sidestairs-east-1-m"), b = im("sidestairs-west-1-m");
+  let flip = true;
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) if (px(a, x, y) !== px(b, T - 1 - x, y)) flip = false;
+  check("บันไดข้างตะวันออก/ตะวันตกกลับด้านกัน", flip);
+  check("น้ำตกคลองขยับ 4 เฟรม", ["top", "body", "foam"].every((p) => new Set(tiles.find((t) => t.name === `canalfall-${p}`)!.anim!.map((i) => Buffer.from(tiles[i]!.img.data).toString("hex"))).size === FRAMES));
+}
 
 console.log(fail ? `\n${fail} ข้อไม่ผ่าน` : `\nผ่านทั้งหมด · ${tiles.length} ช่อง · พื้น ${TERRAINS.length} ชนิด (${(TERRAINS as readonly Terrain[]).join(", ")}) + ดินพรวน/เปียก/ใส่ปุ๋ย`);
 process.exit(fail ? 1 : 0);

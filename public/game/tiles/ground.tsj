@@ -4,11 +4,11 @@
  "name": "ground",
  "tilewidth": 32,
  "tileheight": 32,
- "tilecount": 347,
+ "tilecount": 390,
  "columns": 16,
  "image": "ground.png",
  "imagewidth": 512,
- "imageheight": 704,
+ "imageheight": 800,
  "margin": 0,
  "spacing": 0,
  "tiles": [
@@ -4603,6 +4603,490 @@
      "name": "name",
      "type": "string",
      "value": "tilled-wet-fertilized"
+    }
+   ]
+  },
+  {
+   "id": 347,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "bridge-deck-n"
+    }
+   ]
+  },
+  {
+   "id": 348,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "bridge-deck-m"
+    }
+   ]
+  },
+  {
+   "id": 349,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "bridge-deck-s"
+    }
+   ]
+  },
+  {
+   "id": 350,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "bridge-pier"
+    }
+   ]
+  },
+  {
+   "id": 351,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "bridge-arch-l"
+    }
+   ]
+  },
+  {
+   "id": 352,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "bridge-arch-m"
+    }
+   ]
+  },
+  {
+   "id": 353,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "bridge-arch-r"
+    }
+   ]
+  },
+  {
+   "id": 354,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "sidestairs-east-1-n"
+    }
+   ]
+  },
+  {
+   "id": 355,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "sidestairs-east-1-m"
+    }
+   ]
+  },
+  {
+   "id": 356,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "sidestairs-east-1-s"
+    }
+   ]
+  },
+  {
+   "id": 357,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "sidestairs-east-1-f"
+    }
+   ]
+  },
+  {
+   "id": 358,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "sidestairs-east-2-n"
+    }
+   ]
+  },
+  {
+   "id": 359,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "sidestairs-east-2-m"
+    }
+   ]
+  },
+  {
+   "id": 360,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "sidestairs-east-2-s"
+    }
+   ]
+  },
+  {
+   "id": 361,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "sidestairs-east-2-f"
+    }
+   ]
+  },
+  {
+   "id": 362,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "sidestairs-west-1-n"
+    }
+   ]
+  },
+  {
+   "id": 363,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "sidestairs-west-1-m"
+    }
+   ]
+  },
+  {
+   "id": 364,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "sidestairs-west-1-s"
+    }
+   ]
+  },
+  {
+   "id": 365,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "sidestairs-west-1-f"
+    }
+   ]
+  },
+  {
+   "id": 366,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "sidestairs-west-2-n"
+    }
+   ]
+  },
+  {
+   "id": 367,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "sidestairs-west-2-m"
+    }
+   ]
+  },
+  {
+   "id": 368,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "sidestairs-west-2-s"
+    }
+   ]
+  },
+  {
+   "id": 369,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "sidestairs-west-2-f"
+    }
+   ]
+  },
+  {
+   "id": 370,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "jetty-body-l"
+    }
+   ]
+  },
+  {
+   "id": 371,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "jetty-body-m"
+    }
+   ]
+  },
+  {
+   "id": 372,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "jetty-body-r"
+    }
+   ]
+  },
+  {
+   "id": 373,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "jetty-end-l"
+    }
+   ]
+  },
+  {
+   "id": 374,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "jetty-end-m"
+    }
+   ]
+  },
+  {
+   "id": 375,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "jetty-end-r"
+    }
+   ]
+  },
+  {
+   "id": 376,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "lamp-top"
+    }
+   ]
+  },
+  {
+   "id": 377,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "lamp-base"
+    }
+   ]
+  },
+  {
+   "id": 378,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "canalfall-top"
+    }
+   ],
+   "animation": [
+    {
+     "tileid": 378,
+     "duration": 250
+    },
+    {
+     "tileid": 379,
+     "duration": 250
+    },
+    {
+     "tileid": 380,
+     "duration": 250
+    },
+    {
+     "tileid": 381,
+     "duration": 250
+    }
+   ]
+  },
+  {
+   "id": 379,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "canalfall-top@1"
+    }
+   ]
+  },
+  {
+   "id": 380,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "canalfall-top@2"
+    }
+   ]
+  },
+  {
+   "id": 381,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "canalfall-top@3"
+    }
+   ]
+  },
+  {
+   "id": 382,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "canalfall-body"
+    }
+   ],
+   "animation": [
+    {
+     "tileid": 382,
+     "duration": 250
+    },
+    {
+     "tileid": 383,
+     "duration": 250
+    },
+    {
+     "tileid": 384,
+     "duration": 250
+    },
+    {
+     "tileid": 385,
+     "duration": 250
+    }
+   ]
+  },
+  {
+   "id": 383,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "canalfall-body@1"
+    }
+   ]
+  },
+  {
+   "id": 384,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "canalfall-body@2"
+    }
+   ]
+  },
+  {
+   "id": 385,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "canalfall-body@3"
+    }
+   ]
+  },
+  {
+   "id": 386,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "canalfall-foam"
+    }
+   ],
+   "animation": [
+    {
+     "tileid": 386,
+     "duration": 250
+    },
+    {
+     "tileid": 387,
+     "duration": 250
+    },
+    {
+     "tileid": 388,
+     "duration": 250
+    },
+    {
+     "tileid": 389,
+     "duration": 250
+    }
+   ]
+  },
+  {
+   "id": 387,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "canalfall-foam@1"
+    }
+   ]
+  },
+  {
+   "id": 388,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "canalfall-foam@2"
+    }
+   ]
+  },
+  {
+   "id": 389,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "canalfall-foam@3"
     }
    ]
   }

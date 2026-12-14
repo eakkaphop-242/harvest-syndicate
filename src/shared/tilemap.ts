@@ -243,7 +243,10 @@ export function crossEdge(map: GameMap, b: Body, i: MoveIntent, p: MoveParams): 
   for (const e of map.edges) {
     if (!e.to || e.level !== (b.level ?? 0)) continue;
     const alongX = e.side === "N" || e.side === "S";
-    if (alongX ? box.x < e.x || box.x + box.w > e.x + e.w : box.y < e.y || box.y + box.h > e.y + e.h) continue;
+    const [from, to] = alongX ? [box.x, box.x + box.w] : [box.y, box.y + box.h];
+    // ช่องต่อที่เรียงติดกันไปชิ้นเดียวกัน = ทางกว้างทางเดียว (คร่อมรอยต่อได้ ไม่สะดุด)
+    const covers = (v: number) => map.edges.some((o) => o.side === e.side && o.level === e.level && o.to?.map === e.to!.map && (alongX ? v >= o.x && v <= o.x + o.w : v >= o.y && v <= o.y + o.h));
+    if (!covers(from) || !covers(to)) continue;
     const out = e.side === "N" ? i.dy < 0 && box.y <= near : e.side === "S" ? i.dy > 0 && box.y + box.h >= map.heightPx - near
       : e.side === "W" ? i.dx < 0 && box.x <= near : i.dx > 0 && box.x + box.w >= map.widthPx - near;
     if (!out) continue;

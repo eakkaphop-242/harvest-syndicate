@@ -1,7 +1,7 @@
 /**
  * ลอง Action ทำฟาร์มฝั่ง server (#76) — `pnpm try:farm`
  * ใช้ DB ในหน่วยความจำ + แมป dev-sandbox (แปลง 1 = ของแดง, แปลง 2 = ของดำ) · จำลองเวลาไปข้างหน้า
- * ⚠️ สคริปต์นี้ใช้กติกา "ตัวแทน" (stand-in-rules.ts) ทั้งชุด ให้ผลคงที่ · ของจริงที่มีแล้ว: ดาว/จำนวนผล → `pnpm try:harvest` · Stamina → `pnpm try:stamina` · การโต → `pnpm try:growth` · กระเป๋า → `pnpm try:backpack` (2 ตัวนี้ใช้ของจริงในสคริปต์นี้ด้วย) · ยังรอ #79
+ * ⚠️ สคริปต์นี้ใช้ Stamina กับดาว/จำนวนผล "ตัวแทน" (stand-in-rules.ts) ให้ผลคงที่ ที่เหลือเป็นกติกาจริง · ของจริง: `pnpm try:stamina` · `pnpm try:harvest`
  *    สิ่งที่ลองได้จริงคือฝั่ง server: ระยะ, สิทธิ์แปลง, คูลดาวน์, ใช้ไอเทม, เขียน DB ใน Tx เดียว, รหัส ack
  */
 import { and, eq } from "drizzle-orm";

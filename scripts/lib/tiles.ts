@@ -52,7 +52,7 @@ export function parseGround(json: GroundJson, season: Season = "spring"): Ground
     });
     if (out[k].length !== 5) throw new Error(`${k} ต้องมี 5 สี (มืด → สว่าง)`);
   }
-  for (const k of [...TERRAINS, "tilled", "wet", "rock", "stone", "canal", "compost"]) if (!out[k]) throw new Error(`ground.json ขาดวัสดุ ${k}`);
+  for (const k of [...TERRAINS, "tilled", "wet", "rock", "stone", "canal", "compost", "wood", "plaza"]) if (!out[k]) throw new Error(`ground.json ขาดวัสดุ ${k}`);
   return out;
 }
 
@@ -284,7 +284,10 @@ const COPING = 5, CANAL_WALL = 9, CANAL_SHADE = 5, WEST_SHADE = 3;
  * คลองในเมือง (วางเลเยอร์ทับพื้น ฝั่งบกโปร่ง → ใช้กับพื้นอะไรก็ได้): มุมฉาก แนวตัดกลางช่อง (ต่อข้ามช่องตรงเป๊ะ) · แสงจากบนซ้าย
  * ฝั่งเหนือ: เห็นผนังอิฐลงไปหาน้ำ + เส้นระดับน้ำ + เงาผนังบนน้ำ · ฝั่งตะวันตก: เงาบาง ๆ · ฝั่งใต้/ตะวันออก: เห็นแค่สันหิน
  */
-export function canalTile(pal: GroundPalette, c: Corners, f: number): Rgba {
+/** ขอบท่าหินติดทะเล = ขอบคลองเดิม แต่น้ำเป็นลาย/สีทะเล ต่อกับพื้น `sea` ได้พอดี */
+export const quayTile = (pal: GroundPalette, c: Corners, f: number) => canalTile({ ...pal, canal: pal.sea }, c, f, (x, y) => texture("sea", x, y, 0, f) as number);
+
+export function canalTile(pal: GroundPalette, c: Corners, f: number, waterAt = (x: number, y: number) => canalWater(x, y, f)): Rgba {
   const img = blank(T, T), H = T / 2;
   const land = (x: number, y: number) => c[y < H ? (x < H ? 0 : 1) : x < H ? 3 : 2] === 1;
   const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < T && y < T;
@@ -311,7 +314,7 @@ export function canalTile(pal: GroundPalette, c: Corners, f: number): Rgba {
       } else if (up === CANAL_WALL + 1) {
         put(img, x, y, pal.canal[ph(x - f * 8, 0, 197) < 0.45 ? 4 : 3]); // เส้นระดับน้ำกระเพื่อม
       } else {
-        const s = canalWater(x, y, f);
+        const s = waterAt(x, y);
         const dark = up < 99 || west < 99;
         put(img, x, y, pal.canal[dark ? Math.max(0, Math.min(s, 2) - 1) : s]);
       }
@@ -330,15 +333,16 @@ function fallShade(x: number, y: number, f: number): number {
   if (phase < 10) return Math.min(4, base + 1);
   return base;
 }
-export function waterfallTile(pal: GroundPalette, part: (typeof WATERFALL_PARTS)[number], f: number): Rgba {
-  const ramp = pal.shallow;
+export function waterfallTile(pal: GroundPalette, part: (typeof WATERFALL_PARTS)[number], f: number, water: "shallow" | "canal" = "shallow"): Rgba {
+  const ramp = pal[water];
+  const flat = (x: number, y: number) => (water === "canal" ? canalWater(x, y, f) : (texture("shallow", x, y, 0, f) as number));
   const img = blank(T, T);
   for (let y = 0; y < T; y++)
     for (let x = 0; x < T; x++) {
       let s = fallShade(x, y, f);
       if (part === "top") {
         // ครึ่งบน: น้ำตื้นไหลเข้าหาขอบ · เส้นสันน้ำสว่าง · ครึ่งล่าง: เริ่มตก
-        if (y < 12) s = (texture("shallow", x, y, 0, f) as number);
+        if (y < 12) s = flat(x, y);
         else if (y < 15) s = 4;
         else if (y === 15) s = 0;
       } else if (part === "foam") {
@@ -348,7 +352,7 @@ export function waterfallTile(pal: GroundPalette, part: (typeof WATERFALL_PARTS)
         const n = fbm(x + f * 8, y - f * 8, 141) + bayer(x, y) * 0.2;
         if (y >= 8 && n > 1 - k * 0.75) s = 4;
         else if (y >= 8 && n > 0.92 - k * 0.6) s = 3;
-        else if (y >= 12) s = texture("shallow", x, y, 0, f) as number;
+        else if (y >= 12) s = flat(x, y);
       }
       put(img, x, y, ramp[s]);
     }
@@ -477,6 +481,151 @@ export function stairTile(pal: GroundPalette, row: FaceRow, col: FaceCol): Rgba 
   return img;
 }
 
+// ---------- สะพานหิน / บันไดข้าง / ท่าเรือไม้ / เสาไฟ (ผังเมืองแบบ A · 2026-12-14) ----------
+export const DECK_PARTS = ["n", "m", "s"] as const;
+export const ARCH_PARTS = ["l", "m", "r"] as const;
+/** ราวสะพาน (px จากขอบบนของแถว n / จากขอบล่างของแถว s) — แมพใช้เป็นแนวชนของชั้น 1 */
+export const PARAPET = { n: 7, s: 9 };
+
+/** ราวหินแถวบน/ล่างของพื้นสะพาน — คืนเฉด หรือ -1 = ไม่ใช่ราว */
+function parapet(part: (typeof DECK_PARTS)[number], y: number): number {
+  if (part === "n" && y < PARAPET.n) return [0, 4, 4, 3, 3, 1, 0][y];
+  const k = y - (T - PARAPET.s);
+  if (part === "s" && k >= 0) return [0, 4, 4, 3, 0, 2, 2, 1, 1][k];
+  return -1;
+}
+/** พื้นสะพานแนวตะวันออก-ตะวันตก: แผ่นหินขวางทางเดิน + ราวเหนือ/ใต้ */
+export function bridgeDeckTile(pal: GroundPalette, part: (typeof DECK_PARTS)[number]): Rgba {
+  const img = blank(T, T);
+  for (let y = 0; y < T; y++)
+    for (let x = 0; x < T; x++) {
+      let s = parapet(part, y);
+      if (s < 0) {
+        s = brickShade(y, x);
+        if (s === 0) s = 1; // ร่องตื้นกว่าผนัง
+        if (part === "n" && y < PARAPET.n + 2) s = Math.max(0, s - 1); // เงาราว
+      } else if (wrap(x, 16) === 15 && s > 1) s--;
+      put(img, x, y, pal.stone[s]);
+    }
+  return img;
+}
+/** ด้านใต้ของสะพาน (แถวถัดจากพื้นสะพาน): pier = ตอม่อทึบ · arch l/m/r = ช่องโค้ง (โปร่ง เห็นน้ำ/ทางลอด มีเงาใต้สะพาน) */
+export function bridgeFaceTile(pal: GroundPalette, part: "pier" | (typeof ARCH_PARTS)[number]): Rgba {
+  const img = blank(T, T), FOOT = 27;
+  for (let y = 0; y < T; y++)
+    for (let x = 0; x < T; x++) {
+      let s = Math.max(0, brickShade(x, y) - (y < 3 ? 1 : 0));
+      if (part !== "pier") {
+        const ax = part === "m" ? 0 : (part === "l" ? T - 0.5 - x : x + 0.5) / 27;
+        const d = Math.hypot(ax, (T - y) / 23);
+        if (d < 1) {
+          const under = y - (T - 23 * Math.sqrt(Math.max(0, 1 - ax * ax)));
+          if (bayer(x, y) + 0.5 > under / 16) put(img, x, y, pal.stone[0]); // เงาใต้โค้ง จางลงเป็นจุด
+          continue;
+        }
+        if (d < 1.06) s = 0;
+        else if (d < 1.3) s = wrap(Math.floor(Math.atan2(T - y, part === "r" ? x : T - x) * 9), 2) ? 3 : 4; // หินโค้ง
+      }
+      if (y > FOOT) continue;
+      if (y === FOOT) s = 0;
+      put(img, x, y, pal.stone[s]);
+    }
+  return img;
+}
+const mirror = (img: Rgba): Rgba => {
+  const out = blank(img.w, img.h);
+  for (let y = 0; y < img.h; y++)
+    for (let x = 0; x < img.w; x++) out.data.set(img.data.subarray((y * img.w + x) * 4, (y * img.w + x) * 4 + 4), (y * img.w + img.w - 1 - x) * 4);
+  return out;
+};
+/**
+ * บันไดข้าง 2 ช่อง ขึ้นสะพาน: `up` = ทิศที่ขึ้น · col 1 = ตีนบันได, 2 = ติดสะพาน · part f = ผนังสามเหลี่ยมใต้บันได (แถวเดียวกับด้านใต้สะพาน)
+ */
+export function sideStairTile(pal: GroundPalette, up: "east" | "west", col: 1 | 2, part: (typeof DECK_PARTS)[number] | "f"): Rgba {
+  const img = blank(T, T);
+  for (let y = 0; y < T; y++)
+    for (let x = 0; x < T; x++) {
+      const X = x + (col - 1) * T, step = Math.floor(X / 8), k = X % 8;
+      let s: number;
+      if (part === "f") {
+        const h = Math.round(((step + 1) * 28) / 8);
+        if (y >= h) continue;
+        s = y === h - 1 || X === 0 ? 0 : k === 0 && y >= h - 4 ? 0 : Math.max(0, brickShade(x, y) - (y < 3 ? 1 : 0));
+      } else {
+        s = parapet(part, y);
+        if (s < 0) {
+          s = k === 0 ? 0 : k === 1 ? 4 : k === 7 ? 2 : ph(x, y, 201) < 0.1 ? 3 : 4;
+          if (k >= 5 && s === 4) s = 3;
+          if (part === "n" && y < PARAPET.n + 2) s = Math.max(0, s - 1);
+        } else if (X < 5) s = X === 0 || X === 4 ? 0 : s; // เสาหัวราว
+      }
+      put(img, x, y, pal.stone[s]);
+    }
+  return up === "east" ? img : mirror(img);
+}
+/** ท่าเรือไม้ยื่นลงน้ำทางใต้: l/m/r × body/end (end = ปลายท่า มีเสาค้ำลงน้ำ) */
+export function jettyTile(pal: GroundPalette, row: "body" | "end", col: FaceCol): Rgba {
+  const img = blank(T, T);
+  for (let y = 0; y < T; y++)
+    for (let x = 0; x < T; x++) {
+      const side = col === "l" ? x : col === "r" ? T - 1 - x : 99;
+      const post = side < 5 && wrap(y, T) >= 12 && wrap(y, T) < 20;
+      const END = 22;
+      if (row === "end" && y >= END) {
+        const leg = (col === "l" && x >= 1 && x < 5) || (col === "r" && x >= T - 5 && x < T - 1) || (col === "m" && x >= 14 && x < 18);
+        if (y < END + 3) put(img, x, y, pal.wood[y === END ? 1 : 0]);
+        else if (leg && y < T - 1) put(img, x, y, pal.wood[y > T - 4 ? 0 : 1]);
+        continue;
+      }
+      let s: number;
+      if (post) s = side === 0 || side === 4 || y === 19 ? 0 : y <= 14 ? 4 : 2;
+      else if (side === 0) s = 0;
+      else {
+        const k = wrap(y, 8), plank = Math.floor(wrap(y, T) / 8), seam = wrap(x + plank * 13, T) === 5;
+        s = k === 7 ? 0 : k === 0 ? 4 : seam ? 1 : ph(Math.floor(x / 5), y, 211) < 0.2 ? 2 : 3;
+      }
+      put(img, x, y, pal.wood[s]);
+    }
+  return img;
+}
+/** เสาไฟเมือง 1×2 ช่อง (แสงจริง client ทำจากเลเยอร์ LightSources) */
+export function lampTile(pal: GroundPalette, part: "top" | "base"): Rgba {
+  const img = blank(T, T), iron = pal.stone;
+  const rect = (x0: number, y0: number, w: number, h: number, c: Rgb) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) put(img, x, y, c); };
+  if (part === "top") {
+    rect(14, 6, 4, 1, iron[0]); rect(12, 7, 8, 2, iron[0]); rect(13, 7, 5, 1, iron[2]);
+    rect(11, 9, 10, 11, iron[0]); rect(12, 10, 8, 9, EXTRA_COLORS[1]); rect(13, 11, 4, 5, EXTRA_COLORS[0]);
+    rect(16, 10, 1, 9, iron[0]); rect(13, 20, 6, 2, iron[0]);
+    rect(15, 22, 3, 10, iron[0]); rect(15, 22, 1, 10, iron[2]);
+  } else {
+    rect(15, 0, 3, 20, iron[0]); rect(15, 0, 1, 20, iron[2]);
+    rect(13, 18, 7, 3, iron[0]); rect(12, 21, 9, 4, iron[0]); rect(13, 19, 4, 1, iron[2]); rect(13, 22, 6, 1, iron[2]);
+  }
+  return img;
+}
+
+/**
+ * ลานปูอิฐของเมือง (เลเยอร์ทับพื้น · ชุดมุม 16 แบบ มุม 1 = นอกลาน) — ขอบหินโค้งตามมุม อิฐก้างปลาสีอุ่นตัดกับทางหินเทา
+ */
+export function plazaTile(pal: GroundPalette, c: Corners): Rgba {
+  const img = blank(T, T);
+  for (let y = 0; y < T; y++)
+    for (let x = 0; x < T; x++) {
+      const u = (x + 0.5) / T, v = (y + 0.5) / T;
+      const out = c[0] * (1 - u) * (1 - v) + c[1] * u * (1 - v) + c[2] * u * v + c[3] * (1 - u) * v;
+      if (out > 0.5) continue;
+      if (out > 0.36) { put(img, x, y, pal.stone[out > 0.47 ? 0 : out > 0.39 ? (wrap(x + y, 16) === 0 ? 1 : 4) : 1]); continue; }
+      // ก้างปลา: ก้อน 8×4 สลับแนว
+      const bx = Math.floor(x / 8), by = Math.floor(y / 8), horiz = (bx + by) % 2 === 0;
+      const lx = wrap(x, 8), ly = wrap(y, 8);
+      const joint = horiz ? ly % 4 === 3 || lx === 7 : lx % 4 === 3 || ly === 7;
+      const brick = horiz ? by * 2 + (ly >> 2) + bx * 9 : bx * 2 + (lx >> 2) + by * 9 + 40;
+      const t = hash(brick, horiz ? bx : by, 221);
+      put(img, x, y, pal.plaza[joint ? 1 : t < 0.22 ? 2 : t > 0.8 ? 4 : 3]);
+    }
+  return img;
+}
+
 // ---------- tileset ----------
 export type TileInfo = { name: string; img: Rgba; wang?: [Terrain, Terrain, Terrain, Terrain]; anim?: number[]; probability?: number; /** ชุดคลอง: มุมที่เป็นบก = 1 */ canal?: Corners };
 
@@ -526,6 +675,16 @@ export function buildTileset(pal: GroundPalette): TileInfo[] {
   // ---- ต่อท้าย (#107) ----
   add({ name: "tilled-fertilized", img: fertilizedTile(pal, false) });
   add({ name: "tilled-wet-fertilized", img: fertilizedTile(pal, true) });
+  // ---- ต่อท้าย (สะพาน/บันไดข้าง/ท่าเรือ/เสาไฟ/น้ำตกคลอง) ----
+  for (const d of DECK_PARTS) add({ name: `bridge-deck-${d}`, img: bridgeDeckTile(pal, d) });
+  for (const a of ["pier", ...ARCH_PARTS] as const) add({ name: a === "pier" ? "bridge-pier" : `bridge-arch-${a}`, img: bridgeFaceTile(pal, a) });
+  for (const up of ["east", "west"] as const)
+    for (const c of [1, 2] as const) for (const d of [...DECK_PARTS, "f"] as const) add({ name: `sidestairs-${up}-${c}-${d}`, img: sideStairTile(pal, up, c, d) });
+  for (const rw of ["body", "end"] as const) for (const c of FACE_COLS) add({ name: `jetty-${rw}-${c}`, img: jettyTile(pal, rw, c) });
+  for (const l of ["top", "base"] as const) add({ name: `lamp-${l}`, img: lampTile(pal, l) });
+  for (const part of WATERFALL_PARTS) animated({ name: `canalfall-${part}` }, (f) => waterfallTile(pal, part, f, "canal"));
+  for (const c of [[0, 0, 0, 0] as Corners, ...CORNER_SETS]) add({ name: `plaza-${c.join("")}`, img: plazaTile(pal, c) });
+  for (const c of CORNER_SETS) animated({ name: `quay-${c.join("")}` }, (f) => quayTile(pal, c, f));
   return tiles;
 }
 

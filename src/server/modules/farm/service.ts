@@ -1,6 +1,8 @@
 import { and, asc, eq } from "drizzle-orm";
 import { BALANCE } from "../../../shared/balance-config.js";
-import { cropItemId, parseCropItem, parseFertilizerItem, type FertilizerKind } from "../../../shared/items.js";
+import { compostFromRotten } from "../../../shared/fertilizer.js";
+import { isRotten } from "../../../shared/inventory.js";
+import { cropItemId, fertilizerItemId, parseCropItem, parseFertilizerItem, type FertilizerKind } from "../../../shared/items.js";
 import { frontTile, plotAt, standingTile, tileSolid, type Facing, type GameMap, type Level, type TileXY } from "../../../shared/tilemap.js";
 import { GameError } from "../../core/errors.js";
 import { farmPlots, farmTiles, inventoryItems, players } from "../../db/schema/index.js";
@@ -35,7 +37,7 @@ export interface FarmDeps {
   rules: FarmRules;
   world: { epoch: number; worldSeed: number };
   rng?: () => number;
-  /** ปุ๋ยที่เปิดใช้แล้ว — Demo มีแค่ compost (#79: manure/fishEmulsion ใส่ type ไว้แต่ยังไม่เปิด) */
+  /** ปุ๋ยที่เปิดใช้แล้ว — Demo มีแค่ compost (manure/fishEmulsion มี type แล้วแต่ยังไม่เปิด) */
   enabledFertilizers?: readonly FertilizerKind[];
   /** ขั้นกระเป๋า — ยังไม่มีที่ซื้ออัปเกรด (ร้านช่าง C6) ทุกคนใช้ขั้น 0 */
   backpackLevel?: (playerId: number) => number;
@@ -110,6 +112,26 @@ export function createFarm(deps: FarmDeps) {
       else await tx.insert(inventoryItems).values({ ...v, playerId, container: "backpack", slot: i, movedAt: new Date(now) });
     }
   }
+
+  /**
+   * ปุ่ม "ทำปุ๋ย" (#79): ผักเน่าในกระเป๋า (ชนิด/ดาวไหนก็ได้) → ปุ๋ยหมัก `bags` ถุง · ไม่เสีย Stamina
+   * ใช้กองเล็กก่อนเพื่อให้ช่องว่าง · ไม่พอ = inventory.not_enough_rotten · ไม่มีที่ใส่ถุงปุ๋ย = farm.backpack_full (ไม่มีอะไรเปลี่ยน)
+   */
+  const makeCompost = (db: Database, playerId: number, bags: number, now: number) => withTx(db, async (tx) => {
+    const rotten = (await backpackRows(tx, playerId))
+      .filter((r) => isRotten({ itemId: r.itemId, star: r.star as Stack["star"], rotten: r.rotten, count: r.qty, agedHours: agedHours(r, now) }))
+      .sort((a, b) => a.qty - b.qty);
+    if (compostFromRotten(rotten.reduce((n, r) => n + r.qty, 0)) < bags) throw new GameError("inventory.not_enough_rotten");
+    let need = bags * BALANCE.crops.fertilizer.compost.rottenPerBag;
+    for (const r of rotten) {
+      if (need <= 0) break;
+      const n = Math.min(need, r.qty);
+      need -= n;
+      if (n === r.qty) await tx.delete(inventoryItems).where(eq(inventoryItems.id, r.id));
+      else await tx.update(inventoryItems).set({ qty: r.qty - n }).where(eq(inventoryItems.id, r.id));
+    }
+    await putInBackpack(tx, playerId, { itemId: fertilizerItemId("compost"), star: null, rotten: false, count: bags, agedHours: 0 }, now);
+  });
 
   // ---------- ดินชุ่ม ----------
   /** ช่วงดินชุ่ม = การรดน้ำแต่ละครั้ง + วันจริงที่ฝน/พายุ/หิมะ (ทั้งวัน · weather_days) */
@@ -290,7 +312,7 @@ export function createFarm(deps: FarmDeps) {
   const assignPlot = (db: Database, playerId: number, zone: string) => withTx(db, (tx) => assignPlotTx(tx, playerId, zone));
 
   return {
-    act, assignPlot, assignPlotTx,
+    act, makeCompost, assignPlot, assignPlotTx,
     /** ใช้ร่วมกับโมดูลอื่น (ขโมย #83) — ทุกตัวต้องเรียกใน Tx */
     harvestTileTx, tileReadyTx, readyCountTx, spendStamina, putInBackpack,
     cooldownLeft,

@@ -9,10 +9,10 @@ import type { Database } from "../../db/types.js";
 import { loadMaps } from "../movement/maps.js";
 import { lastCutoff, REAL_DAY_MS } from "../world/clock.js";
 import { mergeWetIntervals, plotState } from "../../../shared/crop-growth.js";
+import { canFertilize } from "../../../shared/fertilizer.js";
 import { addToBackpack, backpackSlots } from "../../../shared/inventory.js";
 import { rollHarvest } from "../../../shared/crop-harvest.js";
 import { spend } from "../../../shared/stamina.js";
-import { farmRulesWith } from "./rules.js";
 import { createFarm, type FarmAction } from "./service.js";
 import { standInFarmRules } from "./stand-in-rules.js";
 
@@ -330,25 +330,9 @@ describe("แต้มงานผลิต (มติรดน้ำซ้ำ 2
     for (const [x, y] of tiles) await act("harvest", x, y);
     expect(await points()).toBeGreaterThanOrEqual(BALANCE.antiAlt.minStaminaLast24h);
   });
-
-  it("รดน้ำไม่พึ่งกติกาที่ยังไม่ต่อ", async () => {
-    const { farmRulesWith } = await import("./rules.js");
-    const f = createFarm({ maps, rules: farmRulesWith({ spend }), world: { epoch: EPOCH, worldSeed: 1 } });
-    for (const [i, a] of (["till", "water", "water"] as const).entries())
-      await f.act(db, a, { playerId: me, body: facingTo(2, 6), tileX: 2, tileY: 6 }, now + i * 1000);
-    now += 3000;
-    expect(await points()).toBe(T + W);
-  });
 });
 
-describe("กติกายังไม่ merge", () => {
-  it("pendingFarmRules → พังพร้อมบอกว่ารอ issue ไหน (ตัวที่ยังไม่ต่อของจริง)", async () => {
-    const { pendingFarmRules } = await import("./rules.js");
-    const f = createFarm({ maps, rules: pendingFarmRules, world: { epoch: EPOCH, worldSeed: 1 } });
-    await expect(f.act(db, "till", { playerId: me, body: facingTo(2, 6), tileX: 2, tileY: 6 }, now)).rejects.toThrow("กติกาฟาร์ม spend ยังไม่มี");
-    expect(await db.select().from(farmPlots).where(eq(farmPlots.ownerId, me))).toHaveLength(1);
-  });
-
+describe("กติกาชุดจริงของ server", () => {
   it("กติกาชุดที่ server ใช้จริง: พรวน → หว่าน → รด → เก็บเกี่ยว ครบรอบ", async () => {
     const { farmRules } = await import("./index.js");
     const f = createFarm({ maps, rules: farmRules, world: { epoch: EPOCH, worldSeed: 1 }, rng: () => 0.99 });
@@ -362,16 +346,64 @@ describe("กติกายังไม่ merge", () => {
     expect(await backpack()).toEqual([expect.objectContaining({ itemId: "crop.spring.fast", qty: 1, slot: 0 })]);
   });
 
-  it("farmRulesWith({ spend }) → Stamina ใช้ของจริง · ตัวอื่นยังพังพร้อมบอก issue", async () => {
+  it("farmRules ใช้ฟังก์ชันจริงจาก shared ทุกตัว", async () => {
     const { farmRules } = await import("./index.js"); // ตัวที่ getFarm() ใช้จริง
-    expect(farmRules.spend).toBe(spend);
-    expect(farmRules.rollHarvest).toBe(rollHarvest);
-    expect(farmRules.plotState).toBe(plotState);
-    expect(farmRules.addToBackpack).toBe(addToBackpack);
-    expect(farmRules.backpackSlots).toBe(backpackSlots);
-    expect(farmRules.mergeWetIntervals).toBe(mergeWetIntervals);
-    const r = farmRulesWith({ spend });
-    expect(r.spend).toBe(spend);
-    expect(() => r.canFertilize({ tilled: true }, "compost")).toThrow("รอ #79");
+    expect(farmRules).toEqual({ spend, rollHarvest, plotState, mergeWetIntervals, addToBackpack, backpackSlots, canFertilize });
+  });
+});
+
+describe("ปุ๋ย (#79)", () => {
+  const FAST = "crop.spring.fast", PER = BALANCE.crops.fertilizer.compost.rottenPerBag;
+  const put = (slot: number, qty: number, o: Partial<typeof inventoryItems.$inferInsert> = {}) =>
+    db.insert(inventoryItems).values({ playerId: me, container: "backpack", slot, itemId: FAST, star: 1, qty, rotten: true, agedAt: new Date(now), ...o });
+  const make = (bags: number) => code(farm.makeCompost(db, me, bags, now));
+  const bag = async () => (await backpack()).sort((a, b) => a.slot! - b.slot!).map((r) => [r.slot, r.itemId, r.qty]);
+
+  it("ใส่หลังหว่านไม่ได้ ปุ๋ยไม่หาย · เก็บเกี่ยวแล้วรอบใหม่ใส่ได้อีก · ปุ๋ยหมักทำให้สุกเร็วขึ้นจริง", async () => {
+    await put(0, 2, { itemId: "seed.spring.fast", star: null, rotten: false });
+    await put(1, 3, { itemId: "fertilizer.compost", star: null, rotten: false });
+    const feed = (x: number) => code(act("fertilize", x, 6, { itemId: "fertilizer.compost" }));
+    for (const x of [2, 3]) { await act("till", x, 6); await act("water", x, 6); }
+    expect(await feed(2)).toBe("ok");
+    for (const x of [2, 3]) await act("plant", x, 6, { itemId: "seed.spring.fast" });
+    expect(await feed(3)).toBe("farm.invalid_tile");
+    expect(await bag()).toEqual([[1, "fertilizer.compost", 2]]);
+    now += BALANCE.crops.slots.fast.growRealMinutes * MIN * BALANCE.crops.fertilizer.compost.growTimeMultiplier;
+    expect(await code(act("harvest", 3, 6))).toBe("farm.not_ready");
+    expect(await code(act("harvest", 2, 6))).toBe("ok");
+    expect(await feed(2)).toBe("ok");
+  });
+
+  it("ทำปุ๋ย: รวมผักเน่าทุกชนิด/ดาว ใช้กองเล็กก่อน · ไม่เสีย Stamina ไม่ได้แต้มงานผลิต", async () => {
+    await put(0, 5);
+    await put(1, 1, { itemId: "crop.spring.long", star: 4 });
+    await put(2, 9, { rotten: false });
+    expect(await make(2)).toBe("ok");
+    expect(await bag()).toEqual([[0, FAST, 6 - 2 * PER], [1, "fertilizer.compost", 2], [2, FAST, 9]]);
+    expect(await stamina()).toBeNull();
+    expect(await productiveStaminaLast24h(db, me, now)).toBe(0);
+  });
+
+  it("ผักอายุครบเวลาเน่าใช้ได้แม้ยังไม่ติดป้าย · ผักสด/เมล็ดเก่าไม่โดน", async () => {
+    const ROT = BALANCE.spoilage.rotRealHours * H;
+    await put(0, PER, { rotten: false, agedAt: new Date(now - ROT) });
+    await put(1, 9, { rotten: false, agedAt: new Date(now - ROT + 1000) });
+    await put(2, 9, { itemId: "seed.spring.fast", star: null, rotten: false, agedAt: new Date(now - 9 * ROT) });
+    expect(await make(2)).toBe("inventory.not_enough_rotten");
+    expect(await make(1)).toBe("ok");
+    expect(await bag()).toEqual([[0, "fertilizer.compost", 1], [1, FAST, 9], [2, "seed.spring.fast", 9]]);
+  });
+
+  it("ผักเน่าไม่พอ / ไม่มีช่องใส่ถุงปุ๋ย → ไม่มีอะไรเปลี่ยน · ของคนอื่นไม่นับ", async () => {
+    await put(0, PER - 1);
+    await put(0, 30, { playerId: other });
+    expect(await make(1)).toBe("inventory.not_enough_rotten");
+    await db.update(inventoryItems).set({ qty: PER + 1 }).where(eq(inventoryItems.playerId, me));
+    for (let s = 1; s < BALANCE.storage.backpack.startSlots; s++) await put(s, 1, { itemId: "tool.hoe.wood", star: null, rotten: false });
+    const before = await bag();
+    expect(await make(1)).toBe("farm.backpack_full");
+    expect(await bag()).toEqual(before);
+    await db.update(inventoryItems).set({ qty: PER }).where(and(eq(inventoryItems.playerId, me), eq(inventoryItems.slot, 0)));
+    expect(await make(1)).toBe("ok"); // ใช้หมดกอง ช่องว่างพอดี
   });
 });

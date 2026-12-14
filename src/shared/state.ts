@@ -39,4 +39,9 @@ export class TownState extends Schema {
   @type({ map: PlayerState }) players = new MapSchema<PlayerState>();
   /** key = id ของแถว ground_items */
   @type({ map: GroundItemState }) ground = new MapSchema<GroundItemState>();
+  /**
+   * กระดานย่าน + ป้ายหน้าบ้าน: `zone:plot` → ชื่อเจ้าของ ("" = ว่าง) · อ่านเป็นแถวด้วย `boardRows()` (shared/plot-board.ts)
+   * มีแค่ชื่อ — ห้ามเพิ่มสถานะออนไลน์/เวลาเข้าล่าสุด/id ผู้เล่น (มติ 2026-12-14)
+   */
+  @type({ map: "string" }) plots = new MapSchema<string>();
 }

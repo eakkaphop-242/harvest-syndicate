@@ -1,11 +1,13 @@
 import type { PlotInput, PlotState, WetInterval } from "../../../shared/crop-growth.js";
 import type { HarvestRoll, Star } from "../../../shared/crop-harvest.js";
 import type { CropSlot, FertilizerKind } from "../../../shared/items.js";
+import type { Stack } from "../../../shared/inventory.js";
 import type { SpendResult, StaminaAction, StaminaOpts, StaminaState } from "../../../shared/stamina.js";
 
 export type { SpendResult, StaminaAction, StaminaOpts, StaminaState };
 
 export type { HarvestRoll, Star };
+export type { Stack };
 export type { PlotInput, PlotState, WetInterval };
 
 /**
@@ -20,9 +22,7 @@ export type { PlotInput, PlotState, WetInterval };
 // ----- #52 เก็บเกี่ยว (src/shared/crop-harvest.ts — ต่อของจริงแล้ว) -----
 // `Star` / `HarvestRoll` นิยามที่ shared (ดาวของแต่ละผล · สุ่มทีละผล จึงไม่ใช่ `{count, star}` ก้อนเดียว) แล้ว re-export ไว้ด้านบน
 
-// ----- #77 กระเป๋า (src/shared/inventory.ts) -----
-/** ⚠️ สัญญา #77 ให้ star เป็น 1–5 เสมอ แต่เมล็ด/ปุ๋ยไม่มีดาว → ช่องพวกนั้นส่ง star = null (ขอให้ #77 รองรับ null) */
-export interface Stack { itemId: string; star: Star; rotten: boolean; count: number; agedHours: number }
+// ----- #77 กระเป๋า: ของจริงอยู่ที่ src/shared/inventory.ts (type ด้านบน re-export จากที่นั่น) -----
 
 // ----- #79 ปุ๋ย (src/shared/fertilizer.ts) -----
 export type FertilizeCheck = { ok: boolean; code?: "NOT_TILLED" | "ALREADY_FERTILIZED" };
@@ -40,14 +40,14 @@ export interface FarmRules {
   rollHarvest(slot: CropSlot, wateredWholeTime: boolean, fertilizer: FertilizerKind | "none", skillProgress: number, rng: () => number): HarvestRoll;
   /** #77 */
   backpackSlots(level: number): number;
-  addToBackpack(slots: (Stack | null)[], s: Stack, level: number): { slots: (Stack | null)[]; overflow: Stack | null };
+  addToBackpack(slots: readonly (Stack | null)[], s: Stack, level: number): { slots: (Stack | null)[]; overflow: Stack | null };
   /** #79 */
   canFertilize(tile: { tilled: boolean; fertilizer?: FertilizerKind; plantedAtMs?: number }, f: FertilizerKind): FertilizeCheck;
 }
 
-/** กติกาที่ยังรอ PR ของทีม → เลข issue (#75/#51/#52 ต่อของจริงแล้ว จึงไม่อยู่ในนี้) */
-const WAITING: Record<Exclude<keyof FarmRules, "spend" | "rollHarvest" | "mergeWetIntervals" | "plotState">, string> = {
-  backpackSlots: "#77", addToBackpack: "#77", canFertilize: "#79",
+/** กติกาที่ยังรอ PR ของทีม → เลข issue (#75/#51/#52/#77 ต่อของจริงแล้ว จึงไม่อยู่ในนี้) */
+const WAITING: Record<"canFertilize", string> = {
+  canFertilize: "#79",
 };
 
 /**

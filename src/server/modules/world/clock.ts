@@ -23,6 +23,9 @@ export const realDayIndex = (now: number, epoch: number) => Math.floor((now - ep
 export const seasonIndexOfRealDay = (realDay: number) => Math.floor(realDay / monthsPerSeason);
 export const seasonOf = (seasonIndex: number): Season => SEASONS[((seasonIndex % 4) + 4) % 4]!;
 
+/** เวลาสิ้นฤดูของฤดูที่ `at` อยู่ (= เริ่มฤดูถัดไป) */
+export const seasonEndMs = (at: number, epoch: number) => epoch + (seasonIndexOfRealDay(realDayIndex(at, epoch)) + 1) * monthsPerSeason * REAL_DAY_MS;
+
 export interface CalendarInfo {
   worldDay: number;
   /** วันที่ในเดือน 1–48 */

@@ -1,3 +1,4 @@
+import type { PlotInput, PlotState, WetInterval } from "../../../shared/crop-growth.js";
 import type { HarvestRoll, Star } from "../../../shared/crop-harvest.js";
 import type { CropSlot, FertilizerKind } from "../../../shared/items.js";
 import type { SpendResult, StaminaAction, StaminaOpts, StaminaState } from "../../../shared/stamina.js";
@@ -5,6 +6,7 @@ import type { SpendResult, StaminaAction, StaminaOpts, StaminaState } from "../.
 export type { SpendResult, StaminaAction, StaminaOpts, StaminaState };
 
 export type { HarvestRoll, Star };
+export type { PlotInput, PlotState, WetInterval };
 
 /**
  * กติกาทำฟาร์ม = ฟังก์ชันล้วนใน `src/shared/` ที่ทีมทำ (หมวด A) — ฝั่ง server แค่ "ลงมือ" ตามผล
@@ -13,20 +15,7 @@ export type { HarvestRoll, Star };
 
 // ----- #75 Stamina: ของจริงอยู่ที่ src/shared/stamina.ts (type ด้านบน re-export จากที่นั่น) -----
 
-// ----- #51 การโต (src/shared/crop-growth.ts) -----
-export interface WetInterval { fromMs: number; toMs: number }
-export interface PlotInput {
-  slot: CropSlot;
-  plantedAtMs: number;
-  lastHarvestAtMs?: number;
-  wet: WetInterval[];
-  fertilizer?: FertilizerKind;
-}
-/**
- * `wateredWholeTime` เพิ่มตามมติ #117 ข้อ 1 (สัญญา #51 → #52): ไม่มีช่วงดินแห้งหลังรดครั้งแรก ·
- * ผ่อนผันหว่าน→รดครั้งแรก · regrow นับแยกแต่ละรอบเก็บ — กติกานี้อยู่ใน #51 server ไม่คิดเอง
- */
-export interface PlotState { grownMs: number; progress: number; ready: boolean; dry: boolean; wateredWholeTime: boolean }
+// ----- #51 การโต: ของจริงอยู่ที่ src/shared/crop-growth.ts (type ด้านบน re-export จากที่นั่น) -----
 
 // ----- #52 เก็บเกี่ยว (src/shared/crop-harvest.ts — ต่อของจริงแล้ว) -----
 // `Star` / `HarvestRoll` นิยามที่ shared (ดาวของแต่ละผล · สุ่มทีละผล จึงไม่ใช่ `{count, star}` ก้อนเดียว) แล้ว re-export ไว้ด้านบน
@@ -42,7 +31,7 @@ export interface FarmRules {
   /** #75 (`opts.regenBlocked` = หิวหมด — B5 ยังไม่มี ฝั่ง server ยังไม่ส่ง) */
   spend(s: StaminaState, action: StaminaAction, nowMs: number, opts?: StaminaOpts): SpendResult;
   /** #51 */
-  mergeWetIntervals(list: WetInterval[]): WetInterval[];
+  mergeWetIntervals(list: readonly WetInterval[]): WetInterval[];
   plotState(p: PlotInput, nowMs: number): PlotState;
   /**
    * #52 (สัญญาล่าสุด มติ #69 + #71 + #121 ข้อ ก) · `skillProgress` = ความคืบหน้าทักษะปลูก 0..1 (เลเวล ÷ เลเวลสูงสุด · E1 ยังไม่เคาะเลขเลเวล)
@@ -56,9 +45,8 @@ export interface FarmRules {
   canFertilize(tile: { tilled: boolean; fertilizer?: FertilizerKind; plantedAtMs?: number }, f: FertilizerKind): FertilizeCheck;
 }
 
-/** กติกาที่ยังรอ PR ของทีม → เลข issue (#75/#52 ต่อของจริงแล้ว จึงไม่อยู่ในนี้) */
-const WAITING: Record<Exclude<keyof FarmRules, "spend" | "rollHarvest">, string> = {
-  mergeWetIntervals: "#51", plotState: "#51",
+/** กติกาที่ยังรอ PR ของทีม → เลข issue (#75/#51/#52 ต่อของจริงแล้ว จึงไม่อยู่ในนี้) */
+const WAITING: Record<Exclude<keyof FarmRules, "spend" | "rollHarvest" | "mergeWetIntervals" | "plotState">, string> = {
   backpackSlots: "#77", addToBackpack: "#77", canFertilize: "#79",
 };
 

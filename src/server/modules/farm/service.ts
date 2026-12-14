@@ -4,10 +4,10 @@ import { cropItemId, parseCropItem, parseFertilizerItem, type FertilizerKind } f
 import { frontTile, plotAt, standingTile, tileSolid, type Facing, type GameMap, type Level, type TileXY } from "../../../shared/tilemap.js";
 import { GameError } from "../../core/errors.js";
 import { farmPlots, farmTiles, inventoryItems, players } from "../../db/schema/index.js";
-import { recordStaminaSpend } from "../../db/stamina.js";
+import { recordProductiveWork, recordStaminaSpend } from "../../db/stamina.js";
 import { withTx } from "../../db/tx.js";
 import type { Database, Tx } from "../../db/types.js";
-import { REAL_DAY_MS, realDayIndex } from "../world/clock.js";
+import { calendar, seasonEndMs, REAL_DAY_MS, realDayIndex } from "../world/clock.js";
 import { ensureWeather } from "../world/service.js";
 import type { FarmRules, PlotInput, Stack, StaminaAction, WetInterval } from "./rules.js";
 
@@ -58,7 +58,7 @@ export function createFarm(deps: FarmDeps) {
   const cooldownMs = BALANCE.actions.cooldownSeconds * 1000;
 
   // ---------- Stamina ----------
-  async function spendStamina(tx: Tx, playerId: number, action: StaminaAction, now: number) {
+  async function spendStamina(tx: Tx, playerId: number, action: StaminaAction, now: number, o: { wasted?: boolean } = {}) {
     const [p] = await tx.select({ stamina: players.stamina, at: players.staminaAt }).from(players).where(eq(players.id, playerId)).for("update");
     if (!p) fail("not_allowed");
     const state = p!.stamina == null || !p!.at ? { value: BALANCE.stamina.max, updatedAtMs: now } : { value: p!.stamina, updatedAtMs: p!.at.getTime() };
@@ -67,7 +67,7 @@ export function createFarm(deps: FarmDeps) {
     else {
       await tx.update(players).set({ stamina: r.next.value, staminaAt: new Date(r.next.updatedAtMs) }).where(eq(players.id, playerId));
       // ประวัติการใช้ (ใคร/ทำอะไร/เท่าไร/เมื่อไร) ใน Tx เดียวกัน — #132 นับย้อน 24 ชม.จากตารางนี้
-      await recordStaminaSpend(tx, { playerId, action, amount: BALANCE.stamina.cost[action], at: new Date(now) });
+      await recordStaminaSpend(tx, { playerId, action, amount: BALANCE.stamina.cost[action], at: new Date(now), wasted: o.wasted });
     }
   }
 
@@ -111,15 +111,20 @@ export function createFarm(deps: FarmDeps) {
 
   // ---------- ดินชุ่ม ----------
   /** ช่วงดินชุ่ม = การรดน้ำแต่ละครั้ง + วันจริงที่ฝน/พายุ/หิมะ (ทั้งวัน · weather_days) */
-  async function wetIntervals(tx: Tx, tile: typeof farmTiles.$inferSelect, fromMs: number, now: number): Promise<WetInterval[]> {
+  async function rawWet(tx: Tx, tile: typeof farmTiles.$inferSelect, fromMs: number, now: number): Promise<WetInterval[]> {
     const wet = tile.waterings.map((w) => ({ fromMs: w, toMs: w + wetMsFor(tile.fertilizer) }));
     const d0 = Math.max(0, realDayIndex(fromMs, deps.world.epoch)), d1 = realDayIndex(now, deps.world.epoch);
     if (d1 >= d0) {
       for (const w of await ensureWeather(tx, deps.world.worldSeed, d0, d1))
         if (w.kind !== "sunny") wet.push({ fromMs: deps.world.epoch + w.day * REAL_DAY_MS, toMs: deps.world.epoch + (w.day + 1) * REAL_DAY_MS });
     }
-    return deps.rules.mergeWetIntervals(wet);
+    return wet;
   }
+  const wetIntervals = async (tx: Tx, tile: typeof farmTiles.$inferSelect, fromMs: number, now: number) =>
+    deps.rules.mergeWetIntervals(await rawWet(tx, tile, fromMs, now));
+  /** ตอนนี้ช่องยังเปียกไหม (ไม่ต้องรวมช่วงก่อน) */
+  const isWet = async (tx: Tx, tile: typeof farmTiles.$inferSelect, now: number) =>
+    (await rawWet(tx, tile, now, now)).some((w) => w.fromMs <= now && now < w.toMs);
 
   // ---------- เก็บเกี่ยว (ใช้ร่วมกับการขโมย #83) ----------
   type TileRow = typeof farmTiles.$inferSelect;
@@ -135,17 +140,19 @@ export function createFarm(deps: FarmDeps) {
       lastHarvestAtMs: tile.lastHarvestAt?.getTime(),
       wet: await wetIntervals(tx, tile, Math.min(start, ...tile.waterings), now),
       fertilizer: tile.fertilizer ?? undefined,
+      seasonEndMs: seasonEndMs(tile.plantedAt.getTime(), deps.world.epoch), // หว่านได้เฉพาะฤดูของพืช → ฤดูตอนหว่าน = ฤดูของต้นนี้
     };
     return { crop, state: deps.rules.plotState(input, now) };
   }
 
   /**
    * เก็บผลผลิตของช่องนี้ทั้งต้น → ใส่กระเป๋า `toPlayerId` · ดาวสุ่มตามสภาพต้น + ทักษะของ `starOwnerId` (เจ้าของแปลง)
-   * ยังไม่สุก = farm.not_ready · กระเป๋าเต็ม = farm.backpack_full (ทั้ง Tx ยกเลิก) · tile ต้องล็อก FOR UPDATE มาแล้ว
+   * ยังไม่สุก = farm.not_ready · เหี่ยวแล้ว = farm.withered · กระเป๋าเต็ม = farm.backpack_full (ทั้ง Tx ยกเลิก) · tile ต้องล็อก FOR UPDATE มาแล้ว
    */
   async function harvestTileTx(tx: Tx, tile: TileRow, who: { starOwnerId: number; toPlayerId: number }, now: number): Promise<Stack[]> {
     const cs = await cropStateTx(tx, tile, now);
     if (!cs) return fail("farm.invalid_tile");
+    if (cs.state.withered) fail("farm.withered");
     if (!cs.state.ready) fail("farm.not_ready");
     const { stars } = deps.rules.rollHarvest(cs.crop.slot, cs.state.wateredWholeTime, tile.fertilizer ?? "none", skill(who.starOwnerId), rng);
     // ดาวทีละผล → รวมเป็นกองละดาว (ดาวน้อยก่อน) แล้วใส่กระเป๋าทีละกอง — ล้นกองไหน = ยกเลิกทั้งหมด
@@ -202,7 +209,8 @@ export function createFarm(deps: FarmDeps) {
         }
         case "water": {
           if (!tile) fail("farm.invalid_tile"); // ยังไม่พรวน
-          await spendStamina(tx, a.playerId, "water", now);
+          // ช่องยังเปียกอยู่ (รดไว้/ฝนตก) → หัก Stamina ตามปกติ แต่ไม่ได้แต้มงานผลิต (กันรดช่องเดิมซ้ำปั๊มเกณฑ์โจร)
+          await spendStamina(tx, a.playerId, "water", now, { wasted: await isWet(tx, tile!, now) });
           await set({ waterings: [...tile!.waterings, now] });
           return {};
         }
@@ -210,10 +218,12 @@ export function createFarm(deps: FarmDeps) {
           const seed = parseCropItem(a.itemId ?? "");
           if (seed?.kind !== "seed") fail("farm.invalid_item");
           if (!tile || tile.cropId) fail("farm.invalid_tile"); // ยังไม่พรวน / มีพืชอยู่แล้ว
+          if (seed!.season !== calendar(now, deps.world.epoch).season) fail("farm.wrong_season");
           await consumeOne(tx, a.playerId, a.itemId!);
           // ตัดการรดน้ำที่หมดผลก่อนหว่าน (ไม่ให้ประวัติโตไม่สิ้นสุด)
           const keep = tile!.waterings.filter((w) => w + wetMsFor(tile!.fertilizer) > now);
           await set({ cropId: cropItemId(seed!.season, seed!.slot), plantedAt: new Date(now), lastHarvestAt: null, harvestCount: 0, waterings: keep });
+          await recordProductiveWork(tx, { playerId: a.playerId, action: "plant", at: new Date(now) });
           return {};
         }
         case "fertilize": {
@@ -230,7 +240,9 @@ export function createFarm(deps: FarmDeps) {
         }
         case "harvest": {
           if (!tile) return fail("farm.invalid_tile");
-          return { harvested: await harvestTileTx(tx, tile, { starOwnerId: a.playerId, toPlayerId: a.playerId }, now) };
+          const harvested = await harvestTileTx(tx, tile, { starOwnerId: a.playerId, toPlayerId: a.playerId }, now);
+          await recordProductiveWork(tx, { playerId: a.playerId, action: "harvest", at: new Date(now) }); // เฉพาะเจ้าของเก็บ — โจรได้ผักไม่ได้แต้ม
+          return { harvested };
         }
       }
     });

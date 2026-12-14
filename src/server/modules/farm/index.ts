@@ -3,6 +3,7 @@ import { GameError } from "../../core/errors.js";
 import type { GameModule, MessageContext, MessageDef } from "../../core/module.js";
 import { runtime } from "../../core/runtime.js";
 import { getMovement } from "../movement/index.js";
+import { mergeWetIntervals, plotState } from "../../../shared/crop-growth.js";
 import { rollHarvest } from "../../../shared/crop-harvest.js";
 import { spend } from "../../../shared/stamina.js";
 import { farmRulesWith } from "./rules.js";
@@ -10,8 +11,8 @@ import { createFarm, type Farm, type FarmAction } from "./service.js";
 
 let farm: Farm | null = null;
 
-/** กติกาที่ใช้จริงใน server: #75 Stamina + #52 เก็บเกี่ยว ต่อแล้ว · ที่เหลือยังรอ — ต่อเพิ่มเมื่อ #51/#77/#79 merge */
-export const farmRules = farmRulesWith({ spend, rollHarvest });
+/** กติกาที่ใช้จริงใน server: #75 Stamina + #51 การโต + #52 เก็บเกี่ยว ต่อแล้ว · ที่เหลือยังรอ — ต่อเพิ่มเมื่อ #77/#79 merge */
+export const farmRules = farmRulesWith({ spend, mergeWetIntervals, plotState, rollHarvest });
 
 /**
  * สร้างตอนใช้ครั้งแรก (หลังบูต: ต้องมีแมปและสถานะโลกแล้ว)

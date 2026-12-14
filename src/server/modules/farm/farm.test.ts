@@ -4,9 +4,11 @@ import { BALANCE } from "../../../shared/balance-config.js";
 import type { Facing } from "../../../shared/tilemap.js";
 import { createMemoryDb } from "../../db/memory-db.js";
 import { farmPlots, farmTiles, inventoryItems, players, staminaEvents, weatherDays } from "../../db/schema/index.js";
+import { productiveStaminaLast24h } from "../../db/stamina.js";
 import type { Database } from "../../db/types.js";
 import { loadMaps } from "../movement/maps.js";
 import { lastCutoff, REAL_DAY_MS } from "../world/clock.js";
+import { mergeWetIntervals, plotState } from "../../../shared/crop-growth.js";
 import { rollHarvest } from "../../../shared/crop-harvest.js";
 import { spend } from "../../../shared/stamina.js";
 import { farmRulesWith } from "./rules.js";
@@ -165,7 +167,7 @@ describe("หว่าน / ปุ๋ย / เก็บเกี่ยว", () =
   it("พืชเก็บซ้ำ: เก็บแล้วต้นยังอยู่ นับรอบใหม่จากเวลาเก็บ", async () => {
     await give("seed.spring.regrow", 1);
     await act("till", 2, 6);
-    await act("water", 2, 6); // รดก่อนหว่าน → ชุ่มตั้งแต่เริ่มรอบ (กติกาตัวแทนไม่มีผ่อนผันหว่าน→รด)
+    await act("water", 2, 6); // รดก่อนหว่าน → ชุ่มตั้งแต่เริ่มรอบ (รดหลังหว่านไม่เกินผ่อนผันก็ได้)
     await act("plant", 2, 6, { itemId: "seed.spring.regrow" });
     for (let i = 0; i < 3; i++) { await act("water", 2, 6); now += 23 * H; }
     expect(await code(act("harvest", 2, 6))).toBe("ok");
@@ -190,6 +192,32 @@ describe("หว่าน / ปุ๋ย / เก็บเกี่ยว", () =
     expect(await code(act("harvest", 2, 6))).toBe("farm.backpack_full");
     expect(await tile(2, 6)).toEqual(before.tile);
     expect((await backpack()).length).toBe(before.bag);
+  });
+});
+
+describe("ฤดู (#51)", () => {
+  const SEASON = BALANCE.calendar.monthsPerSeason * REAL_DAY_MS, WITHER = BALANCE.crops.seasonChangeGraceRealHours * H;
+  const give = (itemId: string, qty = 1) => db.insert(inventoryItems).values({ playerId: me, container: "backpack", slot: 0, itemId, qty });
+  beforeEach(() => db.insert(weatherDays).values([4, 5].map((day) => ({ day, kind: "sunny" as const }))));
+
+  it("หว่านเมล็ดผิดฤดู → wrong_season ไม่เสียเมล็ด · ขึ้นฤดูใหม่แล้วหว่านได้", async () => {
+    await give("seed.summer.fast");
+    await act("till", 2, 6);
+    expect(await code(act("plant", 2, 6, { itemId: "seed.summer.fast" }))).toBe("farm.wrong_season");
+    expect(await backpack()).toHaveLength(1);
+    now = EPOCH + SEASON;
+    expect(await code(act("plant", 2, 6, { itemId: "seed.summer.fast" }))).toBe("ok");
+  });
+
+  it("ผักสุกค้างแปลง: เก็บได้ในช่วงผ่อนผัน · ครบแล้วเหี่ยว เก็บไม่ได้ และไม่นับเป็นต้นสุก", async () => {
+    await give("seed.spring.fast", 2);
+    for (const x of [2, 3]) { await act("till", x, 6); await act("water", x, 6); await act("plant", x, 6, { itemId: "seed.spring.fast" }); }
+    now = EPOCH + SEASON + WITHER - 2000;
+    expect(await code(act("harvest", 2, 6))).toBe("ok");
+    expect(await db.transaction((tx) => farm.readyCountTx(tx, me, now))).toBe(1);
+    now = EPOCH + SEASON + WITHER;
+    expect(await code(act("harvest", 3, 6))).toBe("farm.withered");
+    expect(await db.transaction((tx) => farm.readyCountTx(tx, me, now))).toBe(0);
   });
 });
 
@@ -226,6 +254,68 @@ describe("Stamina ฟื้น lazy + ประวัติการใช้ (#
   });
 });
 
+describe("แต้มงานผลิต (มติรดน้ำซ้ำ 2026-12-14)", () => {
+  const points = () => productiveStaminaLast24h(db, me, now);
+  const W = BALANCE.stamina.cost.water, T = BALANCE.stamina.cost.till;
+  const { plant: P, harvest: HV } = BALANCE.antiAlt.productivePoints;
+  const seeds = (qty: number) => db.insert(inventoryItems).values({ playerId: me, container: "backpack", slot: 0, itemId: "seed.spring.fast", qty });
+
+  it("รดช่องที่ยังเปียก: หัก Stamina ปกติแต่ไม่ได้แต้ม · แห้งแล้วรดใหม่ = ได้แต้ม", async () => {
+    await act("till", 2, 6);
+    await act("water", 2, 6);
+    const wateredAt = now, before = (await stamina())!;
+    for (let i = 0; i < 5; i++) await act("water", 2, 6);
+    expect(await stamina()).toBe(before - 5 * W);
+    expect(await points()).toBe(T + W);
+    const last = now;
+    now = last + BALANCE.crops.soilWetRealHours * H - BALANCE.actions.cooldownSeconds * 1000; // act() บวกคูลดาวน์ → รดตอนแห้งพอดี
+    await act("water", 2, 6);
+    expect(now).toBeGreaterThan(wateredAt);
+    expect(await points()).toBe(W); // ของเดิมหมดอายุ เหลือครั้งใหม่
+  });
+
+  it("วันฝนตก: รดไม่ได้แต้ม แต่ปลูกและเก็บเกี่ยวได้แต้ม (ไม่เสีย Stamina)", async () => {
+    await db.update(weatherDays).set({ kind: "rain" }).where(eq(weatherDays.day, 0));
+    await seeds(1);
+    await act("till", 2, 6);
+    await act("water", 2, 6);
+    expect(await points()).toBe(T);
+    const st = await stamina();
+    await act("plant", 2, 6, { itemId: "seed.spring.fast" });
+    expect(await points()).toBe(T + P);
+    now += BALANCE.crops.slots.fast.growRealMinutes * MIN;
+    await act("harvest", 2, 6);
+    expect(await points()).toBe(T + P + HV);
+    expect(await stamina()).toBe(st);
+  });
+
+  it("ปลูก/เก็บที่ไม่สำเร็จไม่ได้แต้ม", async () => {
+    await act("till", 2, 6);
+    expect(await code(act("plant", 2, 6, { itemId: "seed.spring.fast" }))).toBe("farm.no_item");
+    expect(await code(act("harvest", 2, 6))).toBe("farm.invalid_tile");
+    expect(await points()).toBe(T);
+  });
+
+  it("ผู้เล่นใหม่ปลูกเมล็ดเริ่มต้นจนเก็บครบ = ผ่านเกณฑ์", async () => {
+    const n = BALANCE.starter.seedCount, tiles = Array.from({ length: n }, (_, i) => [1 + (i % 6), 5 + Math.floor(i / 6)] as const);
+    await seeds(n);
+    for (const [x, y] of tiles) { await act("till", x, y); await act("water", x, y); await act("plant", x, y, { itemId: "seed.spring.fast" }); }
+    expect(await points()).toBeLessThan(BALANCE.antiAlt.minStaminaLast24h);
+    now += BALANCE.crops.slots.fast.growRealMinutes * MIN;
+    for (const [x, y] of tiles) await act("harvest", x, y);
+    expect(await points()).toBeGreaterThanOrEqual(BALANCE.antiAlt.minStaminaLast24h);
+  });
+
+  it("รดน้ำไม่พึ่งกติกาที่ยังไม่ต่อ", async () => {
+    const { farmRulesWith } = await import("./rules.js");
+    const f = createFarm({ maps, rules: farmRulesWith({ spend }), world: { epoch: EPOCH, worldSeed: 1 } });
+    for (const [i, a] of (["till", "water", "water"] as const).entries())
+      await f.act(db, a, { playerId: me, body: facingTo(2, 6), tileX: 2, tileY: 6 }, now + i * 1000);
+    now += 3000;
+    expect(await points()).toBe(T + W);
+  });
+});
+
 describe("กติกายังไม่ merge", () => {
   it("pendingFarmRules → พังพร้อมบอกว่ารอ issue ไหน (ตัวที่ยังไม่ต่อของจริง)", async () => {
     const { pendingFarmRules } = await import("./rules.js");
@@ -238,9 +328,10 @@ describe("กติกายังไม่ merge", () => {
     const { farmRules } = await import("./index.js"); // ตัวที่ getFarm() ใช้จริง
     expect(farmRules.spend).toBe(spend);
     expect(farmRules.rollHarvest).toBe(rollHarvest);
+    expect(farmRules.plotState).toBe(plotState);
+    expect(farmRules.mergeWetIntervals).toBe(mergeWetIntervals);
     const r = farmRulesWith({ spend });
     expect(r.spend).toBe(spend);
-    expect(() => r.plotState({} as never, 0)).toThrow("รอ #51");
     expect(() => r.backpackSlots(0)).toThrow("รอ #77");
     expect(() => r.canFertilize({ tilled: true }, "compost")).toThrow("รอ #79");
   });

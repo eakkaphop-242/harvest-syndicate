@@ -11,6 +11,7 @@
     "try:world": "tsx scripts/try-world.ts",
     "try:jobs": "tsx scripts/try-jobs.ts",
     "try:farm": "tsx scripts/try-farm.ts",
+    "try:growth": "tsx scripts/try-growth.ts",
     "try:harvest": "tsx scripts/try-harvest.ts",
     "try:stamina": "tsx scripts/try-stamina.ts",
     "try:ops": "tsx scripts/try-ops.ts",

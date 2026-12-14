@@ -1,0 +1,29 @@
+{
+ "_note": "ข้อมูลทดลอง (dev เท่านั้น) ของแมป dev-town-*",
+ "buildings": {
+  "dev-shop": {
+   "sprite": "seed-shop",
+   "size": [
+    5,
+    3
+   ],
+   "room": "dev-room"
+  },
+  "dev-stall": {
+   "sprite": "food-stall",
+   "size": [
+    3,
+    2
+   ]
+  }
+ },
+ "lots": {
+  "dev-town-plaza": {
+   "shop-1": "dev-shop",
+   "shop-2": null
+  },
+  "dev-town-civic": {
+   "hall": null
+  }
+ }
+}

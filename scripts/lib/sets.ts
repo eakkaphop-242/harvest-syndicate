@@ -13,6 +13,7 @@ export const SEASONS_TH = ["ใบไม้ผลิ", "ร้อน", "ใบ�
 export type Sheet = {
   slug: string;
   th: string;
+  aliases?: string[];
   cell: string;
   variants: string[];
   what: string;
@@ -62,7 +63,14 @@ export function validateSets(sets: ArtSet[]): string[] {
     }
     // ชื่อชิ้นห้ามเป็นส่วนหนึ่งของชื่ออื่น ไม่งั้นป้ายในคอมเมนต์จับผิดชิ้น (เช่น "หิน" กับ "หินเล็ก")
     for (const a of s.sheets)
-      for (const b of s.sheets) if (a !== b && b.th.includes(a.th)) bad.push(`${s.slug}: ชื่อ "${a.th}" อยู่ในชื่อ "${b.th}" — ป้ายจะจับผิด`);
+      for (const b of s.sheets) {
+        if (a === b) continue;
+        const aNames = [a.th, ...(a.aliases ?? [])];
+        const bNames = [b.th, ...(b.aliases ?? [])];
+        for (const aName of aNames)
+          for (const bName of bNames)
+            if (bName.includes(aName)) bad.push(`${s.slug}: ชื่อ "${aName}" อยู่ในชื่อ "${bName}" — ป้ายจะจับผิด`);
+      }
   }
   return bad;
 }
@@ -95,7 +103,10 @@ export function sheetPrompt(sh: Sheet): string {
 /** ป้ายสำหรับแยกรูปในคอมเมนต์: ชื่อไทย หรือ slug ของชิ้น */
 export function sheetLabels(set: ArtSet): { key: string; re: RegExp }[] {
   const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return set.sheets.map((sh) => ({ key: sh.slug, re: new RegExp(`${esc(sh.th)}|\\b${esc(sh.slug)}\\b`, "i") }));
+  return set.sheets.map((sh) => ({
+    key: sh.slug,
+    re: new RegExp(`${[sh.th, ...(sh.aliases ?? [])].map(esc).join("|")}|\\b${esc(sh.slug)}\\b`, "i"),
+  }));
 }
 
 export type SheetResult = { ok: boolean; out: string; preview: string; lines: string[] };

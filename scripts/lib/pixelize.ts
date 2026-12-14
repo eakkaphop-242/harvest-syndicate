@@ -14,7 +14,7 @@ export type PixelizeOptions = {
   palette?: Rgb[]; // palette ทีม — ถ้ามี จะบังคับใช้แค่สีนี้
   fit?: "shared" | "each"; // shared = ทุกเฟรมขนาดเดียวกัน (ระยะโต) · each = ขยายแต่ละช่องให้เต็ม (ไอคอน)
   dropShadow?: boolean; // ตัดเงา/แสงไฟที่ผสมกับพื้นหลังออก (งานกลุ่ม) — ผักไม่ใช้ เพราะผักบางชนิดสีม่วงใกล้บานเย็น
-  bgTolerance?: number; // ระยะสีที่ถือว่าเป็นพื้นหลัง (ค่าเริ่ม 48)
+  bgTolerance?: number; // ระยะสี RGB ที่ถือว่าเป็นพื้นหลัง (ค่าเริ่ม 64)
 };
 
 export type PixelizeResult = {
@@ -54,13 +54,54 @@ function detectBackground(img: Rgba): Rgb {
   return [best.sum[0] / best.n, best.sum[1] / best.n, best.sum[2] / best.n];
 }
 
-/** mask ของวัตถุ (ไม่ใช่พื้นหลัง) + ลบจุดเล็ก ๆ ที่เป็น noise */
+/** ลบสีพื้นหลังเฉพาะส่วนที่ต่อถึงขอบภาพ เก็บสีของวัตถุที่บังเอิญใกล้สีพื้นหลัง */
 function foregroundMask(img: Rgba, bg: Rgb, tol: number): Uint8Array {
-  const mask = new Uint8Array(img.w * img.h);
-  for (let p = 0; p < mask.length; p++) {
+  const size = img.w * img.h;
+  const background = new Uint8Array(size);
+  const queue = new Int32Array(size);
+  const tol2 = tol * tol;
+  let head = 0;
+  let tail = 0;
+  const seed = (p: number) => {
+    if (background[p]) return;
     const i = p * 4;
-    if (img.data[i + 3] < 128) continue;
-    if (dist2([img.data[i], img.data[i + 1], img.data[i + 2]], bg) > tol * tol) mask[p] = 1;
+    if (img.data[i + 3] >= 128 && dist2([img.data[i], img.data[i + 1], img.data[i + 2]], bg) > tol2) return;
+    background[p] = 1;
+    queue[tail++] = p;
+  };
+
+  for (let x = 0; x < img.w; x++) {
+    seed(x);
+    seed((img.h - 1) * img.w + x);
+  }
+  for (let y = 1; y < img.h - 1; y++) {
+    seed(y * img.w);
+    seed(y * img.w + img.w - 1);
+  }
+
+  // 8-neighbour fill reaches JPEG/compression halos around diagonal edges.
+  while (head < tail) {
+    const p = queue[head++];
+    const x = p % img.w;
+    const y = (p / img.w) | 0;
+    for (let dy = -1; dy <= 1; dy++) {
+      const ny = y + dy;
+      if (ny < 0 || ny >= img.h) continue;
+      for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        const nx = x + dx;
+        if (nx >= 0 && nx < img.w) seed(ny * img.w + nx);
+      }
+    }
+  }
+
+  const mask = new Uint8Array(size);
+  // Also clear exact/near-exact key-colour pixels inside closed gaps (e.g. bed slats).
+  const enclosedBg2 = Math.min(20, tol * 0.35) ** 2;
+  for (let p = 0; p < size; p++) {
+    const i = p * 4;
+    const enclosedBg = dist2([img.data[i], img.data[i + 1], img.data[i + 2]], bg) <= enclosedBg2;
+    if (img.data[i + 3] >= 128 && !background[p] && !enclosedBg) mask[p] = 1;
   }
   // ลบกลุ่มพิกเซลที่เล็กกว่า 0.02% ของภาพ
   const minArea = Math.max(4, Math.floor(img.w * img.h * 0.0002));
@@ -211,10 +252,12 @@ function downsample(img: Rgba, mask: Uint8Array, core: Uint8Array, bg: Rgb, b: B
       let n = 0;
       let fg = 0;
       let nc = 0;
-      // สีที่เจอบ่อยสุดในช่อง (ไม่เฉลี่ย → ไม่ขุ่น เส้นขอบกับเนื้อไม่ผสมกัน)
-      const votes = new Map<number, { n: number; sum: [number, number, number] }>();
+      let nearestCore = -1;
+      let nearestCoreD = Infinity;
       let far = -1;
       let farD = -1;
+      const cx = (sx0 + sx1 - 1) / 2;
+      const cy = (sy0 + sy1 - 1) / 2;
       for (let y = sy0; y < sy1; y++) {
         for (let x = sx0; x < sx1; x++) {
           n++;
@@ -229,21 +272,18 @@ function downsample(img: Rgba, mask: Uint8Array, core: Uint8Array, bg: Rgb, b: B
           }
           if (!core[p]) continue;
           nc++;
-          const key = ((img.data[i] >> 4) << 8) | ((img.data[i + 1] >> 4) << 4) | (img.data[i + 2] >> 4);
-          const v = votes.get(key) ?? { n: 0, sum: [0, 0, 0] };
-          v.n++;
-          v.sum[0] += img.data[i];
-          v.sum[1] += img.data[i + 1];
-          v.sum[2] += img.data[i + 2];
-          votes.set(key, v);
+          const cd = (x - cx) ** 2 + (y - cy) ** 2;
+          if (cd < nearestCoreD) {
+            nearestCoreD = cd;
+            nearestCore = i;
+          }
         }
       }
       if (fg * 2 < n) continue;
       const o = idx(out, tx, ty);
-      // ไม่มีเนื้อใน (เส้นบางมาก) → ใช้พิกเซลที่ต่างจากพื้นหลังมากที่สุด
-      let top = { n: 0, sum: [0, 0, 0] as [number, number, number] };
-      for (const v of votes.values()) if (v.n > top.n) top = v;
-      const c = nc ? top.sum.map((x) => x / top.n) : [img.data[far], img.data[far + 1], img.data[far + 2]];
+      // เลือกสีจากพิกเซลต้นทางที่สะอาดเพียงจุดเดียว ไม่เฉลี่ยสีซึ่งทำให้ขอบนุ่ม
+      const sample = nc ? nearestCore : far;
+      const c = [img.data[sample], img.data[sample + 1], img.data[sample + 2]];
       out.data[o] = c[0];
       out.data[o + 1] = c[1];
       out.data[o + 2] = c[2];
@@ -355,7 +395,7 @@ export function pixelize(img: Rgba, opt: PixelizeOptions): PixelizeResult {
   const warnings: string[] = [];
 
   const bg = detectBackground(img);
-  const mask = foregroundMask(img, bg, opt.bgTolerance ?? 48);
+  const mask = foregroundMask(img, bg, opt.bgTolerance ?? 64);
   if (opt.dropShadow) cutSpill(img, mask, bg);
   const boxes = findFrames(mask, img.w, img.h, opt.frames, rows, warnings);
 

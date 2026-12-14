@@ -4,11 +4,11 @@
  "name": "ground",
  "tilewidth": 32,
  "tileheight": 32,
- "tilecount": 461,
+ "tilecount": 481,
  "columns": 16,
  "image": "ground.png",
  "imagewidth": 512,
- "imageheight": 928,
+ "imageheight": 992,
  "margin": 0,
  "spacing": 0,
  "tiles": [
@@ -6051,6 +6051,206 @@
      "value": "quay-1110@3"
     }
    ]
+  },
+  {
+   "id": 461,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "snow-0001"
+    }
+   ]
+  },
+  {
+   "id": 462,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "snow-0010"
+    }
+   ]
+  },
+  {
+   "id": 463,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "snow-0011"
+    }
+   ]
+  },
+  {
+   "id": 464,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "snow-0100"
+    }
+   ]
+  },
+  {
+   "id": 465,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "snow-0101"
+    }
+   ]
+  },
+  {
+   "id": 466,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "snow-0110"
+    }
+   ]
+  },
+  {
+   "id": 467,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "snow-0111"
+    }
+   ]
+  },
+  {
+   "id": 468,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "snow-1000"
+    }
+   ]
+  },
+  {
+   "id": 469,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "snow-1001"
+    }
+   ]
+  },
+  {
+   "id": 470,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "snow-1010"
+    }
+   ]
+  },
+  {
+   "id": 471,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "snow-1011"
+    }
+   ]
+  },
+  {
+   "id": 472,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "snow-1100"
+    }
+   ]
+  },
+  {
+   "id": 473,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "snow-1101"
+    }
+   ]
+  },
+  {
+   "id": 474,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "snow-1110"
+    }
+   ]
+  },
+  {
+   "id": 475,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "snow-1111"
+    }
+   ]
+  },
+  {
+   "id": 476,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "grass-3"
+    }
+   ]
+  },
+  {
+   "id": 477,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "grass-4"
+    }
+   ]
+  },
+  {
+   "id": 478,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "grass-5"
+    }
+   ]
+  },
+  {
+   "id": 479,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "grass-6"
+    }
+   ]
+  },
+  {
+   "id": 480,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "grass-7"
+    }
+   ]
   }
  ],
  "wangsets": [
@@ -7367,6 +7567,71 @@
       1,
       0,
       5,
+      0,
+      1
+     ]
+    },
+    {
+     "tileid": 476,
+     "wangid": [
+      0,
+      1,
+      0,
+      1,
+      0,
+      1,
+      0,
+      1
+     ]
+    },
+    {
+     "tileid": 477,
+     "wangid": [
+      0,
+      1,
+      0,
+      1,
+      0,
+      1,
+      0,
+      1
+     ]
+    },
+    {
+     "tileid": 478,
+     "wangid": [
+      0,
+      1,
+      0,
+      1,
+      0,
+      1,
+      0,
+      1
+     ]
+    },
+    {
+     "tileid": 479,
+     "wangid": [
+      0,
+      1,
+      0,
+      1,
+      0,
+      1,
+      0,
+      1
+     ]
+    },
+    {
+     "tileid": 480,
+     "wangid": [
+      0,
+      1,
+      0,
+      1,
+      0,
+      1,
       0,
       1
      ]

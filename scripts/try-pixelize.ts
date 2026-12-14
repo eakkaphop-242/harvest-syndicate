@@ -2,6 +2,7 @@
 // สร้างรูปปลอมแบบที่ Gemini ให้มา (1024px, ขอบเบลอ, noise, สีหลายพันสี, ต้นหอม 5 ระยะ)
 // → แปลงเป็นแผ่น 160×32 → ตรวจกติกาภาพ · ไฟล์ทดสอบเขียนลง art/inbox/ (ไม่เข้า git)
 import { pixelize, preview, type Rgba } from "./lib/pixelize.js";
+import { addNightSnow } from "./lib/night-snow.js";
 import { writePng } from "./lib/image-io.js";
 
 const W = 1024;
@@ -115,6 +116,19 @@ const cut = pixelize(shade, { frames: 1, dropShadow: true }).sheet;
 check(!pinkRows(cut).includes(31), "เงาบานเย็นใต้ของถูกตัด (dropShadow)");
 check(pinkRows(cut).length > 5, "ของสีม่วงที่มีเส้นขอบล้อมไม่โดนตัด");
 check(pinkRows(pixelize(shade, { frames: 1 }).sheet).includes(31), "ผัก (ไม่เปิด dropShadow) ได้ผลเหมือนเดิม");
+// อาคารกลางคืน + หิมะ: ภาพหิมะเลื่อนขึ้น 3 px → ไฟต้องลงตรงหน้าต่างของภาพหิมะ และไม่ทับหิมะ
+{
+  const c = 64, s: Rgba = { w: c * 3, h: c, data: new Uint8Array(c * 3 * c * 4) };
+  const set = (f: number, x: number, y: number, v: number[]) => s.data.set([...v, 255], (y * s.w + f * c + x) * 4);
+  for (const f of [0, 1, 2]) for (let y = 14; y < 60; y++) for (let x = 8; x < 56; x++) {
+    const win = x >= 36 && x < 46 && y >= 34 && y < 44, Y = f === 1 ? y - 3 : y, roof = y < 26;
+    set(f, x, Y, roof ? (f === 1 ? [236, 242, 248] : [120 + (x % 5) * 4, 70, 50]) : win ? (f === 2 ? [250, 214, 110] : [50, 60, 80]) : [150 + ((x * 7 + y * 3) % 5) * 6, 110, 80]);
+  }
+  const n = addNightSnow(s, c), at = (x: number, y: number) => n.sheet.data[(y * n.sheet.w + 3 * c + x) * 4]!;
+  check(n.dy === -3 && n.dx === 0, `หาตำแหน่งภาพหิมะที่เลื่อนได้ (${n.dx}, ${n.dy})`);
+  check(at(40, 35) === 250 && at(40, 42) === 150 + ((40 * 7 + 45 * 3) % 5) * 6, "ไฟลงตรงหน้าต่าง ไม่เหลื่อม");
+  check(at(20, 15) === 236 && n.lit === 100, "หิมะบนหลังคาไม่โดนทับ");
+}
 for (const w of res.warnings) console.log(`⚠️  ${w}`);
 console.log(`\n${pass}/${pass + fail} ผ่าน · ดูภาพ: art/inbox/try-pixelized-preview.png`);
 process.exit(fail ? 1 : 0);

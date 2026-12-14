@@ -322,13 +322,13 @@
         {
           "slug": "town-hall",
           "th": "ศาลากลาง",
-          "cell": "320x224",
+          "cell": "320x320",
           "variants": [
             "normal look for spring, summer and autumn",
             "winter: the exact same building with a thick layer of white snow on the roof and a little snow on ledges and the ground edge",
             "night lights: the exact same daytime building and colors, only the windows glow warm yellow from inside (no dark sky, no tint)"
           ],
-          "what": "a village town hall, footprint 10 tiles wide and 4 deep, front steps and two pillars at the entrance, a small clock or bell on the roof, notice board by the door, no text"
+          "what": "a village town hall with one tall square clock tower rising from the center of the roof, footprint 10 tiles wide and 4 deep, the tower is the tallest part of the building and about as tall as the hall below it, one big round clock face on the front of the tower, the clock face is plain and empty with no hands and no numbers, pointed roof on the tower, warm stone base and timber walls, front steps and two pillars at the entrance, notice board by the door, no text"
         },
         {
           "slug": "police-station",

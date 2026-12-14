@@ -5,15 +5,16 @@ import { runtime } from "../../core/runtime.js";
 import { getMovement } from "../movement/index.js";
 import { mergeWetIntervals, plotState } from "../../../shared/crop-growth.js";
 import { rollHarvest } from "../../../shared/crop-harvest.js";
+import { canFertilize } from "../../../shared/fertilizer.js";
 import { addToBackpack, backpackSlots } from "../../../shared/inventory.js";
 import { spend } from "../../../shared/stamina.js";
-import { farmRulesWith } from "./rules.js";
+import type { FarmRules } from "./rules.js";
 import { createFarm, type Farm, type FarmAction } from "./service.js";
 
 let farm: Farm | null = null;
 
-/** กติกาที่ใช้จริงใน server: #75 Stamina + #51 การโต + #52 เก็บเกี่ยว + #77 กระเป๋า ต่อแล้ว · เหลือปุ๋ย #79 */
-export const farmRules = farmRulesWith({ spend, mergeWetIntervals, plotState, rollHarvest, backpackSlots, addToBackpack });
+/** กติกาที่ใช้จริงใน server: Stamina #75 · การโต #51 · เก็บเกี่ยว #52 · กระเป๋า #77 · ปุ๋ย #79 */
+export const farmRules: FarmRules = { spend, mergeWetIntervals, plotState, rollHarvest, backpackSlots, addToBackpack, canFertilize };
 
 /**
  * สร้างตอนใช้ครั้งแรก (หลังบูต: ต้องมีแมปและสถานะโลกแล้ว)

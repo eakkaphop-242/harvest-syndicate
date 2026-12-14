@@ -1,15 +1,13 @@
 import { BALANCE } from "../../../shared/balance-config.js";
 import { mergeWetIntervals, plotState } from "../../../shared/crop-growth.js";
+import { canFertilize } from "../../../shared/fertilizer.js";
 import { addToBackpack, backpackSlots } from "../../../shared/inventory.js";
 import type { FarmRules } from "./rules.js";
 
 /**
- * ⚠️ กติกา "ตัวแทน" สำหรับเทสต์และ `pnpm try:farm` เท่านั้น — ไม่ใช่กติกาจริง ห้ามใช้ใน server
- * ของจริงคือ PR ของทีมใน #75 (server ใช้ `shared/stamina.ts` จริงแล้ว · ตัวแทนนี้ไม่ฟื้นเพื่อให้เทสเดิมได้ค่าคงที่)/#52/#79 · ที่นี่ทำแบบง่ายที่สุดพอให้ลองทางเดินของ server ได้:
+ * ⚠️ กติกา "ตัวแทน" สำหรับเทสต์และสคริปต์ลองเท่านั้น (ให้ผลคงที่) — ห้ามใช้ใน server · แทนแค่ 2 ตัว ที่เหลือใช้ของจริง:
  * - Stamina: ไม่ฟื้น แค่หักค่าแรงจาก BALANCE.stamina.cost
- * - การโต: **ใช้ของจริง** (`shared/crop-growth.ts` #51 — ผลคงที่อยู่แล้ว ไม่มีสุ่ม)
  * - เก็บเกี่ยว: ได้ 1 ผล (regrow ได้ yieldPerHarvest) · รดครบ = ผลแรก 4★ ที่เหลือ 3★ · ไม่ครบ = 1★ ทุกผล (ไม่สุ่ม)
- * - กระเป๋า: **ใช้ของจริง** (`shared/inventory.ts` #77)
  */
 export function standInFarmRules(): FarmRules & { calls: { rollHarvest: unknown[][] } } {
   const calls = { rollHarvest: [] as unknown[][] };
@@ -29,10 +27,6 @@ export function standInFarmRules(): FarmRules & { calls: { rollHarvest: unknown[
     },
     backpackSlots,
     addToBackpack,
-    canFertilize(tile, _f) {
-      if (!tile.tilled) return { ok: false, code: "NOT_TILLED" };
-      if (tile.fertilizer) return { ok: false, code: "ALREADY_FERTILIZED" };
-      return { ok: true };
-    },
+    canFertilize,
   };
 }

@@ -61,6 +61,8 @@ export const AckCode = z.enum([
   // --- ของบนพื้น (#83 ส่วน 2) ---
   "inventory.nothing_here", // ไม่มีของบนพื้นที่ช่องนั้น
   "inventory.reserved", //     ของนั้นเจ้าของฟาร์มยังจองเก็บอยู่ (BALANCE.theft.dropOwnerOnlyPickupSeconds)
+  // --- ทำปุ๋ย (#79) ---
+  "inventory.not_enough_rotten", // ผักเน่าในกระเป๋าไม่พอทำปุ๋ยจำนวนที่ขอ (BALANCE.crops.fertilizer.compost.rottenPerBag)
 ]);
 export type AckCode = z.infer<typeof AckCode>;
 
@@ -168,6 +170,8 @@ export const ClientMessages = {
   "crime.swat": z.object(Tile).strict(),
   /** เก็บของบนพื้น 1 กอง: ช่องตรงหน้าหรือช่องที่ยืน */
   "inventory.pickup": z.object(Tile).strict(),
+  /** ปุ่ม "ทำปุ๋ย": ผักเน่าในกระเป๋า → ปุ๋ยหมัก `bags` ถุง (client คิดจำนวนสูงสุดด้วย `compostFromRotten`) · เพดาน 1000 กันค่ามหาศาล ไม่ใช่ค่าเกม */
+  "inventory.makeCompost": z.object({ bags: posInt(1000) }).strict(),
   // --- dev เท่านั้น (ปิดเมื่อ NODE_ENV=production) — ใช้ลอง protocol บนเครื่อง: `pnpm try:protocol` ---
   "dev.echo": z.object({ n: uint(1000) }).strict(),
   "dev.fail": z.object({}).strict(),

@@ -19,7 +19,7 @@ export function getGround(): Ground {
   }));
 }
 
-/** Domain B4: ของบนพื้น (#83 ส่วน 2) — กติกากองอยู่ที่ shared/inventory.ts (#77) · ย้ายของ/คลัง/ความสด (#53) ตามมาทีหลัง */
+/** Domain B4: ของบนพื้น (#83 ส่วน 2) + ทำปุ๋ยหมัก (#79) — กติกากองอยู่ที่ shared/inventory.ts (#77) · ย้ายของ/คลัง/ความสด (#53) ตามมาทีหลัง */
 export const inventoryModule: GameModule = {
   id: "inventory",
   domain: "B",
@@ -32,6 +32,14 @@ export const inventoryModule: GameModule = {
         const body = getMovement().locate(ctx.sessionId);
         if (!body || body.away) throw new GameError("not_allowed");
         await getGround().pickup(runtime().db, { playerId: ctx.playerId, body, ...d }, Date.now());
+      },
+    },
+    {
+      name: "inventory.makeCompost",
+      schema: ClientMessages["inventory.makeCompost"],
+      handler: async (ctx, d: { bags: number }) => {
+        if (ctx.playerId == null) throw new GameError("not_allowed");
+        await getFarm().makeCompost(runtime().db, ctx.playerId, d.bags, Date.now());
       },
     },
   ],

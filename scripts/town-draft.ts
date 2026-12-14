@@ -430,7 +430,7 @@ async function render(ts: TileInfo[], pr: Record<string, Rgba>, variant: 0 | 1 |
     const k = kindAt(l), b = k ? data.buildings![k]! : null, farm = l.piece === "farm-lane-1", n = farm ? Number(l.name.slice(5)) : 0;
     const bottom = (l.y + l.h) * T;
     if (b || (farm && n <= OWNED)) {
-      const w = (b?.size[0] ?? 7) * T, x = (l.x + Math.floor((l.w - w / T) / 2)) * T, own = b ? await load(b.sprite) : null;
+      const w = (b?.size[0] ?? 7) * T, x = (l.x + Math.floor((l.w - w / T) / 2)) * T, own = await load(b ? b.sprite : "player-house");
       const s = own ?? (single && snow ? single : single && tint(single, b ? (k === "seed-shop" ? ROOF[2]! : [1.2, 1, 0.8]) : ROOF[n - 1]!)); // ยังไม่มีภาพ = ยืมบ้านเดี่ยวย้อมสี
       if (!s) { noArt = true; sprites.push({ y: bottom, draw: () => { for (let j = bottom - 4 * T; j < bottom; j++) for (let i = x; i < x + w; i++) img.data.set(j < bottom - 1.5 * T ? [150, 84, 66, 255] : [206, 184, 150, 255], ((j + OY) * img.w + i + OX) * 4); } }); labels.push({ text: b ? TH[k!]! : `บ้านผู้เล่น ${n}`, x: (x + w / 2) / T, y: l.y + l.h - 4.2 }); continue; }
       const fw = own ? w : 160;

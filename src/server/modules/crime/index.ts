@@ -25,7 +25,7 @@ export function getTheft(): Theft {
       swatted: (id, p) => notifier?.swatted(id, p),
     },
     world: {
-      playerAt: (z, t, ex) => (world ?? noWorld()).playerAt(z, t, ex),
+      playerAt: (z, t, ex, from) => (world ?? noWorld()).playerAt(z, t, ex, from),
       bodyOf: (id) => world?.bodyOf(id) ?? null,
       knockback: (id, d, n) => world?.knockback(id, d, n),
       slow: (id, m, u) => world?.slow(id, m, u),

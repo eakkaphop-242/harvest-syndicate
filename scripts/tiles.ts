@@ -113,7 +113,76 @@ await sharp(Buffer.concat(wf.map((f) => Buffer.from(f.data))), { raw: { width: w
 await writePng(`${INBOX}/water-scene.png`, wf[0]);
 await writePng(`${INBOX}/water-scene-winter.png`, preview(waterScene(seasonTiles.winter, 0), 3, RW * T));
 
+// ---------- ฉากสองระดับ 20×14: หน้าผา+น้ำตก (ซ้าย) · กำแพงเมือง+บันได (ขวา) (มติผังเมือง 2026-12-14) ----------
+const LW = 20, LH = 14;
+function levelCorner(i: number, j: number): Terrain {
+  if (i >= 3 && i <= 5 && j <= 10) return "shallow";
+  if (i >= 2 && i <= 7 && j >= 8 && j <= 10) return "shallow";
+  if (i >= 12 && i <= 18 && j >= 1 && j <= 3) return "path";
+  if (i >= 13 && i <= 17 && j >= 3) return "path";
+  return "grass";
+}
+function levelScene(ts: TileInfo[], frame: number) {
+  const img = blank(LW * T, LH * T);
+  const by = (name: string) => { const i = ts.findIndex((t) => t.name === name); if (i < 0) throw new Error(`ไม่มีช่อง ${name}`); return i; };
+  const draw = (id: number, i: number, j: number) => blit(img, ts[ts[id].anim ? ts[id].anim![frame] : id].img, i * T, j * T);
+  for (let j = 0; j < LH; j++)
+    for (let i = 0; i < LW; i++) draw(resolveCell(ts, [levelCorner(i, j), levelCorner(i + 1, j), levelCorner(i + 1, j + 1), levelCorner(i, j + 1)], hash(i, j)), i, j);
+  const rows = ["top", "body", "base"];
+  for (let r = 0; r < 3; r++) {
+    for (let i = 0; i <= 8; i++) draw(by(i === 3 || i === 4 ? `waterfall-${["top", "body", "foam"][r]}` : `cliff-${rows[r]}-${i === 8 ? "r" : "m"}`), i, 4 + r);
+    for (let i = 11; i <= 19; i++) draw(by(i >= 14 && i <= 15 ? `stairs-${rows[r]}-${i === 14 ? "l" : "r"}` : `wall-${rows[r]}-${i === 11 ? "l" : "m"}`), i, 4 + r);
+  }
+  for (let j = 0; j < 4; j++) { draw(by("cliff-edge-e"), 8, j); draw(by(j === 0 ? "wall-edge-nw" : "wall-edge-w"), 11, j); }
+  for (let i = 12; i <= 19; i++) draw(by("wall-edge-n"), i, 0);
+  return img;
+}
+await writePng(`${INBOX}/level-scene.png`, preview(levelScene(tiles, 0), 2, LW * T));
+await writePng(`${INBOX}/level-scene-winter.png`, preview(levelScene(seasonTiles.winter, 0), 2, LW * T));
+
+// ---------- ฉากคลองในเมือง 18×12 + จำลองแสง (กลางวัน/เย็น/กลางคืน) ----------
+const CW = 18, CH = 12;
+const canalAt = (i: number, j: number) => (j >= 4 && j <= 6) || (i >= 11 && i <= 13 && j >= 4);
+const bankAt = (i: number, j: number): Terrain => (j <= 1 || i <= 1 || (i >= 15 && j >= 8) ? "grass" : "path");
+function canalScene(ts: TileInfo[], frame: number) {
+  const img = blank(CW * T, CH * T);
+  const draw = (t: TileInfo, i: number, j: number) => blit(img, t.anim ? ts[t.anim[frame]].img : t.img, i * T, j * T);
+  for (let j = 0; j < CH; j++)
+    for (let i = 0; i < CW; i++) {
+      draw(ts[resolveCell(ts, [bankAt(i, j), bankAt(i + 1, j), bankAt(i + 1, j + 1), bankAt(i, j + 1)], hash(i, j))], i, j);
+      const c = [canalAt(i, j), canalAt(i + 1, j), canalAt(i + 1, j + 1), canalAt(i, j + 1)].map((v) => (v ? 0 : 1)).join("");
+      if (c !== "1111") draw(ts.find((t) => t.name === `canal-${c}`)!, i, j);
+    }
+  return img;
+}
+/** จำลองสิ่งที่ client จะทำ (tint ทั้งจอ + จุดแสง + แสงทอดบนน้ำ) — ใช้ดูว่า palette ยังอ่านออกตอนมืด ไม่ใช่โค้ดเกม */
+const LAMPS: [number, number][] = [[4.5 * T, 3.1 * T], [9.5 * T, 3.1 * T], [15 * T, 3.1 * T], [8 * T, 8 * T]];
+function lit(src: Rgba, tint: [number, number, number], glow: number): Rgba {
+  const out = blank(src.w, src.h);
+  for (let y = 0; y < src.h; y++)
+    for (let x = 0; x < src.w; x++) {
+      const i = (y * src.w + x) * 4;
+      const onWater = src.data[i + 2] > src.data[i] + 25 && src.data[i + 1] > src.data[i] + 20;
+      let l = 0, streak = 0;
+      const dither = (((x * 5 + y * 3) % 8) / 8 - 0.5) * 0.16; // ขอบวงแสงแตกเป็นจุด ไม่เป็นเส้นคม
+      for (const [lx, ly] of LAMPS) {
+        const d = Math.hypot(x - lx, (y - ly) * 1.2) / (3 * T) + dither;
+        l += d < 0.35 ? 1 : d < 0.65 ? 0.6 : d < 1 ? 0.28 : 0; // วงแสงเป็นขั้น ให้เข้ากับ pixel art
+        if (onWater && y > ly && y - ly < 3.6 * T && Math.abs(x - lx) < 4 + ((y >> 1) % 3) * 2 && y % 4 < 2) streak = Math.max(streak, 1 - (y - ly) / (4 * T));
+      }
+      l = Math.min(1.2, l) * glow;
+      const warm = [1, 0.8, 0.5];
+      for (let k = 0; k < 3; k++) out.data[i + k] = Math.min(255, src.data[i + k] * (tint[k] + l * warm[k]) + streak * glow * 190 * warm[k]);
+      out.data[i + 3] = 255;
+    }
+  return out;
+}
+await writePng(`${INBOX}/canal-scene.png`, preview(canalScene(tiles, 0), 2, CW * T));
+await writePng(`${INBOX}/canal-scene-evening.png`, preview(lit(canalScene(tiles, 0), [1.05, 0.82, 0.68], 0.25), 2, CW * T));
+await writePng(`${INBOX}/canal-scene-night.png`, preview(lit(canalScene(tiles, 0), [0.36, 0.42, 0.66], 0.85), 2, CW * T));
+await writePng(`${INBOX}/canal-scene-winter.png`, preview(canalScene(seasonTiles.winter, 0), 2, CW * T));
+
 const anim = tiles.filter((t) => t.anim).length;
 console.log(`ground.png: ${tiles.length} ช่อง (${anim} ช่องขยับ ${FRAMES} เฟรม) · ${OUT}/ground.tsj`);
 console.log(`ฤดูอื่น: ${SEASONS.slice(1).map((s) => `${OUT}/ground-${s}.png`).join(" · ")} (ช่องเลขเดียวกัน)`);
-console.log(`ดูภาพ: ${INBOX}/ground-sheet-4x.png · ${INBOX}/ground-scene.png · ${INBOX}/ground-scene.gif · น้ำตก ${INBOX}/water-scene.gif / water-scene-winter.png`);
+console.log(`ดูภาพ: ${INBOX}/ground-sheet-4x.png · ${INBOX}/ground-scene.png · ${INBOX}/ground-scene.gif · น้ำตก ${INBOX}/water-scene.gif / water-scene-winter.png · สองระดับ ${INBOX}/level-scene.png / level-scene-winter.png · คลอง+แสง ${INBOX}/canal-scene.png / -evening / -night / -winter`);

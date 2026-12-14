@@ -57,6 +57,13 @@
       "when": 1797054973503,
       "tag": "0007_stamina_events",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797223472934,
+      "tag": "0008_ground_items_level",
+      "breakpoints": true
     }
   ]
 }

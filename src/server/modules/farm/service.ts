@@ -1,7 +1,7 @@
 import { and, asc, eq } from "drizzle-orm";
 import { BALANCE } from "../../../shared/balance-config.js";
 import { cropItemId, parseCropItem, parseFertilizerItem, type FertilizerKind } from "../../../shared/items.js";
-import { frontTile, plotAt, standingTile, tileSolid, type Facing, type GameMap, type TileXY } from "../../../shared/tilemap.js";
+import { frontTile, plotAt, standingTile, tileSolid, type Facing, type GameMap, type Level, type TileXY } from "../../../shared/tilemap.js";
 import { GameError } from "../../core/errors.js";
 import { farmPlots, farmTiles, inventoryItems, players } from "../../db/schema/index.js";
 import { recordStaminaSpend } from "../../db/stamina.js";
@@ -22,7 +22,7 @@ export type FarmAction = "till" | "water" | "plant" | "fertilize" | "harvest";
 export interface ActInput {
   playerId: number;
   /** ตำแหน่งจาก state ของ server (ไม่ใช่ที่ client ส่ง) */
-  body: { zone: string; x: number; y: number; facing: Facing };
+  body: { zone: string; x: number; y: number; level?: Level; facing: Facing };
   tileX: number;
   tileY: number;
   itemId?: string;
@@ -183,8 +183,8 @@ export function createFarm(deps: FarmDeps) {
     const inReach = same(t, frontTile(map, a.body, a.body.facing, BALANCE.actions.rangeTiles))
       || (action === "water" && same(t, standingTile(map, a.body)));
     if (!inReach) fail("farm.out_of_range");
-    const plot = plotAt(map, t);
-    if (!plot || tileSolid(map, t)) fail("farm.invalid_tile");
+    const plot = plotAt(map, t, a.body.level);
+    if (!plot || tileSolid(map, t, a.body.level)) fail("farm.invalid_tile");
 
     const out = await withTx(db, async (tx) => {
       const [owner] = await tx.select({ id: farmPlots.ownerId }).from(farmPlots).where(and(eq(farmPlots.zone, map.id), eq(farmPlots.plot, plot!)));

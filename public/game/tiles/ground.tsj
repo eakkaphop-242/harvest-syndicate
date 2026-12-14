@@ -4,11 +4,11 @@
  "name": "ground",
  "tilewidth": 32,
  "tileheight": 32,
- "tilecount": 476,
+ "tilecount": 481,
  "columns": 16,
  "image": "ground.png",
  "imagewidth": 512,
- "imageheight": 960,
+ "imageheight": 992,
  "margin": 0,
  "spacing": 0,
  "tiles": [
@@ -6201,6 +6201,56 @@
      "value": "snow-1111"
     }
    ]
+  },
+  {
+   "id": 476,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "grass-3"
+    }
+   ]
+  },
+  {
+   "id": 477,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "grass-4"
+    }
+   ]
+  },
+  {
+   "id": 478,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "grass-5"
+    }
+   ]
+  },
+  {
+   "id": 479,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "grass-6"
+    }
+   ]
+  },
+  {
+   "id": 480,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "grass-7"
+    }
+   ]
   }
  ],
  "wangsets": [
@@ -7517,6 +7567,71 @@
       1,
       0,
       5,
+      0,
+      1
+     ]
+    },
+    {
+     "tileid": 476,
+     "wangid": [
+      0,
+      1,
+      0,
+      1,
+      0,
+      1,
+      0,
+      1
+     ]
+    },
+    {
+     "tileid": 477,
+     "wangid": [
+      0,
+      1,
+      0,
+      1,
+      0,
+      1,
+      0,
+      1
+     ]
+    },
+    {
+     "tileid": 478,
+     "wangid": [
+      0,
+      1,
+      0,
+      1,
+      0,
+      1,
+      0,
+      1
+     ]
+    },
+    {
+     "tileid": 479,
+     "wangid": [
+      0,
+      1,
+      0,
+      1,
+      0,
+      1,
+      0,
+      1
+     ]
+    },
+    {
+     "tileid": 480,
+     "wangid": [
+      0,
+      1,
+      0,
+      1,
+      0,
+      1,
       0,
       1
      ]

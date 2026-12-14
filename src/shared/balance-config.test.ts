@@ -169,6 +169,16 @@ describe("BALANCE Stamina & บิล", () => {
 });
 
 // ค่าที่เคาะแล้วใน PR #117 (มติ 2026-12-11) ย้ายเข้า config ตาม issue #121 ข้อ ข
+describe("BALANCE.land ที่ดิน 6 ระดับ (มติ 2026-12-14)", () => {
+  it("ส่วนทั้ง 6 ปูเต็มผืน 24×18 พอดี ไม่ซ้อน ไม่เหลือช่องว่าง · ราคาแพงขึ้นทุกระดับ", () => {
+    const { fullTiles: [w, h], levels } = BALANCE.land;
+    expect(levels).toHaveLength(6);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++)
+      expect(levels.filter((l) => x >= l.x && x < l.x + l.w && y >= l.depth && y < l.depth + l.h)).toHaveLength(1);
+    expect(levels.map((l) => l.price)).toEqual([0, 3000, 7000, 15000, 30000, 60000]);
+  });
+});
+
 describe("BALANCE ค่ามติ 2026-12-11 (issue #121 ข้อ ข)", () => {
   it("ผ่อนผันหว่าน → รดน้ำครั้งแรก = 5 นาที", () => {
     expect(BALANCE.crops.firstWaterGraceRealMinutes).toBe(5);

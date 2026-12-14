@@ -193,12 +193,12 @@ describe("movement (แมป dev)", () => {
     expect(reached("beach", 20, 25, 0)).toBe(false); // ในทะเล
     const farm = maps.get("farm-lane-1")!;
     const homes = [...farm.lots.values()].filter((l) => /^home-\d+$/.test(l.name));
-    expect(homes).toHaveLength(16);
+    expect(homes).toHaveLength(8);
     // เดินถึงหน้าบ้านผู้เล่นทุกแปลง
     expect(homes.filter((l) => ![0, 1, 2, 3, 4, 5, 6].some((i) => reached("farm-lane-1", l.x / 32 + i, (l.y + l.h) / 32, 0))).map((l) => l.name)).toEqual([]);
     // ทุกแปลงมี Silo · คลังของ · Shipping Bin และเดินไปยืนติดได้ · แปลงผักเดินเข้าได้ทุกช่อง
-    expect(farm.plots.size).toBe(16);
-    expect(farm.stores).toHaveLength(48);
+    expect(farm.plots.size).toBe(8);
+    expect(farm.stores).toHaveLength(24);
     const beside = (s: { x: number; y: number; w: number; h: number }) => {
       const x = s.x / 32, y = s.y / 32, w = s.w / 32, h = s.h / 32;
       return Array.from({ length: w }, (_, i) => [x + i, y + h]).concat(Array.from({ length: h }, (_, j) => [x - 1, y + j]), Array.from({ length: h }, (_, j) => [x + w, y + j]), Array.from({ length: w }, (_, i) => [x + i, y - 1]));

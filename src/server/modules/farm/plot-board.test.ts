@@ -22,8 +22,8 @@ const add = async (name: string) => {
 const board = async (me: string | null = null) => boardRows(await readPlotOwners(db, maps), Z, me);
 
 describe("กระดานย่าน", () => {
-  it("ครบ 16 แปลง เรียงตามเลข · คนใหม่ได้แปลงเลขน้อยสุดที่ว่าง (ติดปากซอย)", async () => {
-    expect((await board()).map((r) => r.plot)).toEqual(Array.from({ length: 16 }, (_, i) => String(i + 1)));
+  it("ครบ 8 แปลง เรียงตามเลข · คนใหม่ได้แปลงเลขน้อยสุดที่ว่าง (ติดปากซอย)", async () => {
+    expect((await board()).map((r) => r.plot)).toEqual(Array.from({ length: 8 }, (_, i) => String(i + 1)));
     expect((await add("มะลิ")).plot).toBe("1");
     expect((await add("ต้น")).plot).toBe("2");
     expect((await board("ต้น")).slice(0, 3)).toEqual([

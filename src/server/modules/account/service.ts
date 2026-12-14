@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import express, { type Request, type Response, type Router } from "express";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { listStores } from "../inventory/storage.js";
 import { freshView } from "../../../shared/spoilage.js";
 import { AccountCode, CharacterCreate } from "../../../shared/protocol.js";
 import { log } from "../../core/log.js";
@@ -250,7 +251,7 @@ export function createAccounts(deps: AccountDeps) {
         const v = freshView(i, "backpack", now);
         return { slot: i.slot, itemId: i.itemId, qty: i.qty, star: v.star, freshness: v.stage, agedHours: v.agedHours };
       });
-      res.json({ ok: true, character: { ...p, plots, backpack } });
+      res.json({ ok: true, character: { ...p, plots, backpack, stores: await listStores(db, a.playerId, now) } });
     });
 
     r.post("/character", json, async (req, res) => {

@@ -80,6 +80,7 @@ describe("ชุดเริ่มต้น (#78)", () => {
     const r = await call(t, "GET", "/character");
     expect(r.character).toMatchObject({ name: "ชาวนาเอ", cash: 50, plots: [{ zone: "dev-sandbox", plot: "1" }] });
     expect(r.character.backpack).toHaveLength(6);
+    expect(r.character.stores.silo).toEqual({ limit: BALANCE.storage.silo.startItems, items: [] });
     expect(r.character.backpack[0]).toMatchObject({ itemId: "tool.hoe.wood", star: null, freshness: "fresh" });
     // ดาวที่ส่งให้ client = หลังคิดความสดแล้ว (#53)
     const [me] = await db.select().from(players).where(eq(players.name, "ชาวนาเอ"));

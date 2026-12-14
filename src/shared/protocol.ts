@@ -63,6 +63,10 @@ export const AckCode = z.enum([
   "inventory.reserved", //     ของนั้นเจ้าของฟาร์มยังจองเก็บอยู่ (BALANCE.theft.dropOwnerOnlyPickupSeconds)
   // --- ทำปุ๋ย (#79) ---
   "inventory.not_enough_rotten", // ผักเน่าในกระเป๋าไม่พอทำปุ๋ยจำนวนที่ขอ (BALANCE.crops.fertilizer.compost.rottenPerBag)
+  // --- ฝาก/ถอนของ (#202) · ระยะ/เจ้าของ/ไม่มีของ/กระเป๋าเต็มใช้รหัส farm.* ด้านบน ---
+  "inventory.no_store", //    ช่องนั้นไม่มีที่เก็บของ
+  "inventory.wrong_store", // ที่เก็บนี้ไม่รับของชิ้นนี้ (เช่น เครื่องมือใส่ Silo, ผักเน่าใส่ Shipping Bin)
+  "inventory.store_full", //  ความจุไม่พอสำหรับจำนวนที่ฝาก (ไม่มีอะไรเปลี่ยน)
 ]);
 export type AckCode = z.infer<typeof AckCode>;
 
@@ -172,6 +176,10 @@ export const ClientMessages = {
   "inventory.pickup": z.object(Tile).strict(),
   /** ปุ่ม "ทำปุ๋ย": ผักเน่าในกระเป๋า → ปุ๋ยหมัก `bags` ถุง (client คิดจำนวนสูงสุดด้วย `compostFromRotten`) · เพดาน 1000 กันค่ามหาศาล ไม่ใช่ค่าเกม */
   "inventory.makeCompost": z.object({ bags: posInt(1000) }).strict(),
+  /** ฝาก: กระเป๋าช่อง `slot` → ที่เก็บที่ช่อง tileX,tileY (ตรงหน้าหรือช่องที่ยืน) */
+  "inventory.deposit": z.object({ ...Tile, slot: uint(255), itemId: z.string().min(1).max(64), qty: posInt(1000) }).strict(),
+  /** ถอน: `id` = แถวของในที่เก็บ (จาก `GET /api/character` → `stores`) */
+  "inventory.withdraw": z.object({ ...Tile, id: posInt(0x7fff_ffff), qty: posInt(1000) }).strict(),
   // --- dev เท่านั้น (ปิดเมื่อ NODE_ENV=production) — ใช้ลอง protocol บนเครื่อง: `pnpm try:protocol` ---
   "dev.echo": z.object({ n: uint(1000) }).strict(),
   "dev.fail": z.object({}).strict(),

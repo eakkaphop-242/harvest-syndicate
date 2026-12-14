@@ -4,11 +4,15 @@
  * เลเยอร์ `Zones` (object layer): `type = spawn` (name = ชื่อจุด), `type = door` (properties targetMap, targetSpawn),
  * `type = plot` (name = เลขแปลง — สี่เหลี่ยมครอบช่องดินที่พรวนได้ของแปลงนั้น)
  *
+ * `type = store` (name = silo|barn|fridge|shippingBin) = ที่เก็บของ · property `plot` = ของเจ้าของแปลงนั้น · ไม่ใส่ = ของส่วนตัวของคนที่เปิด
+ *
  * ชั้นสูง-ต่ำ (มติผังเมือง 2026-12-14): `Collision` = ชั้น 0 · `Collision@1` = ชั้น 1 (ลานบน/บนสะพาน) · `Zones` `type = level`
  * (property `level` 0|1) = เท้าแตะแล้วย้ายไปชั้นนั้น วางเป็นคู่หัว-ท้ายบันได · spawn/plot/door ใส่ property `level` ได้ (door ไม่ใส่ = ทุกชั้น)
  *
  * ชิ้นแมปถอดเข้าออก (มติผังเมืองข้อ 2 · ตัวประกอบอยู่ที่ `town.ts`): `type = edge` = ช่องต่อชิดขอบแมป · `type = lot` = ที่วางอาคาร
  */
+import { STORE_IDS, type StoreId } from "./inventory.js";
+
 export type Level = 0 | 1;
 export interface TiledProperty { name: string; type?: string; value: unknown }
 export interface TiledObject { id: number; name?: string; type?: string; class?: string; x: number; y: number; width?: number; height?: number; properties?: TiledProperty[] }
@@ -22,6 +26,8 @@ export type Side = "N" | "E" | "S" | "W";
 /** ช่องต่อกับชิ้นแมปข้าง ๆ — `to` ใส่ตอนประกอบตามไฟล์ .world (ไม่มี = ยังไม่มีชิ้นมาต่อ ทางปิด) */
 export interface Edge extends Rect { name: string; side: Side; level: Level; to?: { map: string; dx: number; dy: number } }
 export interface Lot extends Rect { name: string; level: Level }
+/** ที่เก็บของ (#202) — การชนวาดแยกใน `Collision` */
+export interface Store extends Rect { kind: StoreId; plot?: string; level: Level }
 /** ประตูในห้องที่ออกไปหน้าอาคาร — ปลายทางตามล็อตที่อาคารตั้งอยู่ตอนนั้น (ย้ายอาคารแล้วไม่ต้องแก้แมปห้อง) */
 export const OUTSIDE = "@outside";
 
@@ -50,6 +56,7 @@ export interface GameMap {
   doors: Door[];
   /** แปลงฟาร์ม: ชื่อ → สี่เหลี่ยม (พิกเซล) */
   plots: Map<string, Rect & { level?: Level }>;
+  stores: Store[];
   properties: Record<string, unknown>;
 }
 
@@ -97,6 +104,7 @@ export function parseTiledMap(id: string, json: unknown): GameMap {
   const spawns: GameMap["spawns"] = new Map();
   const doors: Door[] = [];
   const plots: GameMap["plots"] = new Map();
+  const stores: Store[] = [];
   for (const l of layers.filter((x) => x.name === "Zones" && x.type === "objectgroup")) {
     for (const o of l.objects ?? []) {
       const p = props(o.properties);
@@ -132,9 +140,15 @@ export function parseTiledMap(id: string, json: unknown): GameMap {
         if (plots.has(o.name)) throw new Error(`map ${id}: ชื่อแปลง "${o.name}" ซ้ำ`);
         plots.set(o.name, { x: o.x, y: o.y, w: o.width!, h: o.height!, ...lv });
       }
+      if (kindOf(o) === "store") {
+        const kind = STORE_IDS.find((k) => k === o.name);
+        if (!kind || !((o.width ?? 0) > 0 && (o.height ?? 0) > 0)) throw new Error(`map ${id}: store #${o.id} ชื่อต้องเป็น ${STORE_IDS.join("/")} และมีขนาด`);
+        stores.push({ kind, x: o.x, y: o.y, w: o.width!, h: o.height!, level: level ?? 0, ...(p.plot === undefined ? {} : { plot: String(p.plot) }) });
+      }
     }
   }
-  return { id, widthPx: m.width * tile, heightPx: m.height * tile, tile, cols: m.width, rows: m.height, solid, solidRects, upper, levelZones, edges, lots, built: new Map(), outside: null, spawns, doors, plots, properties: props(m.properties) };
+  for (const s of stores) if (s.plot != null && !plots.has(s.plot)) throw new Error(`map ${id}: store ${s.kind} ผูกกับแปลง "${s.plot}" ที่ไม่มี`);
+  return { id, widthPx: m.width * tile, heightPx: m.height * tile, tile, cols: m.width, rows: m.height, solid, solidRects, upper, levelZones, edges, lots, built: new Map(), outside: null, spawns, doors, plots, stores, properties: props(m.properties) };
 }
 
 /** ช่องต่อระหว่างชิ้นแมปยาวเท่ากันทุกจุด ชิ้นไหนก็ต่อกันได้ */
@@ -198,6 +212,12 @@ export function plotAt(map: GameMap, t: TileXY, level: number = 0): string | nul
   const cx = (t.tx + 0.5) * map.tile, cy = (t.ty + 0.5) * map.tile;
   for (const [name, r] of map.plots) if ((r.level ?? 0) === level && cx >= r.x && cx < r.x + r.w && cy >= r.y && cy < r.y + r.h) return name;
   return null;
+}
+
+/** ที่เก็บของที่ช่องนี้ (นับจากกึ่งกลางช่อง) */
+export function storeAt(map: GameMap, t: TileXY): Store | undefined {
+  const cx = (t.tx + 0.5) * map.tile, cy = (t.ty + 0.5) * map.tile;
+  return map.stores.find((r) => cx >= r.x && cx < r.x + r.w && cy >= r.y && cy < r.y + r.h);
 }
 
 /** ทิศที่ client ส่ง (เจตนา) */

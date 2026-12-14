@@ -10,7 +10,7 @@
  "tileheight": 32,
  "infinite": false,
  "nextlayerid": 4,
- "nextobjectid": 100,
+ "nextobjectid": 101,
  "tilesets": [],
  "layers": [
   {
@@ -173,6 +173,17 @@
        "value": "fromHouse"
       }
      ]
+    },
+    {
+     "id": 100,
+     "name": "fridge",
+     "type": "store",
+     "x": 32,
+     "y": 32,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true
     }
    ]
   }

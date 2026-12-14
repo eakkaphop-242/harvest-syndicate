@@ -9,7 +9,7 @@ import { withTx } from "../../db/tx.js";
 import type { Database, Tx } from "../../db/types.js";
 import { calendar, seasonEndMs, REAL_DAY_MS, realDayIndex } from "../world/clock.js";
 import { ensureWeather } from "../world/service.js";
-import type { FarmRules, PlotInput, Stack, StaminaAction, WetInterval } from "./rules.js";
+import type { FarmRules, PlotInput, Stack, Star, StaminaAction, WetInterval } from "./rules.js";
 
 /**
  * Action ทำฟาร์มฝั่ง server (#76 · G4): พรวน / รดน้ำ / หว่าน / ใส่ปุ๋ย / เก็บเกี่ยว
@@ -17,6 +17,8 @@ import type { FarmRules, PlotInput, Stack, StaminaAction, WetInterval } from "./
  * ทุกการเขียน (ช่องดิน + กระเป๋า + Stamina) อยู่ใน Tx เดียว — ล้มกลางทาง = ไม่มีอะไรเปลี่ยน
  * ไม่ผูก Colyseus: รับตำแหน่งผู้เล่นและ `now` เข้ามา → ทดสอบได้
  */
+/** กองผักที่เก็บได้ — ผักมีดาวเสมอ */
+export type HarvestStack = Stack & { star: Star };
 export type FarmAction = "till" | "water" | "plant" | "fertilize" | "harvest";
 
 export interface ActInput {
@@ -35,7 +37,7 @@ export interface FarmDeps {
   rng?: () => number;
   /** ปุ๋ยที่เปิดใช้แล้ว — Demo มีแค่ compost (#79: manure/fishEmulsion ใส่ type ไว้แต่ยังไม่เปิด) */
   enabledFertilizers?: readonly FertilizerKind[];
-  /** ขั้นกระเป๋า — ยังไม่มีระบบอัปเกรด (#77) ทุกคนใช้ขั้นเริ่มต้น */
+  /** ขั้นกระเป๋า — ยังไม่มีที่ซื้ออัปเกรด (ร้านช่าง C6) ทุกคนใช้ขั้น 0 */
   backpackLevel?: (playerId: number) => number;
   /** ความคืบหน้าทักษะปลูก 0..1 = เลเวล ÷ เลเวลสูงสุด (E1 ยังไม่เคาะ/ยังไม่มีระบบ → ค่าเริ่ม 0) · rollHarvest คิดโบนัส 2★/5★ จาก BALANCE เอง */
   skillProgress?: (playerId: number) => number;
@@ -147,21 +149,32 @@ export function createFarm(deps: FarmDeps) {
 
   /**
    * เก็บผลผลิตของช่องนี้ทั้งต้น → ใส่กระเป๋า `toPlayerId` · ดาวสุ่มตามสภาพต้น + ทักษะของ `starOwnerId` (เจ้าของแปลง)
-   * ยังไม่สุก = farm.not_ready · เหี่ยวแล้ว = farm.withered · กระเป๋าเต็ม = farm.backpack_full (ทั้ง Tx ยกเลิก) · tile ต้องล็อก FOR UPDATE มาแล้ว
+   * ยังไม่สุก = farm.not_ready/เหี่ยวแล้ว · กระเป๋าเต็ม = farm.backpack_full (ทั้ง Tx ยกเลิก) · tile ต้องล็อก FOR UPDATE มาแล้ว
    */
-  async function harvestTileTx(tx: Tx, tile: TileRow, who: { starOwnerId: number; toPlayerId: number }, now: number): Promise<Stack[]> {
+  async function harvestTileTx(tx: Tx, tile: TileRow, who: { starOwnerId: number; toPlayerId: number }, now: number): Promise<HarvestStack[]> {
     const cs = await cropStateTx(tx, tile, now);
     if (!cs) return fail("farm.invalid_tile");
-    if (cs.state.withered) fail("farm.withered");
     if (!cs.state.ready) fail("farm.not_ready");
     const { stars } = deps.rules.rollHarvest(cs.crop.slot, cs.state.wateredWholeTime, tile.fertilizer ?? "none", skill(who.starOwnerId), rng);
     // ดาวทีละผล → รวมเป็นกองละดาว (ดาวน้อยก่อน) แล้วใส่กระเป๋าทีละกอง — ล้นกองไหน = ยกเลิกทั้งหมด
-    const stacks: Stack[] = [...new Set(stars)].sort().map((star) => ({ itemId: tile.cropId!, star, rotten: false, count: stars.filter((s) => s === star).length, agedHours: 0 }));
+    const stacks: HarvestStack[] = [...new Set(stars)].sort().map((star) => ({ itemId: tile.cropId!, star, rotten: false, count: stars.filter((s) => s === star).length, agedHours: 0 }));
     for (const s of stacks) await putInBackpack(tx, who.toPlayerId, s, now);
     const set = (v: Partial<typeof farmTiles.$inferInsert>) => tx.update(farmTiles).set({ ...v, updatedAt: new Date(now) }).where(eq(farmTiles.id, tile.id));
     if (cs.crop.slot === "regrow") await set({ lastHarvestAt: new Date(now), harvestCount: tile.harvestCount + 1 });
     else await set({ cropId: null, plantedAt: null, lastHarvestAt: null, fertilizer: null, harvestCount: 0 });
     return stacks;
+  }
+
+  /**
+   * เก็บกวาดต้นเหี่ยว (มติ 2026-12-14): ได้ผักเน่าไปทำปุ๋ย · ดินยังพรวนอยู่ ปลูกใหม่ได้เลย · ไม่เสีย Stamina ไม่ได้แต้มงานผลิต
+   * คืน null = ต้นนี้ยังไม่เหี่ยว · กระเป๋าเต็ม = farm.backpack_full
+   */
+  async function clearWitheredTx(tx: Tx, tile: TileRow, playerId: number, now: number): Promise<Stack[] | null> {
+    if (!(await cropStateTx(tx, tile, now))?.state.withered) return null;
+    const s: Stack = { itemId: tile.cropId!, star: 1, rotten: true, count: BALANCE.crops.witheredRottenPerPlant, agedHours: BALANCE.spoilage.rotRealHours };
+    await putInBackpack(tx, playerId, s, now);
+    await tx.update(farmTiles).set({ cropId: null, plantedAt: null, lastHarvestAt: null, fertilizer: null, harvestCount: 0, updatedAt: new Date(now) }).where(eq(farmTiles.id, tile.id));
+    return [s];
   }
 
   /** ช่องนี้มีพืชสุกพร้อมเก็บไหม */
@@ -240,6 +253,8 @@ export function createFarm(deps: FarmDeps) {
         }
         case "harvest": {
           if (!tile) return fail("farm.invalid_tile");
+          const cleared = await clearWitheredTx(tx, tile, a.playerId, now);
+          if (cleared) return { harvested: cleared };
           const harvested = await harvestTileTx(tx, tile, { starOwnerId: a.playerId, toPlayerId: a.playerId }, now);
           await recordProductiveWork(tx, { playerId: a.playerId, action: "harvest", at: new Date(now) }); // เฉพาะเจ้าของเก็บ — โจรได้ผักไม่ได้แต้ม
           return { harvested };

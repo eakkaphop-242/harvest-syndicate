@@ -39,12 +39,12 @@ export const MIN = 60_000, HOUR = 60 * MIN;
 
 /**
  * ฟาร์มใน DB หน่วยความจำ 1 ผู้เล่น (แปลง 1 = ช่อง x 1–6, y 5–8) แดดทุกวัน
- * กติกา Stamina + การโต + เก็บเกี่ยว = ตัวจริงที่ server ใช้ (`farmRules`) · กระเป๋า/ปุ๋ยยังเป็นตัวแทนจนกว่า #77/#79 เสร็จ
+ * กติกา Stamina + การโต + เก็บเกี่ยว + กระเป๋า = ตัวจริงที่ server ใช้ · ปุ๋ยยังเป็นตัวแทนจนกว่า #79 เสร็จ
  */
 export async function openTryFarm(rng?: () => number) {
   const { db, close } = await createMemoryDb();
   const epoch = lastCutoff(Date.now());
-  const rules: FarmRules = { ...standInFarmRules(), spend: farmRules.spend, mergeWetIntervals: farmRules.mergeWetIntervals, plotState: farmRules.plotState, rollHarvest: farmRules.rollHarvest };
+  const rules: FarmRules = { ...standInFarmRules(), spend: farmRules.spend, rollHarvest: farmRules.rollHarvest };
   const farm = createFarm({ maps: loadMaps(undefined, { includeDev: true }), rules, world: { epoch, worldSeed: 1 }, rng });
   await db.insert(weatherDays).values([0, 1, 2, 3, 4, 5].map((day) => ({ day, kind: "sunny" as const })));
   const [{ id }] = await db.insert(players).values({ name: "แดง" }).returning({ id: players.id });

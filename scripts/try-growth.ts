@@ -50,7 +50,7 @@ check("เก็บซ้ำ: เก็บที่ชม. 26 → สุกร�
 const raw = { slot: "long" as const, wet: wet(0, 24, 48), seasonEndMs: END };
 check("ผักดิบหยุดโตที่ชม. 40 แล้วเหี่ยวที่ชม. 64", st(raw, 63).grownMs === END && !st(raw, 63.99).withered && st(raw, 64).withered);
 
-console.log("\n4) ปลูกผ่าน server ข้ามฤดู (การโต/Stamina/ดาว ตัวจริง · กระเป๋ายังเป็นตัวแทน)");
+console.log("\n4) ปลูกผ่าน server ข้ามฤดู (การโต/Stamina/ดาว ตัวจริง · กระเป๋า ตัวจริง)");
 const g = await openTryFarm(() => 0.99);
 try {
   const seasonEnd = g.epoch + BALANCE.calendar.monthsPerSeason * 24 * HOUR;
@@ -69,7 +69,8 @@ try {
   const ripe = await go("harvest", 1, seasonEnd + 23 * HOUR);
   check("หมดฤดูไป 23 ชม. ผักสุกยังเก็บได้", ripe === "ok", ripe);
   const late = await go("harvest", 2, seasonEnd + 24 * HOUR);
-  check("หมดฤดูครบ 24 ชม. ผักเหี่ยว เก็บไม่ได้", late === "farm.withered", late);
+  const bag = (await g.db.select().from(inventoryItems)).filter((r) => r.itemId.startsWith("crop."));
+  check("หมดฤดูครบ 24 ชม. ผักเหี่ยว เก็บกวาดได้ผักเน่า 1 ชิ้น", late === "ok" && bag.filter((r) => r.rotten).map((r) => r.qty).join() === "1", late);
   const now2 = await go("plant", 3, seasonEnd + 24 * HOUR + 1000, "seed.summer.fast");
   check("เข้าฤดูร้อนแล้วหว่านเมล็ดฤดูร้อนได้", now2 === "ok", now2);
 } finally {

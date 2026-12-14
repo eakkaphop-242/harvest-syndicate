@@ -57,11 +57,10 @@ export interface TheftDeps {
   world?: CrimeWorld;
   ground?: Pick<Ground, "dropTx" | "announce">;
   /**
-   * เกณฑ์ Q4 "ใช้ Stamina ผลิตจริง ≥ `antiAlt.minStaminaLast24h` ใน 24 ชม." — ประวัติการใช้ Stamina มีแล้ว (#75: `staminaSpentSince` ใน `db/stamina.ts`)
-   * แต่ยังไม่ต่อเข้าที่นี่ — #132 ตัดสินว่า Action ไหนนับเป็น "ผลิตจริง" (ร่ายขโมย/หวดนับไหม) แล้วต่อ
-   * ไม่ส่ง = ยังไม่ตรวจข้อนี้ (ตรวจแค่อายุบัญชี)
+   * Stamina ที่ใช้ผลิตจริงใน 24 ชม. (เกณฑ์ Q4 ≥ `antiAlt.minStaminaLast24h`) — ของจริง = `productiveStaminaLast24h` ใน `db/stamina.ts`
+   * บังคับส่ง (ไม่มีค่าเริ่ม) กันลืมต่อแล้วเกณฑ์หายเงียบ ๆ
    */
-  staminaUsedLast24h?: (tx: Tx, playerId: number, now: number) => Promise<number>;
+  staminaUsedLast24h: (tx: Tx, playerId: number, now: number) => Promise<number>;
 }
 
 interface Cast {
@@ -128,7 +127,7 @@ export function createTheft(deps: TheftDeps) {
   async function checkThief(tx: Tx, thiefId: number, now: number) {
     const [a] = await tx.select({ createdAt: accounts.createdAt }).from(accounts).where(eq(accounts.playerId, thiefId));
     if (!a || now - a.createdAt.getTime() < BALANCE.antiAlt.minAccountAgeHours * H) fail("crime.new_account");
-    if (deps.staminaUsedLast24h && (await deps.staminaUsedLast24h(tx, thiefId, now)) < BALANCE.antiAlt.minStaminaLast24h) fail("crime.new_account");
+    if ((await deps.staminaUsedLast24h(tx, thiefId, now)) < BALANCE.antiAlt.minStaminaLast24h) fail("crime.new_account");
   }
 
   const lockTile = (tx: Tx, c: { zone: string; tile: TileXY }) => tx.select().from(farmTiles)

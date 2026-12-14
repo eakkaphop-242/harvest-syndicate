@@ -1,13 +1,14 @@
 /**
  * ลองหวดไล่โจร + ของหล่น + เก็บของบนพื้น (#83 ส่วน 2) — `pnpm try:swat`
  * DB ในหน่วยความจำ + แมป dev-sandbox + ระบบเดินจริง (กระเด็นชนรั้ว/ประตูจริง) · จำลองเวลาไปข้างหน้า
- * ⚠️ Stamina/การโต/ดาว/กระเป๋า ยังเป็นกติกาตัวแทน (stand-in-rules.ts) จนกว่า #75/#51/#52/#77 จะ merge
+ * ⚠️ การหัก Stamina/การโต/ดาว/กระเป๋า ใช้กติกาตัวแทน (stand-in-rules.ts) ให้ผลคงที่
  */
 import { eq } from "drizzle-orm";
 import { BALANCE } from "../src/shared/balance-config.js";
 import { standingTile, type Facing } from "../src/shared/tilemap.js";
 import { createMemoryDb } from "../src/server/db/memory-db.js";
 import { accounts, groundItems, inventoryItems, players, theftEvents, weatherDays } from "../src/server/db/schema/index.js";
+import { productiveStaminaLast24h, recordStaminaSpend } from "../src/server/db/stamina.js";
 import { createTheft, findTarget } from "../src/server/modules/crime/service.js";
 import { createFarm, type FarmAction } from "../src/server/modules/farm/service.js";
 import { standInFarmRules } from "../src/server/modules/farm/stand-in-rules.js";
@@ -30,6 +31,7 @@ const add = async (name: string, i: number) => {
   return id;
 };
 const red = await add("แดง", 1), white = await add("ขาว", 2), black = await add("ดำ", 3);
+await recordStaminaSpend(db, { playerId: red, action: "water", amount: BALANCE.antiAlt.minStaminaLast24h, at: new Date(now) }); // แดงทำงานครบเกณฑ์แล้ว (ลองตัวเกณฑ์ใน try:theft)
 const name = new Map([[red, "แดง"], [white, "ขาว"], [black, "ดำ"]]);
 
 const farm = createFarm({ maps, rules: standInFarmRules(), world: { epoch: EPOCH, worldSeed: 1 } });
@@ -53,6 +55,7 @@ const inbox: string[] = [];
 const ground = createGround({ maps, farm, listener: { added: (r) => inbox.push(`🧺 ของตกพื้นช่อง (${r.tx},${r.ty}): ${r.itemId} ${r.star}★ ×${r.qty} · เจ้าของเก็บได้คนเดียว ${BALANCE.theft.dropOwnerOnlyPickupSeconds} วิ`), removed: () => {} } });
 const theft = createTheft({
   maps, farm, ground,
+  staminaUsedLast24h: productiveStaminaLast24h, // ตัวเดียวกับ server (#132)
   notify: {
     raidAlert: (to, p) => inbox.push(`📣 ถึง${name.get(to)}: มีคนกำลังขโมยช่อง (${p.tileX},${p.tileY})`),
     raidEnded: (to, p) => inbox.push(`📣 ถึง${name.get(to)}: การขโมยจบ → ${p.outcome}`),

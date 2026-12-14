@@ -179,6 +179,21 @@ export const BALANCE = {
   },
   /** จำนวนวันจริงที่ไม่ออนไลน์ก่อนย้ายแปลงเข้าคลังสำรอง (Archive) อัตโนมัติ — มติ B6 (docs/15) */
   inactiveArchiveDays: 14,
+  /**
+   * ที่ดินผู้เล่น: ผืนใหญ่แต่แรก ล็อกไว้ จ่ายเงินเปิดทีละส่วน 6 ระดับ — มติ B6 2026-12-14 (docs/core/14, docs/proposals/land-expansion.md) [จูน]
+   * x = ห่างจากขอบซ้าย · depth = ห่างจากด้านติดซอย · price = ราคาเปิดระดับนั้น · ระดับอยู่ต่อข้ามรอบ 36 วัน
+   */
+  land: {
+    fullTiles: [24, 18],
+    levels: [
+      { x: 0, depth: 0, w: 12, h: 9, price: 0 },
+      { x: 12, depth: 0, w: 6, h: 9, price: 3000 },
+      { x: 18, depth: 0, w: 6, h: 9, price: 7000 },
+      { x: 0, depth: 9, w: 8, h: 9, price: 15000 },
+      { x: 8, depth: 9, w: 8, h: 9, price: 30000 },
+      { x: 16, depth: 9, w: 8, h: 9, price: 60000 },
+    ],
+  },
   /** Authoritative Colyseus Room Tick Rate (Hz) — G1 (docs/12) */
   tickRateHz: 20,
   /** เกณฑ์บัญชีขั้นต่ำกัน Alt-Account (ตลาด, ประมูล, ล่าค่าหัว, ประกันภัย — ยกเว้นงานรับจ้างตั้งตัวผู้เล่นใหม่) — มติ Q4 */

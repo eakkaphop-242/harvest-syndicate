@@ -182,13 +182,13 @@
         {
           "slug": "player-house",
           "th": "บ้านผู้เล่น",
-          "cell": "224x160",
+          "cell": "160x160",
           "variants": [
             "normal look for spring, summer and autumn",
             "winter: the exact same building with a thick layer of white snow on the roof and a little snow on ledges and the ground edge",
             "night lights: the exact same daytime building and colors, only the windows glow warm yellow from inside (no dark sky, no tint)"
           ],
-          "what": "a cozy small wooden farmhouse, footprint 7 tiles wide and 3 tiles deep, pitched roof, one front door in the middle, two windows, small porch step",
+          "what": "a cozy small wooden farmhouse, footprint 5 tiles wide and 3 tiles deep, pitched roof, one front door in the middle, two windows, small porch step",
           "nightSnow": true
         },
         {
@@ -230,13 +230,13 @@
         {
           "slug": "seed-shop",
           "th": "ร้านเมล็ด",
-          "cell": "224x160",
+          "cell": "160x160",
           "variants": [
             "normal look for spring, summer and autumn",
             "winter: the exact same building with a thick layer of white snow on the roof and a little snow on ledges and the ground edge",
             "night lights: the exact same daytime building and colors, only the windows glow warm yellow from inside (no dark sky, no tint)"
           ],
-          "what": "a friendly village seed and farm supply shop, footprint 7 tiles wide and 3 deep, shop sign with a sprout emblem (no text), awning over the front, seed sacks by the door",
+          "what": "a friendly village seed and farm supply shop, footprint 5 tiles wide and 3 deep, shop sign with a sprout emblem (no text), awning over the front, seed sacks by the door",
           "nightSnow": true
         },
         {

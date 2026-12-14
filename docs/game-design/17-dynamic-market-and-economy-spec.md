@@ -153,6 +153,7 @@ $$\tau_{\text{total}} = \tau_{\text{base}} + \tau_{\text{glut}}(\bar{M}) + \tau_
 2. **Progressive Land & Building Upkeep Formula (`C3` — เชื่อม `B6` & `H1`):**
    $$\text{Upkeep}_{\text{24h}}(p) = \sum_{L \in \text{Plots}(p)} \Big(\text{BaseLand}_L \cdot (1 + \kappa \cdot \max(0, n_{\text{plots}} - 1))\Big) + \sum_{B \in \text{Buildings}(p)} \text{BaseBldg}_B$$
    - **Starter Plot (`1` แปลงแรก):** $\text{BaseLand}$ ต่ำมากและตัวคูณ $\kappa = 0$ เพื่อไม่ให้ผู้เล่นใหม่ตายตั้งแต่ต้นเกม
+   - **ระดับที่ดิน 2–6 (มติ 2026-12-14):** ค่าดูแลต้องเพิ่มตามระดับที่เปิด · **อัตรายังไม่เคาะ** ([`land-expansion`](../proposals/land-expansion.md) ข้อ 4)
    - **Prime Plots (`B6`) / การถือหลายแปลง (`n_plots > 1`):** $\text{BaseLand}$ สูงขึ้นตามทำเล + ค่าปรับทวีคูณ $\kappa \approx 0.15\text{--}0.25$ ต่อแปลงเสริม เพื่อให้คนรวยมีค่าใช้จ่ายคงที่สูงขึ้นเรื่อยๆ และต้องใช้ **ห้องเย็น/โรงเรือน/ทำเลทอง** อย่างคุ้มค่าที่สุด
 
 #### C. Shipping Bin Staggered Cutoff (`B4`)

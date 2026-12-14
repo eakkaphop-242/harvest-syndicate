@@ -7,6 +7,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import sharp from "sharp";
+import { BALANCE } from "../src/shared/balance-config.js";
 import type { BuildingsFile } from "../src/shared/town.js";
 import { readImage } from "./lib/image-io.js";
 import { EVENING, NIGHT, lit } from "./lib/light.js";
@@ -29,7 +30,7 @@ const rnd = (x: number, y: number, s: number) => { let h = (Math.imul(x, 3747613
 
 // ---------- ชิ้นแมพ (พิกัดโลก หน่วยช่อง) ----------
 /** โลกเริ่มที่ (X0, Y0) — เมืองอยู่ที่ 0,0 เหมือนเดิม ดอยอยู่เหนือขึ้นไป (y ติดลบ) ชายหาดอยู่ตะวันตก (x ติดลบ) */
-const X0 = -40, Y0 = -44, X1 = 120, Y1 = 80, W = X1 - X0, H = Y1 - Y0;
+const X0 = -40, Y0 = -44, X1 = 170, Y1 = 80, W = X1 - X0, H = Y1 - Y0;
 const at = (x: number, y: number) => (y - Y0) * W + x - X0;
 const PIECES = [
   { name: "mountain", x: 0, y: -44, w: 52, h: 44 },
@@ -37,7 +38,7 @@ const PIECES = [
   { name: "town-civic", x: 0, y: 0, w: 52, h: 17 },
   { name: "town-plaza", x: 0, y: 17, w: 52, h: 39 },
   { name: "town-docks", x: 0, y: 56, w: 52, h: 24 },
-  { name: "farm-lane-1", x: 52, y: 12, w: 68, h: 54 },
+  { name: "farm-lane-1", x: 52, y: 12, w: 116, h: 54 },
 ];
 const pieceAt = (x: number, y: number) => PIECES.find((p) => x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h);
 
@@ -110,18 +111,25 @@ lot("black-market", 1, 58, 3, 3); lot("bait", 7, 58, 7, 3); lot("tailor", 21, 58
 const kindAt = (l: Lot) => data.lots?.[l.piece]?.[l.name] ?? null;
 const doorX = (l: Lot) => { const k = kindAt(l), b = k ? data.buildings![k]! : null; return b ? l.x + Math.floor((l.w - b.size[0]) / 2) + (b.doorTx ?? Math.floor(b.size[0] / 2)) + 0.5 : l.x + l.w / 2; };
 
-// ---------- แปลงบ้านผู้เล่น 16 แปลง (ขนาดแปลงยังไม่เคาะ — ใช้วางภาพเท่านั้น) ----------
-type Home = Rect & { n: number; lane: "S" | "N"; gate: number; hx: number; hy: number; fx: number; fy: number };
+// ---------- ที่ดินผู้เล่น 8 ผืน (24×18 ใหญ่แต่แรก เปิดทีละส่วน 6 ระดับ · docs/core/14 · BALANCE.land) ----------
+const [PLOT_W, PLOT_H] = BALANCE.land.fullTiles;
+/** ส่วนที่เปิดในระดับ i+1 → สี่เหลี่ยมในโลก (ข้อมูลนับจากมุมซ้ายด้านติดซอย) */
+const landRect = (h: Home, i: number): Rect => { const l = BALANCE.land.levels[i]!; return { x: h.x + l.x, y: h.lane === "S" ? h.y + h.h - l.depth - l.h : h.y + l.depth, w: l.w, h: l.h }; };
+// ในแปลงมี บ้าน 5×3 · แปลงผัก 4×4 · Silo 2×2 · คลังของ 5×3 · Shipping Bin 2×1 และทางเดินถึงทุกอย่าง
+type Store = "silo" | "barn" | "shippingBin";
+type Home = Rect & { n: number; lane: "S" | "N"; gate: number; hx: number; hy: number; fx: number; fy: number; stores: [Store, number, number][] };
+const STORE: Record<Store, { sprite: string; w: number; h: number }> = { silo: { sprite: "silo", w: 2, h: 2 }, barn: { sprite: "storage-barn", w: 5, h: 3 }, shippingBin: { sprite: "shipping-bin", w: 2, h: 1 } };
 const homes: Home[] = [];
 for (let c = 0; c < 4; c++)
-  for (const [r, [y, lane]] of ([[14, "S"], [28, "N"], [38, "S"], [52, "N"]] as [number, "S" | "N"][]).entries()) {
-    const x = 63 + c * 13 + (r % 2 ? 0 : 0.0), off = [0, 1, 0, 1][(c + r) % 4]!;
-    const yy = y + (lane === "S" ? [0, 1, 1, 0][c]! * (r === 0 ? 1 : 0) : 0);
-    homes.push({ n: c * 4 + r + 1, x, y: yy, w: 12, h: 9, lane, gate: x + 7.5, hx: x + (off ? 0 : 0), hy: yy + (lane === "S" ? 3 : 5), fx: x + 8, fy: yy + (lane === "S" ? 2 : 4) });
+  for (const lane of ["S", "N"] as const) {
+    const S = lane === "S", x = 65 + c * 25, y = S ? 15 : 41, b = S ? y + PLOT_H - 9 : y; // ประตูรั้วอยู่ด้านติดซอย: S = ล่าง · N = บน · b = แถวบนสุดของส่วนระดับ 1
+    homes.push({ n: c * 2 + (S ? 1 : 2), x, y, w: PLOT_W, h: PLOT_H, lane, gate: x + 6.5, hx: x, hy: b + (S ? 2 : 5), fx: x + 8, fy: b + (S ? 5 : 0),
+      stores: S ? [["barn", x + 6, b + 2], ["silo", x, b + 7], ["shippingBin", x + 3, b + 8]] : [["barn", x + 7, b + 6], ["silo", x, b + 1], ["shippingBin", x + 3, b]] });
   }
 homes.sort((a, b) => a.n - b.n);
-for (const h of homes) lot(`home-${h.n}`, h.hx, h.hy, 7, 3);
+for (const h of homes) lot(`home-${h.n}`, h.hx, h.hy, 5, 3);
 const OWNED = 4; // ภาพตัวอย่าง: เริ่ม 3–4 คน อยู่แปลงติดปากซอย
+const SHOW_LEVEL = [3, 1, 2, 4]; // ภาพตัวอย่าง: ระดับที่ดินของ 4 คนนี้ (ไม่ลงไฟล์แมพ)
 
 // ---------- ถนน ----------
 const PC: Pt = [18, 34.5], FC: Pt = [18, 18.5], GATE: Pt = [58, 37];
@@ -142,7 +150,7 @@ road(1.4, [38.5, 47], [43.5, 47.4], [48.5, 53.5], [44, 56.5], [38, 57]);
 road(2, [-9, 60.5], [-4, 61.5], [0, 62], [12, 62], [26, 62], [31, 61], [37, 61], [44, 60.8], [48, 61]); // เลียบท่า ข้ามปากคลอง
 road(1.6, [-0.8, 62], [-0.8, 75]); road(1.2, [48, 61], [48, 76]); // บนเขื่อนหิน
 road(1.1, [2.5, 62], [2.5, 60]);
-road(1.5, GATE, [58, 31], [63, 26], [76, 25.2], [90, 26.2], [105, 25.6], [113.5, 29], [115.5, 37], [113.5, 46], [105, 49.5], [90, 49], [76, 50], [63, 49.2], [58, 43], GATE);
+road(1.9, GATE, [75, 37.3], [95, 36.7], [115, 37.2], [135, 36.8], [155, 37], [162, 37]); // ซอย 1
 for (const l of lots) { // ทางเชื่อมหน้าประตู → ถนนใกล้สุด (ข้ามที่ว่าง)
   if (!kindAt(l)) continue;
   const a: Pt = [doorX(l), l.y + l.h + 0.6]; let b: Pt = a, best = 1e9;
@@ -150,9 +158,9 @@ for (const l of lots) { // ทางเชื่อมหน้าประต�
   road(1.1, a, b);
 }
 for (const h of homes.slice(0, OWNED)) // ประตูรั้ว → หน้าบ้าน
-  road(0.8, [h.gate, h.lane === "S" ? h.y + h.h + 1 : h.y - 1.5], [h.gate, h.hy + 3.7], [h.hx + 3.5, h.hy + 3.8]);
+  road(0.8, [h.gate, h.lane === "S" ? h.y + h.h + 3 : h.y - 3], [h.gate, h.hy + 3.2], [h.hx + 2.5, h.hy + 3.2]);
 // ลานหินรอบกลุ่มอาคาร (ย่านร้านแน่นแบบเมือง ไม่ใช่บ้านกลางทุ่ง)
-const YARDS: [number, number, number][] = [[6, 31.5, 4.6], [5, 40, 4.5], [27, 31, 5], [28, 41, 4.5], [27, 47.5, 4.6], [12.5, 46.5, 4.4], [9, 52.5, 4.2], [24, 54, 4.6], [44, 33, 4.2], [44, 47, 4], [9, 60, 5], [24, 60.5, 4.5], [27, 13, 4], [46, 13, 4]];
+const YARDS: [number, number, number][] = [[6, 31.5, 4.6], [5, 40, 4.5], [27, 31, 5], [28, 41, 4.5], [27, 47.5, 4.6], [12.5, 46.5, 4.4], [9, 52.5, 4.2], [24, 54, 4.6], [44, 33, 4.2], [44, 47, 4], [9, 60, 5], [24, 60.5, 4.5], [27, 13, 4], [46, 13, 4], [163, 37, 3.2]];
 const roadDist = (x: number, y: number) => { let d = 1e9; for (const [a, b, r] of YARDS) d = Math.min(d, Math.hypot(x - a, y - b) - r); for (const r of roads) d = Math.min(d, near(r.pts, x, y) - r.w); return Math.min(d, Math.hypot(x - PC[0], y - PC[1]) - 9.2, Math.hypot(x - FC[0], y - FC[1]) - 5.3, Math.hypot(x - GATE[0], y - GATE[1]) - 3.6); };
 /** พื้นบก (ยังไม่คิดน้ำ) แล้วบังคับให้คู่ที่ไม่มีขอบต่อมีหญ้าคั่น */
 const grid = <V,>(f: (i: number, j: number) => V) => { const a: V[] = []; for (let j = Y0; j <= Y1; j++) for (let i = X0; i <= X1; i++) a.push(f(i, j)); return (i: number, j: number) => a[(Math.min(Y1, Math.max(Y0, j)) - Y0) * (W + 1) + Math.min(X1, Math.max(X0, i)) - X0]!; };
@@ -273,23 +281,26 @@ for (const [x, y] of [[11.8, 31.5], [24.2, 31.5], [13, 41.2], [23, 41.2]] as Pt[
 for (const [x, y] of [[14.2, 17], [21.8, 17]] as Pt[]) prop("flowers", x, y, [1.9, 0.5]);
 for (const [x, y] of [[14, 29.5], [22, 29.5], [21.5, 43], [39.5, 30], [39.5, 41.5], [13.5, 61.6]] as Pt[]) prop("bench", x, y, [1.4, 0.4]);
 prop("sign", 25.8, 34.4, [0.4, 0.3]); prop("sign", 46, 35, [0.4, 0.3]); prop("sign", 15, 43.8, [0.4, 0.3]);
-prop("board", 61.2, 35.2, [2.8, 0.4]);
+prop("board", 61.6, 34.2, [2.8, 0.4]);
 for (const y of [35.2, 39.9]) prop("pillar", 54, y, [0.8, 0.5]);
 prop("crates", 5, 62.6, [1.7, 0.8]); prop("crates", 28.5, 60.4, [1.7, 0.8]); prop("crates", 46, 61, [1.7, 0.8]); prop("crates", 10.4, 36.6, [1.7, 0.8]); prop("crates", 22, 47.6, [1.7, 0.8]); prop("crates", 32.2, 28.6, [1.7, 0.8]);
 decor.push({ k: "boat", x: 13, y: 70 }, { k: "boat", x: 25.2, y: 71.5 }, { k: "boat", x: 35.3, y: 50.8 });
 for (const l of lots.filter((q) => q.name.startsWith("stall-"))) decor.push({ k: "stall-empty", x: l.x + l.w / 2, y: l.y + l.h });
 const lamps: Pt[] = [];
 const lamp = (x: number, y: number) => { put("Above", x, y - 1, "lamp-top"); put("Walls", x, y, "lamp-base"); block(x + 0.35, y + 0.4, 0.35, 0.4); lamps.push([x + 0.5, y - 0.5]); };
-for (const [x, y] of [[13, 21], [22, 21], [13, 26], [22, 26], [9, 33], [26, 33], [11, 41], [24, 40], [9, 14], [30, 17], [43, 15], [31, 31], [39, 31], [31, 40], [39, 40], [30, 48], [38, 49], [45, 39], [14, 52], [20, 55], [5, 63], [15, 63], [25, 62], [40, 62], [46, 63], [-2, 64], [-2, 70], [-2, 75], [7, -9], [12, -20], [17, -16], [26, -18], [33, -21], [13, -28], [28, -32], [53, 34], [53, 40], [60, 33], [60, 41], [73, 27], [87, 28], [101, 27], [73, 51], [87, 50], [101, 51], [113, 37]] as Pt[]) lamp(x, y);
-// บ้านผู้เล่น: รั้วด้านติดซอย เว้นประตู 2 ช่อง + ตู้จดหมาย/ป้ายชื่อ
+for (const [x, y] of [[13, 21], [22, 21], [13, 26], [22, 26], [9, 33], [26, 33], [11, 41], [24, 40], [9, 14], [30, 17], [43, 15], [31, 31], [39, 31], [31, 40], [39, 40], [30, 48], [38, 49], [45, 39], [14, 52], [20, 55], [5, 63], [15, 63], [25, 62], [40, 62], [46, 63], [-2, 64], [-2, 70], [-2, 75], [7, -9], [12, -20], [17, -16], [26, -18], [33, -21], [13, -28], [28, -32], [53, 34], [53, 40], [58, 33], [60, 41], [78, 34], [102, 40], [127, 34], [152, 40], [166, 37]] as Pt[]) lamp(x, y);
+const stored = homes.flatMap((h) => h.stores.map(([k, x, y]) => ({ k, plot: h.n, x, y, w: STORE[k].w, h: STORE[k].h })));
+for (const s of stored) { decor.push({ k: STORE[s.k].sprite, x: s.x + s.w / 2, y: s.y + s.h }); block(s.x, s.y, s.w, s.h); }
+// ที่ดินผู้เล่น: รั้วรอบผืน เว้นประตู 2 ช่อง + ตู้จดหมาย/ป้ายชื่อ (รั้วล็อกระหว่างระดับเปลี่ยนตามเจ้าของ จึงไม่ลงไฟล์แมพ)
 for (const h of homes) {
   const y = h.lane === "S" ? h.y + h.h : h.y;
-  if (h.n <= OWNED) {
-    for (let x = h.x; x < h.x + h.w; x++) if (Math.abs(x + 0.5 - h.gate) > 1) prop("fence-h", x + 0.5, y, [1, 0.35]);
-    for (let k = 0; k < h.h; k++) for (const x of [h.x - 0.1, h.x + h.w + 0.1]) prop("fence-v", x, h.y + k + 0.9, [0.25, 1]);
-    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) put("Walls", h.fx + i, h.fy + j, (i + j * 3 + h.n) % 5 ? "tilled" : "tilled-wet");
+  for (let x = h.x; x < h.x + h.w; x++) {
+    if (Math.abs(x + 0.5 - h.gate) > 1) prop("fence-h", x + 0.5, y, [1, 0.35]);
+    prop("fence-h", x + 0.5, h.lane === "S" ? h.y : h.y + h.h, [1, 0.35]);
   }
-  prop("mail", h.gate + 2, h.lane === "S" ? y + 0.6 : y - 0.5, [1.2, 0.3]);
+  for (let k = 0; k < h.h; k++) for (const x of [h.x - 0.1, h.x + h.w + 0.1]) prop("fence-v", x, h.y + k + 0.9, [0.25, 1]);
+  if (h.n <= OWNED) for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) put("Walls", h.fx + i, h.fy + j, (i + j * 3 + h.n) % 5 ? "tilled" : "tilled-wet");
+  prop("mail", h.gate + 2, h.lane === "S" ? y + 1.25 : y - 0.5, [1.2, 0.3]);
 }
 // ต้นไม้/พุ่ม: กระจายในหญ้า เลี่ยงถนน น้ำ ล็อต แปลง กำแพง
 const clear = (x: number, y: number, m: number) =>
@@ -298,8 +309,9 @@ const clear = (x: number, y: number, m: number) =>
   (x > 52 ? CLIFFS : [wallTop, ...CLIFFS]).every((f) => { const t = f(Math.floor(x)); return y < t - 0.2 || y > t + 4.8; }) &&
   !decor.some((d) => /^(onsen|mine|sign|rock|bench)/.test(d.k) && Math.abs(d.x - x) < (d.k === "onsen" ? 4.4 : 1.6) && y > d.y - (d.k === "onsen" ? 5 : 1) && y < d.y + 3.2) &&
   !lots.some((l) => !/^home-\d+$/.test(l.name) || l.piece !== "farm-lane-1" ? x > l.x - 1 && x < l.x + l.w + 1 && y > l.y - 1.2 && y < l.y + l.h + 2.4 : false) &&
-  !homes.some((h) => (x > h.hx - 0.8 && x < h.hx + 7.8 && y > h.hy - 0.5 && y < h.hy + 5) || (x > h.fx - 0.6 && x < h.fx + 4.6 && y > h.fy - 0.3 && y < h.fy + 5)) && // ตัวบ้าน + แปลงผัก ต้องโล่งแม้ยังไม่มีเจ้าของ
-  !homes.some((h) => h.n <= OWNED && x > h.x - 0.7 && x < h.x + h.w + 0.7 && y > h.y - 0.6 && y < h.y + h.h + 2.2) && !(x > 57 && x < 64 && y > 30 && y < 38);
+  !homes.some((h) => x > h.x - 0.7 && x < h.x + h.w + 0.7 && y > h.y - 0.6 && y < h.y + h.h + 2.6) && // ทั้งแปลงต้องโล่งแม้ยังไม่มีเจ้าของ
+  !(x > 57 && x < 64 && y > 30 && y < 38) &&
+  !(x > 62 && x < 165 && y > 32 && y < 42.5); // ขอบซอยโล่ง เห็นประตูรั้วทุกหลัง
 // ดอย: น้ำพุร้อน ปากเหมือง หิน · หาด: ร่ม มะพร้าว เรือ หินเขื่อน
 prop("onsen", 20.5, -17.6, [5.8, 2.8]); prop("mine", 30.5, -23.6, [2.4, 0.5]); prop("sign", 8, -8, [0.4, 0.3]); prop("sign", 13, -16.6, [0.4, 0.3]); prop("bench", 27, -29.2, [1.4, 0.4]); prop("bench", 24, -15.4, [1.4, 0.4]);
 for (const [x, y] of [[26, -16], [34, -22.6], [26.5, -22.6], [35.5, -9.4], [46, -8.4], [34, -29.4], [47.5, -18], [11, -33], [22, -34], [36, -33.5], [3, -18], [49, -30], [1, -31]] as Pt[]) prop(`rock-${Math.abs(x | 0) % 2}`, x, y, [1.5, 0.6]);
@@ -307,21 +319,22 @@ for (const [x, y] of [[-30, 66.5], [-22, 69], [-13, 66]] as Pt[]) prop("parasol"
 decor.push({ k: "boat", x: -35, y: 66 }, { k: "boat", x: -18, y: 75.5 }); block(-35.8, 63.4, 1.6, 2.6);
 for (let y = 65.7; y <= 77; y += 1.3) prop(`rock-${(y | 0) % 2}`, -4.4, y, [1.5, 0.6]);
 for (let y = 70; y <= 78; y += 1.3) prop(`rock-${(y | 0) % 2}`, 50.8, y, [1.5, 0.6]);
+const OLD_W = 160; // ความกว้างก่อนขยายย่านบ้าน — คงไว้ให้ต้นไม้ในเมืองและหาดอยู่ที่เดิม
 const palms: Pt[] = [];
-for (let n = 0; n < 900; n++) {
-  const x = X0 + rnd(n, 7, 71) * W, y = 54 + rnd(n, 8, 71) * 22;
+for (let n = 0; n < 1200; n++) {
+  const x = n < 900 ? X0 + rnd(n, 7, 71) * OLD_W : X0 + OLD_W + rnd(n, 7, 71) * (W - OLD_W), y = 54 + rnd(n, 8, 71) * 22;
   if (!AROUND.every(([a, b]) => ["sand", "grass"].includes(terrain(Math.round(x + a), Math.round(y + b)))) || !AROUND.some(([a, b]) => terrain(Math.round(x + a), Math.round(y + b)) === "sand") || y > shore(x) - 3.2 || roadDist(x, y) < 1.2 || (x > -3 && x < 50) || palms.some(([a, b]) => Math.hypot(a - x, b - y) < 3.4) || decor.some((d) => Math.hypot(d.x - x, d.y - y) < 2.6)) continue;
   palms.push([x, y]); prop(`palm-${n % 2}`, x, y, [0.5, 0.4]);
 }
 const trees: Pt[] = [];
-for (let n = 0; n < 34000; n++) {
-  const x = X0 + rnd(n, 1, 61) * W, y = Y0 + 1.5 + rnd(n, 2, 61) * (H - 1.5);
-  const wild = homes.some((h) => h.n > OWNED && x > h.x - 0.5 && x < h.x + h.w + 0.5 && y > h.y && y < h.y + h.h + 1.5);
-  if (!clear(x, y, 1.1) || (wild && rnd(n, 9, 61) > 0.12) || trees.some(([a, b]) => Math.hypot(a - x, (b - y) * 1.3) < 2.3)) continue;
+const spread = (n: number, count: number, s: number) => (n < count ? X0 + rnd(n, s, s < 3 ? 61 : 67) * OLD_W : X0 + OLD_W + rnd(n, s, s < 3 ? 61 : 67) * (W - OLD_W));
+for (let n = 0; n < 45000; n++) {
+  const x = spread(n, 34000, 1), y = Y0 + 1.5 + rnd(n, 2, 61) * (H - 1.5);
+  if (!clear(x, y, 1.1) || trees.some(([a, b]) => Math.hypot(a - x, (b - y) * 1.3) < 2.3)) continue;
   trees.push([x, y]); prop(y < -10 + rnd(n, 5, 61) * 6 ? `pine-${n % 2}` : `tree-${n % 3}`, x, y, [0.5, 0.4]);
 }
-for (let n = 0; n < 2600; n++) {
-  const x = X0 + rnd(n, 3, 67) * W, y = Y0 + 1.5 + rnd(n, 4, 67) * (H - 1.5);
+for (let n = 0; n < 3400; n++) {
+  const x = spread(n, 2600, 3), y = Y0 + 1.5 + rnd(n, 4, 67) * (H - 1.5);
   if (!clear(x, y, 0.6) || trees.some(([a, b]) => Math.hypot(a - x, b - y) < 1.5)) continue;
   trees.push([x, y]); prop(`bush-${n % 3}`, x, y, [0.8, 0.4]);
 }
@@ -331,6 +344,8 @@ type Zone = { type: string; name: string; x: number; y: number; w: number; h: nu
 const zones = new Map<string, Zone[]>(PIECES.map((p) => [p.name, []]));
 const zone = (piece: string, z: Zone) => { const p = PIECES.find((q) => q.name === piece)!; zones.get(piece)!.push({ ...z, x: z.x - p.x, y: z.y - p.y }); };
 for (const l of lots) zone(l.piece, { type: "lot", name: l.name, x: l.x, y: l.y, w: l.w, h: l.h });
+for (const s of stored) zone("farm-lane-1", { type: "store", name: s.k, x: s.x, y: s.y, w: s.w, h: s.h, props: { plot: String(s.plot) } });
+for (const h of homes) BALANCE.land.levels.forEach((_, i) => zone("farm-lane-1", { type: "land", name: `${h.n}-${i + 1}`, ...landRect(h, i), props: { plot: String(h.n), tier: i + 1 } }));
 for (const h of homes) zone("farm-lane-1", { type: "plot", name: String(h.n), x: h.fx, y: h.fy, w: 4, h: 4 }); // แปลงเริ่มต้น 16 ช่อง (docs/game-design/16)
 zone("town-plaza", { type: "spawn", name: "start", x: 18, y: 39.5, w: 0, h: 0 });
 for (const [name, x, level] of [["ตีนสะพานตะวันตก", BX0 - 2, 0], ["หัวสะพานตะวันตก", BX0 - 1, 1], ["หัวสะพานตะวันออก", BX1 + 1, 1], ["ตีนสะพานตะวันออก", BX1 + 2, 0]] as const)
@@ -413,7 +428,7 @@ const EMPTY: Record<string, string> = { clinic: "(คลินิก)", museum: 
 type Label = { text: string; x: number; y: number; size?: number; color?: string };
 const labels: Label[] = [
   { text: "ดอย", x: 20, y: -33.5, size: 34, color: "#ffe9a8" }, { text: "จุดชมวิว", x: 27, y: -32.2 }, { text: "น้ำพุร้อน", x: 20.5, y: -22.6, size: 24, color: "#ffe9a8" }, { text: "(ปากเหมือง)", x: 30.5, y: -26.6 }, { text: "ชายหาด", x: -21, y: 64.5, size: 34, color: "#ffe9a8" }, { text: "ทะเล", x: 25, y: 77.5, size: 30, color: "#ffe9a8" }, { text: "↑ ขึ้นดอย", x: 9, y: 1.4 }, { text: "← ทำเลทอง", x: 3, y: 43.2 }, { text: "จัตุรัสกลาง", x: 18, y: 40.6 }, { text: "ลอดใต้สะพานได้", x: 35.5, y: 39.2 },
-  { text: "ท่าเรือ", x: 15.5, y: 67.5 }, { text: "ย่านบ้านผู้เล่น (ซอย 1)", x: 58, y: 29.2, size: 26, color: "#ffe9a8" }, { text: "กระดานแผนที่ย่าน", x: 62, y: 36.2 },
+  { text: "ท่าเรือ", x: 15.5, y: 67.5 }, { text: "ย่านบ้านผู้เล่น (ซอย 1)", x: 58.5, y: 28.6, size: 26, color: "#ffe9a8" }, { text: "กระดานแผนที่ย่าน", x: 61.6, y: 31.2 },
 ];
 const tint = (s: Rgba, c: [number, number, number]): Rgba => { const o = { ...s, data: new Uint8ClampedArray(s.data) as unknown as Rgba["data"] }; for (let i = 0; i < o.data.length; i += 4) if (i / 4 / s.w < s.h * 0.56) for (let k = 0; k < 3; k++) o.data[i + k] = Math.min(255, o.data[i + k]! * c[k]!); return o; };
 let noArt = false;
@@ -430,16 +445,42 @@ async function render(ts: TileInfo[], pr: Record<string, Rgba>, variant: 0 | 1 |
     const k = kindAt(l), b = k ? data.buildings![k]! : null, farm = l.piece === "farm-lane-1", n = farm ? Number(l.name.slice(5)) : 0;
     const bottom = (l.y + l.h) * T;
     if (b || (farm && n <= OWNED)) {
-      const w = (b?.size[0] ?? 7) * T, x = (l.x + Math.floor((l.w - w / T) / 2)) * T, own = await load(b ? b.sprite : "player-house");
+      const w = (b?.size[0] ?? 5) * T, x = (l.x + Math.floor((l.w - w / T) / 2)) * T, own = await load(b ? b.sprite : "player-house");
       const s = own ?? (single && snow ? single : single && tint(single, b ? (k === "seed-shop" ? ROOF[2]! : [1.2, 1, 0.8]) : ROOF[n - 1]!)); // ยังไม่มีภาพ = ยืมบ้านเดี่ยวย้อมสี
       if (!s) { noArt = true; sprites.push({ y: bottom, draw: () => { for (let j = bottom - 4 * T; j < bottom; j++) for (let i = x; i < x + w; i++) img.data.set(j < bottom - 1.5 * T ? [150, 84, 66, 255] : [206, 184, 150, 255], ((j + OY) * img.w + i + OX) * 4); } }); labels.push({ text: b ? TH[k!]! : `บ้านผู้เล่น ${n}`, x: (x + w / 2) / T, y: l.y + l.h - 4.2 }); continue; }
       const fw = own ? w : 160;
       sprites.push({ y: bottom, draw: () => blit(img, s, OX + x + (w - fw) / 2, OY + bottom - s.h, variant * fw, 0, fw, s.h) });
       labels.push({ text: b ? TH[k!]! : `บ้านผู้เล่น ${n}`, x: (x + w / 2) / T, y: l.y + l.h - (own?.h ?? 160) / T - 0.15, size: b ? 20 : 22, color: b ? "#fff" : "#ffe9a8" });
-    } else if (farm) labels.push({ text: `แปลงว่าง ${n}`, x: homes[n - 1]!.x + 6, y: homes[n - 1]!.y + 5, size: 20, color: "#d9e8c8" });
+    } else if (farm) labels.push({ text: `แปลงว่าง ${n}`, x: homes[n - 1]!.fx + 2, y: homes[n - 1]!.fy + 2, size: 20, color: "#d9e8c8" });
     else if (EMPTY[l.name]) labels.push({ text: EMPTY[l.name]!, x: l.x + l.w / 2 + (l.name === "stall-1" ? 1.5 : 0), y: l.y + l.h / 2 + (l.name === "stall-1" ? -1.6 : 0.3), size: 18, color: "#e8e0cc" });
   }
+  for (const { sprite } of Object.values(STORE)) { const s = await load(sprite); if (!s) continue; const o = blank(s.w / 4, s.h); blit(o, s, 0, 0, variant * o.w, 0, o.w, o.h); pr[sprite] = o; }
   for (const d of decor) { if (snow && d.k === "parasol") continue; const s = pr[d.k]!; sprites.push({ y: d.y * T, draw: () => blit(img, s, OX + Math.round(d.x * T - s.w / 2), OY + Math.round(d.y * T - s.h)) }); }
+  // ตัวอย่างที่ดินตามระดับ: ส่วนที่ยังไม่เปิด = ป่ารก + รั้วกั้น + ป้ายราคา (ในเกม client วาดตามระดับของเจ้าของ)
+  const coop = await load("coop"), cow = await load("barn");
+  for (const h of homes) {
+    const lv = h.n <= OWNED ? SHOW_LEVEL[h.n - 1]! : 1, at = (x: number, y: number) => BALANCE.land.levels.findIndex((_, i) => { const r = landRect(h, i); return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; });
+    const open = (x: number, y: number) => { const i = at(x, y); return i < 0 ? -1 : i < lv ? 1 : 0; };
+    BALANCE.land.levels.forEach((l, i) => {
+      const r = landRect(h, i);
+      const own = (s: Rgba | null, x: number, y: number) => { if (s) sprites.push({ y: y * T, draw: () => blit(img, s, OX + x * T - s.w / 8, OY + y * T - s.h, (variant * s.w) / 4, 0, s.w / 4, s.h) }); };
+      if (i < lv) {
+        if (i === 1) own(coop, r.x + 3, r.y + 5);
+        if (i === 3) own(cow, r.x + 4, r.y + 7);
+        if (i === 2) for (let y = 1; y < 8; y++) for (let x = 1; x < 5; x++) blit(img, ts.find((t) => t.name === ((x * 3 + y * 5) % 7 ? "tilled" : "tilled-wet"))!.img, OX + (r.x + x) * T, OY + (r.y + y) * T);
+        return;
+      }
+      for (let y = r.y * T; y < (r.y + r.h) * T; y++) for (let x = r.x * T; x < (r.x + r.w) * T; x++) { const o = ((y + OY) * img.w + x + OX) * 4; for (let k = 0; k < 3; k++) img.data[o + k] = img.data[o + k]! * (snow ? 0.86 : 0.72); }
+      for (let k = 0; k < 6; k++) { const s = pr[k < 4 ? `tree-${k % 3}` : `bush-${k % 3}`]!, x = r.x + 1 + ((k % 3) + rnd(h.n * 9 + i, k, 81) * 0.7) * ((r.w - 1.6) / 3), y = r.y + 2.4 + (k % 2) * (r.h / 2.3) + rnd(h.n * 9 + i, k, 82) * 1.6; sprites.push({ y: y * T, draw: () => blit(img, s, OX + Math.round(x * T - s.w / 2), OY + Math.round(y * T - s.h)) }); }
+      if (h.n <= OWNED) labels.push({ text: `🔒 ระดับ ${i + 1}`, x: r.x + r.w / 2, y: r.y + r.h / 2 - 0.2, size: 24, color: "#ffd34d" }, { text: l.price.toLocaleString("en-US"), x: r.x + r.w / 2, y: r.y + r.h / 2 + 0.8, size: 22, color: "#fff" });
+    });
+    const fence = (k: string, x: number, y: number) => { const s = pr[k]!; sprites.push({ y: y * T, draw: () => blit(img, s, OX + Math.round(x * T - s.w / 2), OY + Math.round(y * T - s.h)) }); };
+    for (let y = h.y; y < h.y + h.h; y++) for (let x = h.x; x < h.x + h.w; x++) {
+      const a = open(x + 0.5, y + 0.5), up = open(x + 0.5, y - 0.5), left = open(x - 0.5, y + 0.5);
+      if (up >= 0 && up !== a) fence("fence-h", x + 0.5, y + 0.05);
+      if (left >= 0 && left !== a) fence("fence-v", x, y + 0.95);
+    }
+  }
   for (const h of homes.slice(0, OWNED)) { // ผักตัวอย่างในแปลง
     const s = await readImage(`public/game/sprites/crops/${["cabbage", "tomato", "pumpkin", "corn"][h.n - 1]}-stages.png`).catch(() => null);
     if (s) for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) sprites.push({ y: (h.fy + j + 1) * T, draw: () => blit(img, s, OX + (h.fx + i) * T, OY + (h.fy + j + 1) * T - s.h, Math.min(3, 1 + ((i + j) % 3)) * T, 0, T, s.h) });
@@ -449,7 +490,7 @@ async function render(ts: TileInfo[], pr: Record<string, Rgba>, variant: 0 | 1 |
   return img;
 }
 const ROUTE: Pt[] = curve([[18, 38.5], [24, 37.2], [28, 36], [35, 36], [43, 36], [48, 37], [56, 37]]);
-const toHome: Pt[][] = [curve([[56, 37], [58, 31], [63, 26], [70.5, 25]]), curve([[56, 37], [58, 43], [63, 49.2], [70.5, 50]])];
+const toHome: Pt[][] = [curve([[56, 37], [66, 37.2], [71.5, 37.2], [71.5, 33.6]]), curve([[56, 37], [66, 37.2], [71.5, 37.2], [71.5, 40.6]])];
 async function out(file: string, img: Rgba, ls: Label[], extra = "", scale = 1) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${img.w}" height="${img.h}"><g transform="translate(${-X0 * T} ${-Y0 * T})">${extra}${ls.map((l) => `<text x="${l.x * T}" y="${l.y * T}" font-family="Thonburi, Noto Sans Thai, sans-serif" font-size="${l.size ?? 20}" font-weight="700" text-anchor="middle" fill="${l.color ?? "#fff"}" stroke="#1b1420" stroke-width="5" paint-order="stroke">${l.text.replace(/&/g, "&amp;")}</text>`).join("")}</g></svg>`;
   const png = await sharp(Buffer.from(img.data), { raw: { width: img.w, height: img.h, channels: 4 } }).composite(ls.length || extra ? [{ input: Buffer.from(svg) }] : []).png().toBuffer();
@@ -488,7 +529,7 @@ const named = [...labels];
 await out("town-draft.png", day, named);
 const line = (p: Pt[]) => `<polyline points="${p.map(([x, y]) => `${x * T},${y * T}`).join(" ")}" fill="none" stroke="#1b1420" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><polyline points="${p.map(([x, y]) => `${x * T},${y * T}`).join(" ")}" fill="none" stroke="#ffd34d" stroke-width="9" stroke-linecap="round" stroke-dasharray="2 22"/>`;
 const pin = (n: number, x: number, y: number) => `<circle cx="${x * T}" cy="${y * T}" r="26" fill="#d8443c" stroke="#fff" stroke-width="5"/><text x="${x * T}" y="${y * T + 11}" font-family="Thonburi, sans-serif" font-size="32" font-weight="700" text-anchor="middle" fill="#fff">${n}</text>`;
-await out("town-draft-route.png", day, named, [ROUTE, ...toHome].map(line).join("") + pin(1, 18, 38.5) + pin(2, 35.5, 36) + pin(3, 56, 37) + pin(4, 70.5, 25) + pin(4, 70.5, 50));
+await out("town-draft-route.png", day, named, [ROUTE, ...toHome].map(line).join("") + pin(1, 18, 38.5) + pin(2, 35.5, 36) + pin(3, 56, 37) + pin(4, 71.5, 33) + pin(4, 71.5, 41.4));
 const glow = lamps.map(([x, y]) => [(x - X0) * T, (y - Y0) * T] as [number, number]);
 await out("town-draft-evening.png", lit(day, EVENING, 0.25, glow), []);
 await out("town-draft-night.png", lit(await render(tiles, propsS, 2), NIGHT, 0.85, glow), []);

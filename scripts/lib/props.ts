@@ -78,7 +78,7 @@ export function props(pal: GroundPalette): Record<string, Rgba> {
   for (const x of [8, 90]) box(board, x, 20, 7, 64, wood[0]!, wood[2]!);
   box(board, 4, 18, 96, 48, wood[0]!, wood[2]!, wood[4]!); box(board, 9, 23, 86, 38, wood[0]!, [226, 210, 170]);
   rect(board, 14, 41, 76, 3, [176, 150, 108]);
-  for (let i = 0; i < 8; i++) for (const y of [28, 47]) box(board, 14 + i * 10, y, 7, 8, wood[0]!, i < 2 ? [204, 92, 74] : [196, 184, 150]);
+  for (let i = 0; i < 4; i++) for (const y of [26, 46]) box(board, 15 + i * 20, y, 14, 12, wood[0]!, i < 2 ? [204, 92, 74] : [196, 184, 150]);
   for (let y = 0; y < 14; y++) rect(board, 14 - y, 4 + y, 76 + y * 2, 1, y === 0 || y === 13 ? INK : y % 4 === 3 ? [112, 56, 46] : [158, 84, 66]);
   out.board = board;
 

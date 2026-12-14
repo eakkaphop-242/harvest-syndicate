@@ -26,6 +26,8 @@ export const RIVER_PAIRS: [Terrain, Terrain][] = [["grass", "shallow"]];
 export const ALL_PAIRS: [Terrain, Terrain][] = [...PAIRS, ...RIVER_PAIRS];
 const WATER: ReadonlySet<string> = new Set(["shallow", "sea"]);
 export const VARIANTS = 3;
+/** ลายหญ้าเพิ่ม (grass-3 …) ต่อท้าย tileset — ยิ่งหลายลาย ยิ่งไม่เห็นตาราง */
+export const MORE_GRASS = 5;
 /** ดอกไม้เล็กในหญ้าลายที่ 2 (สีนอก palette ที่ยอมให้มี) */
 export const EXTRA_COLORS: Rgb[] = [
   [244, 240, 222],
@@ -108,11 +110,15 @@ function grass(x: number, y: number, v: number): Px {
     if (tuft(x, y - 1) || tuft(x - 1, y) || tuft(x + 1, y)) return 3;
     if (tuft(x, y - 2) || tuft(x - 1, y - 1) || tuft(x + 1, y - 1)) return 0;
   }
-  const blade = (yy: number) => ph(x, yy, 21) < 0.07;
-  if (blade(y)) return 4;
-  if (blade(y - 1)) return 1;
-  return step3(fbm(x, y, 11) + bayer(x, y) * 0.12, 0.33, 0.68);
+  // พื้นสีเดียว + ใบหญ้าสั้น ๆ กระจาย — ห้ามมีปื้นเข้ม/อ่อนก้อนใหญ่ เพราะจะเห็นซ้ำเป็นตารางเมื่อปูทั้งผืน
+  // ใบที่อยู่ในช่องทั้งใบเปลี่ยนที่ตาม variant · ใบใกล้ขอบเหมือนกันทุก variant ช่องข้าง ๆ จึงต่อกันได้
+  const own = (xx: number, yy: number) => inner(xx - 1, yy - 1) && inner(xx + 1, yy + 2);
+  const at = (xx: number, yy: number) => { const o = own(xx, yy); return ph(xx, yy, o ? 401 + v * 17 : 21) < 0.024 ? (ph(xx, yy, 23) < 0.6 ? 1 : 2) : 0; };
+  for (const [dx, dy, kind, shade] of BLADES) if (at(x - dx, y - dy) === kind) return shade;
+  return 2;
 }
+/** รูปใบหญ้า [x, y จากโคน, แบบ, เฉด] — แบบ 1 = ใบสว่างมีเงา · แบบ 2 = รอยเข้มรูปตัว v */
+const BLADES: [number, number, 1 | 2, number][] = [[0, 0, 1, 3], [0, 1, 1, 3], [1, 1, 1, 1], [-1, 0, 2, 1], [0, 1, 2, 1], [1, 0, 2, 1]];
 
 function dirt(x: number, y: number, v: number): Px {
   const p = v > 0 && inner(x, y) && inner(x, y - 1) ? 0.02 + 0.015 * v : 0.012;
@@ -701,6 +707,7 @@ export function buildTileset(pal: GroundPalette): TileInfo[] {
   for (const c of [[0, 0, 0, 0] as Corners, ...CORNER_SETS]) add({ name: `plaza-${c.join("")}`, img: plazaTile(pal, c) });
   for (const c of CORNER_SETS) animated({ name: `quay-${c.join("")}` }, (f) => quayTile(pal, c, f));
   for (const c of [...CORNER_SETS, [1, 1, 1, 1] as Corners]) add({ name: `snow-${c.join("")}`, img: snowTile(pal, c) });
+  for (let v = VARIANTS; v < VARIANTS + MORE_GRASS; v++) add({ name: `grass-${v}`, img: pureTile(pal, "grass", v, 0), wang: ["grass", "grass", "grass", "grass"] });
   return tiles;
 }
 
@@ -780,8 +787,9 @@ export function resolveCell(tiles: TileInfo[], c: [Terrain, Terrain, Terrain, Te
   const uniq = [...new Set(c)];
   if (uniq.length === 1) {
     const ids = tiles.flatMap((t, i) => (t.wang && t.wang.every((w) => w === uniq[0]) ? [i] : []));
-    const r = pick % 20;
-    return ids[r < 15 || ids.length === 1 ? 0 : 1 + (r % (ids.length - 1))];
+    const w = ids.map((i) => tiles[i].probability ?? 1); // สุ่มตามน้ำหนักเดียวกับแปรงใน Tiled
+    let r = ((pick % 1000) / 1000) * w.reduce((a, b) => a + b, 0);
+    return ids[w.findIndex((v) => (r -= v) < 0)] ?? ids[0];
   }
   const id = tiles.findIndex((t) => t.wang && t.wang.every((w, k) => w === c[k]));
   if (id < 0) throw new Error(`ไม่มีขอบต่อสำหรับ ${uniq.join(" + ")} (มุม ${c.join(",")}) — คู่ที่มี: ${ALL_PAIRS.map((p) => p.join("/")).join(", ")}`);

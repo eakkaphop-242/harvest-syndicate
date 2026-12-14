@@ -179,10 +179,17 @@ check("ดินใส่ปุ๋ยมุมโปร่ง", fz.data[3] === 0
   check("น้ำตกคลองขยับ 4 เฟรม", ["top", "body", "foam"].every((p) => new Set(tiles.find((t) => t.name === `canalfall-${p}`)!.anim!.map((i) => Buffer.from(tiles[i]!.img.data).toString("hex"))).size === FRAMES));
 }
 
+// 15. หญ้า: ไม่มีปื้นก้อนใหญ่ที่จะเห็นซ้ำเป็นตาราง (พื้นสีเดียว ≥ 80% ทุกลาย) · ลายใหม่ต่อท้าย
+{
+  const g = tiles.flatMap((t, i) => (/^grass-\d$/.test(t.name) ? [{ ...t, i }] : []));
+  const flat = g.map((t) => { let n = 0; for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) if (px(t.img, x, y) === px(g[0]!.img, 0, 0) || px(t.img, x, y) === pal.grass[2]!.join(",")) n++; return n / (T * T); });
+  check("หญ้า 8 ลาย พื้นเรียบ ไม่เห็นเป็นตาราง", g.length === 8 && g[3]!.i === 476 && Math.min(...flat) >= 0.8, `เรียบน้อยสุด ${Math.round(Math.min(...flat) * 100)}%`);
+}
+
 // 14. กองหิมะ: ต่อท้าย · 15 แบบ · สีเดียวกันทุกฤดู · นอกกองโปร่ง · ต่อกับขอบหญ้า/ทางในช่องข้าง ๆ พอดี (เส้นขอบเดียวกัน)
 {
   const snow = tiles.flatMap((t, i) => (t.name.startsWith("snow-") ? [{ ...t, i }] : []));
-  check("กองหิมะครบ 15 แบบ อยู่ท้ายสุด", snow.length === 15 && snow[14]!.i === tiles.length - 1);
+  check("กองหิมะครบ 15 แบบ เลขช่อง 461–475", snow.length === 15 && snow[0]!.i === 461 && snow[14]!.i === 475);
   const winter = buildTileset(parseGround(json, "winter"));
   check("กองหิมะสีเหมือนกันทุกฤดู", snow.every((t) => Buffer.compare(Buffer.from(t.img.data), Buffer.from(winter[t.i]!.img.data)) === 0));
   let bad = 0;

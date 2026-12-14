@@ -96,8 +96,12 @@ function foregroundMask(img: Rgba, bg: Rgb, tol: number): Uint8Array {
   }
 
   const mask = new Uint8Array(size);
+  // Also clear exact/near-exact key-colour pixels inside closed gaps (e.g. bed slats).
+  const enclosedBg2 = Math.min(20, tol * 0.35) ** 2;
   for (let p = 0; p < size; p++) {
-    if (img.data[p * 4 + 3] >= 128 && !background[p]) mask[p] = 1;
+    const i = p * 4;
+    const enclosedBg = dist2([img.data[i], img.data[i + 1], img.data[i + 2]], bg) <= enclosedBg2;
+    if (img.data[i + 3] >= 128 && !background[p] && !enclosedBg) mask[p] = 1;
   }
   // ลบกลุ่มพิกเซลที่เล็กกว่า 0.02% ของภาพ
   const minArea = Math.max(4, Math.floor(img.w * img.h * 0.0002));

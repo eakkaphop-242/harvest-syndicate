@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import express, { type Request, type Response, type Router } from "express";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { freshView } from "../../../shared/spoilage.js";
 import { AccountCode, CharacterCreate } from "../../../shared/protocol.js";
 import { log } from "../../core/log.js";
 import { accounts, bills, characterArchive, farmPlots, inventoryItems, players, sessions } from "../../db/schema/index.js";
@@ -238,8 +239,13 @@ export function createAccounts(deps: AccountDeps) {
       const db = deps.db();
       const [p] = await db.select({ name: players.name, cash: players.cash }).from(players).where(eq(players.id, a.playerId));
       const plots = await db.select({ zone: farmPlots.zone, plot: farmPlots.plot }).from(farmPlots).where(eq(farmPlots.ownerId, a.playerId));
-      const backpack = await db.select({ slot: inventoryItems.slot, itemId: inventoryItems.itemId, qty: inventoryItems.qty, star: inventoryItems.star })
-        .from(inventoryItems).where(and(eq(inventoryItems.playerId, a.playerId), eq(inventoryItems.container, "backpack"))).orderBy(inventoryItems.slot);
+      const now = Date.now();
+      const rows = await db.select().from(inventoryItems).where(and(eq(inventoryItems.playerId, a.playerId), eq(inventoryItems.container, "backpack"))).orderBy(inventoryItems.slot);
+      // ดาว/ความสด ณ ตอนนี้ (#53) — client นับต่อเองได้จาก agedHours ด้วย shared/spoilage.ts
+      const backpack = rows.map((i) => {
+        const v = freshView(i, "backpack", now);
+        return { slot: i.slot, itemId: i.itemId, qty: i.qty, star: v.star, freshness: v.stage, agedHours: v.agedHours };
+      });
       res.json({ ok: true, character: { ...p, plots, backpack } });
     });
 

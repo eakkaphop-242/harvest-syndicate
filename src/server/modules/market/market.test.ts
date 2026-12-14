@@ -9,7 +9,7 @@ import { createMemoryDb } from "../../db/memory-db.js";
 import { bills, economyLedger, inventoryItems, jobRuns, players, theftEvents } from "../../db/schema/index.js";
 import type { Database } from "../../db/types.js";
 import { BIN_PERIOD_MS, GAME_DAY_MS, REAL_DAY_MS } from "../world/clock.js";
-import { billingJob, issueBill, pendingBillingRules, runBilling, type BillingRules } from "./billing.js";
+import { billingJob, issueBill, pendingBillingRules, runBilling, siloValue, type BillingRules } from "./billing.js";
 import { cutShippingBin, shippingBinJob } from "./shipping-bin.js";
 
 const EPOCH = Date.parse("2026-12-10T21:00:00Z"); // 04:00 ไทย
@@ -54,6 +54,19 @@ describe("Shipping Bin", () => {
     const [r] = await withTx(db, (tx) => cutShippingBin(tx, 1, cutoff, { seasonAt: () => "winter" }));
     expect(r!.gross).toBe(Math.floor(BALANCE.crops.slots.long.sellPrice * BALANCE.crops.winterSellMultiplier));
     expect((await db.select().from(inventoryItems)).length).toBe(2);
+  });
+
+  it("ความสด (#53): ลดดาวแล้วขายตามดาวใหม่ · อายุครบเน่าไม่ขาย แม้ไม่มีใครติดป้าย · ใน Bin เดินช้าครึ่งหนึ่ง", async () => {
+    const { dropQualityRealHours: DROP, rotRealHours: ROT } = BALANCE.spoilage, dwell = (cutoff.getTime() - EPOCH) / H * BALANCE.spoilage.rateMultiplier.shippingBin;
+    const aged = (star: number, hoursAtCutoff: number) => put({ itemId: "crop.spring.fast", star, qty: 10, movedAt: new Date(EPOCH), agedAt: new Date(EPOCH), agedSeconds: (hoursAtCutoff - dwell) * 3600 });
+    await aged(4, DROP - 0.1); // ยังสด
+    await aged(4, DROP); //      → 3★
+    await aged(1, DROP); //      → 1★ ราคาเต็ม
+    await aged(5, ROT); //       เน่า
+    const [r] = await withTx(db, (tx) => cutShippingBin(tx, 1, cutoff, { seasonAt: spring }));
+    const price = (star: number) => Math.floor(BALANCE.crops.slots.fast.sellPrice * BALANCE.crops.starPriceMultiplier[star - 1]! * 10);
+    expect(r!.gross).toBe(price(4) + price(3) + price(1));
+    expect((await db.select().from(inventoryItems)).map((x) => x.star)).toEqual([5]);
   });
 
   it("ผ่าน scheduler: รันงวดเดิมซ้ำ/restart ไม่จ่ายเบิ้ล · ไล่งวดตกหล่นได้", async () => {
@@ -133,6 +146,16 @@ describe("บิล", () => {
     expect(await cash()).toBe(0);
     expect((await db.select().from(inventoryItems)).length).toBe(1);
     expect((await db.select().from(bills))[0]!.paidAt).not.toBeNull();
+  });
+
+  it("ราคายึด Silo ตามความสด (#53): สด ×1 · ลดดาวแล้ว ×0.5 ของราคาดาวเดิม · เน่า/ไม่รู้จัก ไม่ยึด", async () => {
+    const at = EPOCH + REAL_DAY_MS, full = Math.floor(BALANCE.crops.slots.fast.sellPrice * BALANCE.crops.starPriceMultiplier[2]!) * 2;
+    const row = (hours: number, itemId = "crop.spring.fast") => ({ itemId, star: 3, qty: 2, rotten: false, agedSeconds: hours * 3600, agedAt: new Date(EPOCH) }) as typeof inventoryItems.$inferSelect;
+    const inSilo = 24 * BALANCE.spoilage.rateMultiplier.silo;
+    expect(siloValue(row(0), at)).toEqual({ marketValue: full, freshnessRatio: 1 });
+    expect(siloValue(row(BALANCE.spoilage.dropQualityRealHours - inSilo), at)).toEqual({ marketValue: full, freshnessRatio: 0.5 });
+    expect(siloValue(row(BALANCE.spoilage.rotRealHours - inSilo), at)).toBeNull();
+    expect(siloValue(row(0, "rock"), at)).toBeNull();
   });
 
   it("job ผ่าน scheduler รันงวดเดิมซ้ำ → หักครั้งเดียว", async () => {

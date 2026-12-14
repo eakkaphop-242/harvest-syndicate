@@ -29,6 +29,8 @@ export class GroundItemState extends Schema {
   @type("number") qty = 0;
   /** 0 = ไม่มีดาว */
   @type("number") star = 0;
+  /** เน่าแล้ว (#53) */
+  @type("boolean") rotten = false;
   /** เก็บได้เฉพาะเจ้าของฟาร์มถึงเวลานี้ (ms · 0 = ใครก็เก็บได้) */
   @type("number") reservedUntil = 0;
   /** ชั้นที่ของวางอยู่ (เหมือน PlayerState.level) */

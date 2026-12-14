@@ -19,7 +19,7 @@ export function getGround(): Ground {
   }));
 }
 
-/** Domain B4: ของบนพื้น (#83 ส่วน 2) + ทำปุ๋ยหมัก (#79) — กติกากองอยู่ที่ shared/inventory.ts (#77) · ย้ายของ/คลัง/ความสด (#53) ตามมาทีหลัง */
+/** Domain B4: ของบนพื้น (#83 ส่วน 2) + ทำปุ๋ยหมัก (#79) — กติกากองอยู่ที่ shared/inventory.ts (#77) · ความสดคำนวณตอนอ่านใน shared/spoilage.ts (#53) · ย้ายของ/คลังตามมาทีหลัง */
 export const inventoryModule: GameModule = {
   id: "inventory",
   domain: "B",

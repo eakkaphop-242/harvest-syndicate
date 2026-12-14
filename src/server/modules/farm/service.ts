@@ -1,8 +1,8 @@
 import { and, asc, eq } from "drizzle-orm";
 import { BALANCE } from "../../../shared/balance-config.js";
 import { compostFromRotten } from "../../../shared/fertilizer.js";
-import { isRotten } from "../../../shared/inventory.js";
 import { cropItemId, fertilizerItemId, parseCropItem, parseFertilizerItem, type FertilizerKind } from "../../../shared/items.js";
+import { agedHoursAt, freshView } from "../../../shared/spoilage.js";
 import { frontTile, plotAt, standingTile, tileSolid, type Facing, type GameMap, type Level, type TileXY } from "../../../shared/tilemap.js";
 import { GameError } from "../../core/errors.js";
 import { farmPlots, farmTiles, inventoryItems, players } from "../../db/schema/index.js";
@@ -80,7 +80,6 @@ export function createFarm(deps: FarmDeps) {
   const backpackRows = (tx: Tx, playerId: number) =>
     tx.select().from(inventoryItems).where(and(eq(inventoryItems.playerId, playerId), eq(inventoryItems.container, "backpack")))
       .orderBy(asc(inventoryItems.slot)).for("update");
-  const agedHours = (r: Row, now: number) => (r.agedSeconds + Math.max(0, now - r.agedAt.getTime()) / 1000 * BALANCE.spoilage.rateMultiplier.backpack) / 3600;
 
   /** ใช้ไอเทม 1 ชิ้นจากกระเป๋า (ช่องเลขน้อยก่อน) — ไม่มี = farm.no_item */
   async function consumeOne(tx: Tx, playerId: number, itemId: string) {
@@ -98,7 +97,7 @@ export function createFarm(deps: FarmDeps) {
     const bySlot = new Map(rows.filter((r) => r.slot != null).map((r) => [r.slot!, r]));
     const before: (Stack | null)[] = Array.from({ length: size }, (_, i) => {
       const r = bySlot.get(i);
-      return r ? { itemId: r.itemId, star: r.star as Stack["star"], rotten: r.rotten, count: r.qty, agedHours: agedHours(r, now) } : null;
+      return r ? { itemId: r.itemId, star: r.star as Stack["star"], rotten: r.rotten, count: r.qty, agedHours: agedHoursAt(r, "backpack", now) } : null;
     });
     const { slots, overflow } = deps.rules.addToBackpack(before.map((x) => (x ? { ...x } : null)), s, lv);
     if (overflow) fail("farm.backpack_full");
@@ -119,7 +118,7 @@ export function createFarm(deps: FarmDeps) {
    */
   const makeCompost = (db: Database, playerId: number, bags: number, now: number) => withTx(db, async (tx) => {
     const rotten = (await backpackRows(tx, playerId))
-      .filter((r) => isRotten({ itemId: r.itemId, star: r.star as Stack["star"], rotten: r.rotten, count: r.qty, agedHours: agedHours(r, now) }))
+      .filter((r) => freshView(r, "backpack", now).rotten)
       .sort((a, b) => a.qty - b.qty);
     if (compostFromRotten(rotten.reduce((n, r) => n + r.qty, 0)) < bags) throw new GameError("inventory.not_enough_rotten");
     let need = bags * BALANCE.crops.fertilizer.compost.rottenPerBag;

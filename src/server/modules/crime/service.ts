@@ -3,6 +3,7 @@ import { BALANCE } from "../../../shared/balance-config.js";
 import { theftCapAllows } from "../../../shared/crime.js";
 import { baseSellPrice, starMultiplier } from "../../../shared/items.js";
 import type { CastEnded, RaidAlert, RaidEnded, Swatted, TheftOutcome } from "../../../shared/protocol.js";
+import { agedHoursAt, freshView } from "../../../shared/spoilage.js";
 import { frontTile, levelsReach, plotAt, standingTile, type Facing, type GameMap, type Level, type TileXY } from "../../../shared/tilemap.js";
 import { GameError } from "../../core/errors.js";
 import { accounts, farmPlots, farmTiles, inventoryItems, players, theftEvents } from "../../db/schema/index.js";
@@ -322,10 +323,10 @@ export function createTheft(deps: TheftDeps) {
           else await tx.delete(inventoryItems).where(eq(inventoryItems.id, r.id));
           rows.push(await ground.dropTx(tx, {
             zone: map.id, tx: at.tx, ty: at.ty, level: body.level ?? 0, itemId: r.itemId, qty: n, star: r.star, rotten: r.rotten,
-            agedSeconds: r.agedSeconds + Math.max(0, now - r.agedAt.getTime()) / 1000 * BALANCE.spoilage.rateMultiplier.backpack,
+            agedSeconds: agedHoursAt(r, "backpack", now) * 3600,
             agedAt: new Date(now), reservedFor: ownerId, reservedUntil: new Date(now + BALANCE.theft.dropOwnerOnlyPickupSeconds * 1000), createdAt: new Date(now),
           }));
-          out.push({ itemId: r.itemId, star: r.star, qty: n });
+          out.push({ itemId: r.itemId, star: freshView(r, "backpack", now).star, qty: n });
         }
         // ของที่โจรขาย/ใช้ไปแล้วเอาคืนไม่ได้ → ปิดแถวนี้ไปเลย (ไม่ค้างให้หล่นทีหลังจากของที่ได้มาทางอื่น)
         await tx.update(theftEvents).set({ recoveredQty: ev.qty }).where(eq(theftEvents.id, ev.id));

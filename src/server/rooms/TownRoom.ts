@@ -1,4 +1,5 @@
 import { Room, Client, ServerError, type AuthContext } from "@colyseus/core";
+import { freshView } from "../../shared/spoilage.js";
 import { CloseCode, JoinErrorCode, ServerMessages, type Ack } from "../../shared/protocol.js";
 import { GroundItemState, TownState, PlayerState } from "../../shared/state.js";
 import { config } from "../core/config.js";
@@ -90,8 +91,8 @@ export class TownRoom extends Room<{ state: TownState }> {
     });
     // ของบนพื้น: โหลดจาก DB ตอนเปิดห้อง แล้ว sync ทุกครั้งที่มีของหล่น/ถูกเก็บ
     const putGround = (r: GroundRow) => {
-      const g = new GroundItemState();
-      Object.assign(g, { zone: r.zone, tx: r.tx, ty: r.ty, level: r.level, itemId: r.itemId, qty: r.qty, star: r.star ?? 0, reservedUntil: r.reservedUntil?.getTime() ?? 0 });
+      const g = new GroundItemState(), v = freshView(r, "backpack", Date.now()); // อยู่บนพื้นไม่กี่นาที คิดความสดครั้งเดียวตอนวางพอ
+      Object.assign(g, { zone: r.zone, tx: r.tx, ty: r.ty, level: r.level, itemId: r.itemId, qty: r.qty, star: v.star ?? 0, rotten: v.rotten, reservedUntil: r.reservedUntil?.getTime() ?? 0 });
       this.state.ground.set(String(r.id), g);
     };
     setGroundListener({ added: putGround, removed: (id) => void this.state.ground.delete(String(id)) });

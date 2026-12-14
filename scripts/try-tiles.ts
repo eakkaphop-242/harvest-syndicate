@@ -116,5 +116,42 @@ for (const part of ["top", "body", "foam"]) {
 const winterFall = winter.find((x) => x.name === "waterfall-body")!.img;
 check("ฤดูหนาวน้ำตกสีเย็นลง (ไม่เป็นน้ำแข็ง)", Buffer.compare(Buffer.from(winterFall.data), Buffer.from(tiles.find((x) => x.name === "waterfall-body")!.img.data)) !== 0);
 
+// 10. หน้าผา/กำแพง/บันได (มติผังเมือง 2026-12-14): ต่อท้าย · ครบทุกชิ้น · ทึบตรงกลาง โปร่งตรงที่พื้นต้องโผล่ · ต่อกันได้
+{
+  const get = (n: string) => tiles.findIndex((t) => t.name === n);
+  const lastWater = Math.max(...tiles.flatMap((t, i) => (t.name.startsWith("waterfall-") ? [i] : [])));
+  const names10 = [...["cliff", "wall"].flatMap((k) => [...["n", "w", "e", "nw", "ne", "inw", "ine"].map((e) => `${k}-edge-${e}`), ...["top", "body", "base"].flatMap((r) => ["l", "m", "r"].map((c) => `${k}-${r}-${c}`))]), ...["top", "body", "base"].flatMap((r) => ["l", "m", "r"].map((c) => `stairs-${r}-${c}`))];
+  check("หน้าผา/กำแพง/บันได ครบและอยู่ท้าย", names10.every((n) => get(n) > lastWater), `${names10.length} ชิ้น · เริ่ม ${lastWater + 1}`);
+  const alpha = (n: string, x: number, y: number) => tiles[get(n)].img.data[(y * T + x) * 4 + 3];
+  for (const k of ["cliff", "wall", "stairs"]) {
+    let solid = true;
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) if (!alpha(`${k}-body-m`, x, y)) solid = false;
+    check(`${k}: ตัวผนังทึบ · พื้นลานบน/ล่างโผล่`, solid && !alpha(`${k}-top-m`, 16, 2) && !alpha(`${k}-base-m`, 16, 30));
+    const b = tiles[get(`${k}-body-m`)].img;
+    const rd = (a: number, c: number) => { let n = 0; for (let x = 0; x < T; x++) if (px(b, x, a) !== px(b, x, c)) n++; return n; };
+    const cd = (a: number, c: number) => { let n = 0; for (let y = 0; y < T; y++) if (px(b, a, y) !== px(b, c, y)) n++; return n; };
+    // ลายก่ออิฐมีแถวร่อง จึงเทียบกับความต่างมากสุดในช่อง ไม่ใช่ค่าเฉลี่ย
+    let mr = 0, mc = 0;
+    for (let i = 0; i < T - 1; i++) { mr = Math.max(mr, rd(i, i + 1)); mc = Math.max(mc, cd(i, i + 1)); }
+    check(`${k}: ต่อกันแนวตั้ง/แนวนอนไม่เห็นตะเข็บ`, rd(T - 1, 0) <= mr && cd(T - 1, 0) <= mc, `ตั้ง ${rd(T - 1, 0)}/${mr} · นอน ${cd(T - 1, 0)}/${mc}`);
+  }
+}
+
+// 11. คลอง: ต่อท้าย · ครบ 15 แบบ · ขยับ 4 เฟรม · ฝั่งบกโปร่ง (วางทับพื้นอะไรก็ได้) · รอยต่อข้ามช่องตรงเป๊ะ
+{
+  const canals = tiles.flatMap((t, i) => (t.canal ? [{ ...t, i }] : []));
+  check("คลองครบ 15 แบบ อยู่ท้าย ขยับ 4 เฟรม", canals.length === 15 && canals.every((c) => c.i > tiles.findIndex((t) => t.name === "stairs-base-r") && c.anim?.length === FRAMES));
+  const a = (t: { img: { data: Uint8Array } }, x: number, y: number) => t.img.data[(y * T + x) * 4 + 3] > 0;
+  const at = (c: string) => canals.find((t) => t.name === `canal-${c}`)!;
+  check("คลอง: ฝั่งบกโปร่ง น้ำทึบ", !a(at("1100"), 16, 4) && a(at("1100"), 16, 28) && !a(at("0011"), 16, 28));
+  let miss = 0;
+  for (const L of canals) for (const R of canals) {
+    if (L.canal![1] === R.canal![0] && L.canal![2] === R.canal![3]) for (let y = 0; y < T; y++) if (a(L, T - 1, y) !== a(R, 0, y)) miss++;
+    if (L.canal![3] === R.canal![0] && L.canal![2] === R.canal![1]) for (let x = 0; x < T; x++) if (a(L, x, T - 1) !== a(R, x, 0)) miss++;
+  }
+  check("คลอง: ขอบต่อข้ามช่องตรงกันทุกคู่", miss === 0, `พิกเซลไม่ตรง ${miss}`);
+  check("คลองอยู่ใน wangset ของตัวเอง", ts.wangsets[1].name === "canal" && ts.wangsets[1].wangtiles.length === 15);
+}
+
 console.log(fail ? `\n${fail} ข้อไม่ผ่าน` : `\nผ่านทั้งหมด · ${tiles.length} ช่อง · พื้น ${TERRAINS.length} ชนิด (${(TERRAINS as readonly Terrain[]).join(", ")}) + ดินพรวน/เปียก`);
 process.exit(fail ? 1 : 0);

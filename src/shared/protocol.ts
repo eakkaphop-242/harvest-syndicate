@@ -54,7 +54,7 @@ export const AckCode = z.enum([
   "crime.no_cast", //     ไม่ได้ร่ายอยู่ (ยกเลิกไม่ได้)
   "crime.capped", //      ฟาร์มนี้ถึงเพดานโดนขโมยใน 24 ชม.แล้ว (BALANCE.theft.farmDamageCap*)
   "crime.shielded", //    ฟาร์มนี้มีเกราะหลังโดนปล้น
-  "crime.new_account", // บัญชีโจรยังใหม่เกินเกณฑ์กันไอดีรอง (BALANCE.antiAlt)
+  "crime.new_account", // โจรยังไม่ผ่านเกณฑ์กันไอดีรอง: บัญชีใหม่ไป หรือใช้ Stamina ผลิตจริงใน 24 ชม.ไม่ถึง (BALANCE.antiAlt)
   "crime.no_target", //   หวดช่องที่ไม่มีใครยืน (ไม่หัก Stamina)
   "crime.target_immune", // เป้าเพิ่งโดนหวด ยังอยู่ในช่วงอมตะ (BALANCE.theft.swat.hitImmunitySeconds · ไม่หัก Stamina)
   // --- ของบนพื้น (#83 ส่วน 2) ---

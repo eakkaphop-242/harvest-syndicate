@@ -55,7 +55,7 @@ try {
   check("พัก 7 ชม. → เต็มหลอด", (await left()) === 100);
 
   // ---------- 3. ประวัติย้อนหลัง ----------
-  console.log("\n3) ประวัติย้อนหลัง 24 ชม. (จะใช้เป็นเกณฑ์กันไอดีรองใน #132)");
+  console.log("\n3) ประวัติย้อนหลัง 24 ชม. (เกณฑ์กันไอดีรองนับเฉพาะงานผลิต — มติ #132 ลองที่ pnpm try:theft)");
   const day = 24 * HOUR;
   const since = (at: number, actions?: StaminaAction[]) => staminaSpentSince(g.db, g.playerId, at, day, actions);
   const sum = { all: await since(now), till: await since(now, ["till"]), water: await since(now, ["water"]) };

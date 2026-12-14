@@ -2,6 +2,7 @@ import { ClientMessages } from "../../../shared/protocol.js";
 import { GameError } from "../../core/errors.js";
 import type { GameModule, MessageContext } from "../../core/module.js";
 import { runtime } from "../../core/runtime.js";
+import { productiveStaminaLast24h } from "../../db/stamina.js";
 import { getFarm } from "../farm/index.js";
 import { getMovement } from "../movement/index.js";
 import { getGround } from "../inventory/index.js";
@@ -31,7 +32,7 @@ export function getTheft(): Theft {
       slow: (id, m, u) => world?.slow(id, m, u),
     },
     ground: getGround(),
-    // staminaUsedLast24h: ประวัติการใช้ Stamina มีแล้ว (#75 · `staminaSpentSince` ใน db/stamina.ts) — ต่อเข้าเกณฑ์โจรใน #132 (ตอนนี้ตรวจแค่อายุบัญชี)
+    staminaUsedLast24h: productiveStaminaLast24h,
   }));
 }
 

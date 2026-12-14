@@ -6,6 +6,7 @@ import { type Facing } from "../../../shared/tilemap.js";
 import { absenceSummary } from "../../db/events.js";
 import { createMemoryDb } from "../../db/memory-db.js";
 import { accounts, farmTiles, groundItems, inventoryItems, players, staminaEvents, theftEvents, weatherDays } from "../../db/schema/index.js";
+import { productiveStaminaLast24h, recordStaminaSpend } from "../../db/stamina.js";
 import type { Database } from "../../db/types.js";
 import { createFarm, type FarmAction } from "../farm/service.js";
 import { standInFarmRules } from "../farm/stand-in-rules.js";
@@ -35,6 +36,8 @@ let now: number;
 let sent: { to: number; type: string; p: RaidAlert | RaidEnded | CastEnded | Swatted }[];
 let ground: ReturnType<typeof createGround>;
 let groundRemoved: number[] = [];
+/** แทนเกณฑ์ Stamina ของโจร: เทสทั่วไป = ผ่านเสมอ · เทสเกณฑ์ #132 สลับเป็นตัวจริง */
+let staminaGate: typeof productiveStaminaLast24h;
 const slowed = new Map<number, number>();
 const bodies = new Map<number, TheftBody | null>();
 
@@ -83,6 +86,7 @@ beforeEach(async () => {
   farm = createFarm({ maps, rules: standInFarmRules(), world: { epoch: EPOCH, worldSeed: 1 } });
   expect(await farm.assignPlot(db, thief, "dev-sandbox")).toBe("1");
   expect(await farm.assignPlot(db, victim, "dev-sandbox")).toBe("2");
+  staminaGate = async () => BALANCE.antiAlt.minStaminaLast24h;
   sent = [];
   bodies.clear();
   slowed.clear();
@@ -93,6 +97,7 @@ beforeEach(async () => {
   const STEP: Record<Facing, [number, number]> = { up: [0, -TILE], down: [0, TILE], left: [-TILE, 0], right: [TILE, 0] };
   theft = createTheft({
     maps, farm, ground,
+    staminaUsedLast24h: (tx, id, at) => staminaGate(tx, id, at),
     notify: {
       raidAlert: (to, p) => sent.push({ to, type: "raidAlert", p }),
       raidEnded: (to, p) => sent.push({ to, type: "raidEnded", p }),
@@ -418,5 +423,39 @@ describe("ชั้นสูง-ต่ำ (แมปมีสะพาน)", () 
     const pick = (body: TheftBody) => ground.pickup(db, { playerId: thief, body, tileX: 6, tileY: 4 }, now);
     expect(await code(pick(on(5, 0)))).toBe("inventory.nothing_here");
     expect((await pick(on(5, 1))).qty).toBe(1);
+  });
+});
+
+describe("เกณฑ์ Stamina ผลิตจริงของโจร (#132)", () => {
+  const { minStaminaLast24h: MIN_STAMINA } = BALANCE.antiAlt;
+  const worked = (action: Parameters<typeof recordStaminaSpend>[1]["action"], amount: number, at = now) =>
+    recordStaminaSpend(db, { playerId: thief, action, amount, at: new Date(at) });
+  beforeEach(() => { staminaGate = productiveStaminaLast24h; });
+
+  it("บัญชีเก่าพอแต่ทำงานไม่ถึง = new_account · ไม่หัก Stamina ไม่เตือนเจ้าของ · ครบพอดี = ขโมยได้", async () => {
+    await ripe([13, 14, 15, 16]);
+    await worked("water", MIN_STAMINA - 2);
+    expect(await code(steal(thief, 13))).toBe("crime.new_account");
+    expect(await stamina(thief)).toBeNull();
+    expect(sent).toEqual([]);
+    await worked("till", 2);
+    expect(await code(steal(thief, 13))).toBe("ok");
+  });
+
+  it("ร่ายขโมยและหวดไม่นับ · พรวน/รด/ตัดไม้/ทุบหินนับ", async () => {
+    await ripe([13, 14, 15, 16]);
+    await worked("stealCast", 60);
+    await worked("swat", 60);
+    expect(await code(steal(thief, 13))).toBe("crime.new_account");
+    for (const a of ["till", "water", "chop", "mine"] as const) await worked(a, MIN_STAMINA / 4);
+    expect(await code(steal(thief, 13))).toBe("ok");
+  });
+
+  it("งานที่ทำไว้เกิน 24 ชม. หมดอายุ · งานของคนอื่นไม่นับให้", async () => {
+    await ripe([13, 14, 15, 16]);
+    await worked("water", MIN_STAMINA, now - 25 * H);
+    await recordStaminaSpend(db, { playerId: thief2, action: "water", amount: MIN_STAMINA, at: new Date(now) });
+    expect(await code(steal(thief, 13))).toBe("crime.new_account");
+    expect(await code(steal(thief2, 13))).toBe("ok");
   });
 });

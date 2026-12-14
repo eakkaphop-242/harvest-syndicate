@@ -1,4 +1,5 @@
 import { and, eq, gt, inArray, lte, sql } from "drizzle-orm";
+import { BALANCE } from "../../shared/balance-config.js";
 import { staminaWindowStartMs, type StaminaAction } from "../../shared/stamina.js";
 import { staminaEvents } from "./schema/index.js";
 import type { Database, Tx } from "./types.js";
@@ -11,7 +12,7 @@ export async function recordStaminaSpend(tx: Tx | Database, e: { playerId: numbe
 
 /**
  * Stamina ที่ผู้เล่นใช้ในช่วง `(now − windowMs, now]` (ขอบตรงกับ `staminaSpentInWindow` ใน shared)
- * `windowMs` ต้องส่งเอง · `actions` ไม่ส่ง = นับทุก Action — #132 เป็นคนตัดสินว่า Action ไหนนับเป็น "ทำงานจริง"
+ * `windowMs` ต้องส่งเอง · `actions` ไม่ส่ง = นับทุก Action · เกณฑ์ Q4 ใช้ `productiveStaminaLast24h` ด้านล่าง
  */
 export async function staminaSpentSince(
   tx: Tx | Database,
@@ -28,3 +29,12 @@ export async function staminaSpentSince(
   ));
   return Number(r?.total ?? 0);
 }
+
+const DAY_MS = 24 * 3_600_000;
+
+/**
+ * Stamina ที่ใช้ "ผลิตจริง" ใน 24 ชม.ล่าสุด (เกณฑ์ Q4 · มติ #132: นับเฉพาะ `BALANCE.antiAlt.productiveActions`)
+ * เทียบกับ `BALANCE.antiAlt.minStaminaLast24h` — ใช้กับโจรแล้ว · ตลาด/ประมูล/ล่าค่าหัว/ประกันภัยใช้ตัวเดียวกันได้
+ */
+export const productiveStaminaLast24h = (tx: Tx | Database, playerId: number, nowMs: number): Promise<number> =>
+  staminaSpentSince(tx, playerId, nowMs, DAY_MS, BALANCE.antiAlt.productiveActions);

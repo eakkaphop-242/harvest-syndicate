@@ -17,8 +17,9 @@ Vite เสิร์ฟโฟลเดอร์นี้ที่ `/game/...` �
 - เลเยอร์ตาม [`docs/tech/12`](../../docs/tech/12-tech-stack-and-art-pipeline.md): `Ground`, `Water`, `Paths`, `Collision`, `YSortObjects`, `LightSources`, `Zones`
 - **อาคารแต่ละหลังเป็นแมปแยก** (แบบ Stardew) — ประตูเป็น object ใน `Zones`: `type = door`, properties `targetMap`, `targetSpawn`; จุดเกิดเป็น object `type = spawn`, `name = <ชื่อจุด>`
 - **แปลงฟาร์ม** เป็นสี่เหลี่ยม object `type = plot`, `name = <เลขแปลง>` ใน `Zones` ครอบช่องที่พรวนได้ (นับจากกึ่งกลางช่อง · ช่องที่ทับ `Collision` พรวนไม่ได้) — ชื่อแปลงห้ามซ้ำในแมปเดียว · เจ้าของแปลงเก็บใน DB (`farm_plots`)
+- **ชั้นสูง-ต่ำ / สะพานเดินลอดใต้** (ตัวอย่าง `maps/dev-bridge.tmj`): `Collision` = ชั้น 0 (พื้นล่าง/ใต้สะพาน) · `Collision@1` = ชั้น 1 (ลานบน/บนสะพาน — ระบายทึบทุกช่องที่ยืนไม่ได้ในชั้นนี้ รวมขอบสะพาน) · หัว-ท้ายบันไดวาง object `type = level` ใน `Zones` เป็นคู่: ตีนบันได `level = 0`, หัวบันได `level = 1` (กว้าง ≥ 1 ช่อง **ห้ามคลุมตัวสะพาน** เพราะคนในโซนนี้เอื้อมถึงทั้งสองชั้น) · `spawn`/`plot` ในชั้น 1 ใส่ property `level = 1` · `door` ไม่ใส่ = เข้าได้จากทุกชั้น
 - ภายในบ้านผู้เล่นเป็นเขตปลอดขโมย (`docs/game-design/15`) — ใส่ property `safeZone = true` ที่แมปภายในบ้าน
 - การแบ่ง/ขยาย Farm District เคาะแล้วใน `Q3` (ดู `docs/game-design/15`) — เริ่มจาก `farm-district-01` แมปเดียว แล้วค่อยเพิ่มตามจำนวนผู้เล่น
 
 ## แมปทดสอบ (dev เท่านั้น)
-`maps/dev-sandbox.tmj` + `maps/dev-house.tmj` — แมปเปล่าไว้ลองเดิน/ชน/ประตู (`pnpm try:movement`) และแปลง `1`, `2` ไว้ลองทำฟาร์ม (`pnpm try:farm`) — ตัวละครใหม่ได้แปลงว่างแรกอัตโนมัติ (#78) มีแค่ 2 แปลง คนที่ 3 จะไม่มีแปลง · ไม่ใช่งานภาพจริง · มี property `devOnly = true` → server production ไม่โหลด · แมปจริงตั้งชื่อตามกติกาด้านบนแล้วตั้ง `START_ZONE`
+`maps/dev-bridge.tmj` (สะพาน 2 ชั้น · `pnpm try:levels`) · `maps/dev-sandbox.tmj` + `maps/dev-house.tmj` — แมปเปล่าไว้ลองเดิน/ชน/ประตู (`pnpm try:movement`) และแปลง `1`, `2` ไว้ลองทำฟาร์ม (`pnpm try:farm`) — ตัวละครใหม่ได้แปลงว่างแรกอัตโนมัติ (#78) มีแค่ 2 แปลง คนที่ 3 จะไม่มีแปลง · ไม่ใช่งานภาพจริง · มี property `devOnly = true` → server production ไม่โหลด · แมปจริงตั้งชื่อตามกติกาด้านบนแล้วตั้ง `START_ZONE`

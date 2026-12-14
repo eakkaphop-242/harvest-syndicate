@@ -4,11 +4,11 @@ import { createMovement } from "./service.js";
 
 const P = { speedTilesPerSec: 4, hitbox: { w: 20, h: 12 } }; // ค่าทดสอบ
 const maps = loadMaps(undefined, { includeDev: true });
-const mk = () => ({ zone: "", x: 0, y: 0, facing: "down" as const, moving: false, away: false }) as { zone: string; x: number; y: number; facing: "up" | "down" | "left" | "right"; moving: boolean; away: boolean };
+const mk = () => ({ zone: "", x: 0, y: 0, facing: "down" as const, moving: false, away: false }) as { zone: string; x: number; y: number; facing: "up" | "down" | "left" | "right"; moving: boolean; away: boolean; level?: 0 | 1 };
 
 describe("movement (แมป dev)", () => {
   it("โหลดแมป dev + production ไม่โหลดแมป dev", () => {
-    expect([...maps.keys()]).toEqual(["dev-house", "dev-sandbox"]);
+    expect([...maps.keys()]).toEqual(["dev-bridge", "dev-house", "dev-sandbox"]);
     expect(loadMaps().size).toBe(0);
   });
 
@@ -48,6 +48,43 @@ describe("movement (แมป dev)", () => {
     const x = p.x;
     m.tick([["a", p]], 500);
     expect(p.x).toBe(x);
+  });
+
+  describe("ชั้นสูง-ต่ำ (dev-bridge: สะพานตะวันออก-ตะวันตก มีทางลอดเหนือ-ใต้)", () => {
+    const walk = (spawn: string, dx: -1 | 0 | 1, dy: -1 | 0 | 1, ticks: number) => {
+      const m = createMovement(maps, P, { zone: "dev-bridge", spawn });
+      const p = mk();
+      m.spawn(p, "a");
+      m.setIntent("a", { dx, dy });
+      const seen = [p.level];
+      for (let i = 0; i < ticks; i++) { m.tick([["a", p]], 50); if (seen.at(-1) !== p.level) seen.push(p.level); }
+      return { p, seen, m };
+    };
+    it("ขึ้นบันได → ข้ามสะพาน → ลงอีกฝั่ง: ชั้น 0 → 1 → 0", () => {
+      const { p, seen } = walk("start", 1, 0, 80);
+      expect(seen).toEqual([0, 1, 0]);
+      expect(p.x).toBeGreaterThan(10.5 * 32);
+    });
+    it("เดินลอดใต้สะพาน: อยู่ชั้น 0 ตลอด และทะลุไปอีกฝั่ง", () => {
+      const { p, seen } = walk("under", 0, 1, 50);
+      expect(seen).toEqual([0]);
+      expect(p.y).toBeGreaterThan(6 * 32);
+    });
+    it("อยู่บนสะพาน: เดินตกขอบไม่ได้ · โดนหวดก็ไม่ตก", () => {
+      const { p, m } = walk("onBridge", 0, 1, 40);
+      expect(p).toMatchObject({ level: 1, y: 5 * 32 });
+      expect(m.knockback("a", "down", 2)).toBe(false);
+    });
+    it("อยู่ล่าง: เสาสะพานขวาง เดินทะลุไม่ได้", () => {
+      const { p } = walk("under", 0, 1, 14); // ใต้สะพาน
+      expect(Math.floor(p.y / 32)).toBe(4);
+      const m = createMovement(maps, P, { zone: "dev-bridge", spawn: "under" });
+      m.spawn(p, "a"); p.x = 6 * 32; p.y = 4.8 * 32;
+      m.setIntent("a", { dx: 1, dy: 0 });
+      for (let i = 0; i < 40; i++) m.tick([["a", p]], 50);
+      expect(p.x).toBeCloseTo(7 * 32 - 10, 1);
+      expect(p.level).toBe(0);
+    });
   });
 
   it("จุดเกิดไม่มีจริง → error ตอนบูต", () => {

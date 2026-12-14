@@ -144,6 +144,8 @@ export const groundItems = pgTable("ground_items", {
   zone: text("zone").notNull(),
   tx: smallint("tx").notNull(),
   ty: smallint("ty").notNull(),
+  /** ชั้นที่ของวางอยู่ (0 = ล่าง/ใต้สะพาน · 1 = ลานบน/บนสะพาน) */
+  level: smallint("level").notNull().default(0),
   itemId: text("item_id").notNull(),
   qty: integer("qty").notNull(),
   star: smallint("star"),

@@ -1,4 +1,4 @@
-import { boxOf, doorAt, step, type Facing, type GameMap, type MoveIntent, type MoveParams } from "../../../shared/tilemap.js";
+import { boxOf, doorAt, step, type Facing, type GameMap, type Level, type MoveIntent, type MoveParams } from "../../../shared/tilemap.js";
 import type { PlayerState } from "../../../shared/state.js";
 
 /**
@@ -6,7 +6,7 @@ import type { PlayerState } from "../../../shared/state.js";
  * client ส่งแค่ทิศ → เก็บเป็นเจตนา → ทุก tick (20 Hz) server ขยับ/ชน/เข้าประตูเอง
  * ไม่ผูก Colyseus (รับ PlayerState ที่เป็นแค่ object มี x,y,zone) — ทดสอบได้
  */
-type Mover = Pick<PlayerState, "zone" | "x" | "y" | "facing" | "moving" | "away">;
+type Mover = Pick<PlayerState, "zone" | "x" | "y" | "facing" | "moving" | "away"> & { level?: Level };
 
 export function createMovement(maps: Map<string, GameMap>, params: MoveParams, start: { zone: string; spawn: string }) {
   const startMap = maps.get(start.zone);
@@ -21,7 +21,7 @@ export function createMovement(maps: Map<string, GameMap>, params: MoveParams, s
 
   const placeAt = (p: Mover, zone: string, spawn: string) => {
     const pos = maps.get(zone)!.spawns.get(spawn)!;
-    p.zone = zone; p.x = pos.x; p.y = pos.y;
+    p.zone = zone; p.x = pos.x; p.y = pos.y; p.level = pos.level ?? 0;
   };
 
   return {
@@ -45,8 +45,8 @@ export function createMovement(maps: Map<string, GameMap>, params: MoveParams, s
       const map = p && maps.get(p.zone);
       if (!p || !map) return false;
       const to = step(map, p, DIR[dir], (tiles * 1000) / params.speedTilesPerSec, params);
-      if (doorAt(map, boxOf(to, params)) || (to.x === p.x && to.y === p.y)) return false;
-      p.x = to.x; p.y = to.y;
+      if (doorAt(map, boxOf(to, params), to.level) || (to.x === p.x && to.y === p.y)) return false;
+      p.x = to.x; p.y = to.y; p.level = to.level ?? 0;
       return true;
     },
     setIntent(id: string, i: MoveIntent) { intents.set(id, i); },
@@ -64,8 +64,8 @@ export function createMovement(maps: Map<string, GameMap>, params: MoveParams, s
         if (sl && now >= sl.until) slows.delete(id);
         const pp = sl && now < sl.until ? { ...params, speedTilesPerSec: params.speedTilesPerSec * sl.mult } : params;
         const next = step(map, p, i, dtMs, pp);
-        p.x = next.x; p.y = next.y;
-        const d = doorAt(map, boxOf(p, params));
+        p.x = next.x; p.y = next.y; p.level = next.level ?? 0;
+        const d = doorAt(map, boxOf(p, params), p.level);
         if (d) placeAt(p, d.targetMap, d.targetSpawn);
       }
     },

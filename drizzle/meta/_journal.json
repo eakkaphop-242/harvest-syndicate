@@ -64,6 +64,13 @@
       "when": 1797223472934,
       "tag": "0008_ground_items_level",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797232281675,
+      "tag": "0009_productive_points",
+      "breakpoints": true
     }
   ]
 }

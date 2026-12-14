@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
+import { billingRules } from "../../../shared/billing.js";
 import { BALANCE } from "../../../shared/balance-config.js";
 import { createScheduler } from "../../core/scheduler.js";
 import { absenceSummary } from "../../db/events.js";
@@ -9,7 +10,7 @@ import { createMemoryDb } from "../../db/memory-db.js";
 import { bills, economyLedger, inventoryItems, jobRuns, players, theftEvents } from "../../db/schema/index.js";
 import type { Database } from "../../db/types.js";
 import { BIN_PERIOD_MS, GAME_DAY_MS, REAL_DAY_MS } from "../world/clock.js";
-import { billingJob, issueBill, pendingBillingRules, runBilling, siloValue, type BillingRules } from "./billing.js";
+import { billingJob, issueBill, runBilling, siloValue } from "./billing.js";
 import { cutShippingBin, shippingBinJob } from "./shipping-bin.js";
 
 const EPOCH = Date.parse("2026-12-10T21:00:00Z"); // 04:00 ไทย
@@ -83,28 +84,7 @@ describe("Shipping Bin", () => {
   });
 });
 
-// กติกาทดสอบตามสัญญา #80 (ตัวเลขทดสอบเท่านั้น — กติกาจริงอยู่ใน #80)
-const fakeRules: BillingRules = {
-  billStatus(b, now) {
-    const h = (now - b.issuedAtMs) / H;
-    const grace = BALANCE.absentPlayer.graceRealHours;
-    if (h < grace) return { phase: "grace", lateFee: 0, graceLeftHours: grace - h, warn: grace - h <= BALANCE.absentPlayer.warnWhenGraceLeftHours };
-    return { phase: "late", lateFee: Math.floor(b.amount * 0.05), graceLeftHours: 0, warn: false };
-  },
-  autoPay(cash, due) {
-    const paid = [];
-    for (const b of due) if (b.amount <= cash) { cash -= b.amount; paid.push(b); }
-    return { paid, cashLeft: cash };
-  },
-  planSeizure(debt, a) {
-    const c = Math.min(debt, a.cash);
-    let rest = debt - c;
-    const silo = [];
-    for (const s of a.silo) { if (rest <= 0) break; const v = Math.floor(s.marketValue * s.freshnessRatio * 0.75); silo.push({ id: s.id, value: v }); rest -= v; }
-    return { take: { cash: c, silo, livestock: [], extraPlots: [] }, remainingDebt: Math.max(0, rest) };
-  },
-};
-const deps = { rules: fakeRules, siloValue: () => ({ marketValue: 100, freshnessRatio: 1 }) };
+const deps = { rules: billingRules, siloValue: () => ({ marketValue: 100, freshnessRatio: 1 }) };
 const bill = (amount: number, issuedAt: number, key = `t:${amount}:${issuedAt}`) =>
   withTx(db, (tx) => issueBill(tx, { playerId: pid, kind: "upkeep", amount, issuedAt: new Date(issuedAt), idempotencyKey: key }));
 
@@ -132,7 +112,7 @@ describe("บิล", () => {
     expect(await cash()).toBe(10);
   });
 
-  it("เลยผ่อนผัน → ค่าปรับ + ยึดเงินสดก่อนแล้ว Silo เท่ายอดค้าง · บิลปิด", async () => {
+  it("เลยผ่อนผัน → ค่าปรับ + ยึดเงินสดก่อนแล้ว Silo; คืนส่วนเกินจากชิ้นสุดท้าย · บิลปิด", async () => {
     await grant(10);
     await db.insert(inventoryItems).values([
       { playerId: pid, container: "silo", itemId: "crop.spring.fast", qty: 1 },
@@ -141,9 +121,9 @@ describe("บิล", () => {
     ]);
     await bill(100, EPOCH);
     const [r] = await withTx(db, (tx) => runBilling(tx, 3, new Date(EPOCH + 3 * REAL_DAY_MS), deps));
-    // ค้าง 100 + ปรับ 5 = 105 → เงินสด 10 + Silo 75 + 75 (ชิ้นที่ 3 ไม่แตะ)
-    expect(r).toMatchObject({ lateFee: 5, seized: 160 });
-    expect(await cash()).toBe(0);
+    // ค้าง 100 + ปรับ 5 = 105 → เงินสด 10 + Silo 75 + Silo 75, คืนส่วนเกิน 55
+    expect(r).toMatchObject({ lateFee: 5, seized: 105 });
+    expect(await cash()).toBe(55);
     expect((await db.select().from(inventoryItems)).length).toBe(1);
     expect((await db.select().from(bills))[0]!.paidAt).not.toBeNull();
   });
@@ -167,10 +147,10 @@ describe("บิล", () => {
     expect(await cash()).toBe(40);
   });
 
-  it("ยังไม่มีกติกา #80: ไม่มีบิล = ไม่พัง · มีบิล = พังพร้อมบอกเหตุ", async () => {
-    await expect(withTx(db, (tx) => runBilling(tx, 1, new Date(EPOCH), { ...deps, rules: pendingBillingRules }))).resolves.toEqual([]);
+  it("ใช้กติกา #80 จริงใน job ได้ทั้งกรณีไม่มีบิลและบิลอยู่ในช่วงผ่อนผัน", async () => {
+    await expect(withTx(db, (tx) => runBilling(tx, 1, new Date(EPOCH), deps))).resolves.toEqual([]);
     await bill(1, EPOCH);
-    await expect(withTx(db, (tx) => runBilling(tx, 1, new Date(EPOCH), { ...deps, rules: pendingBillingRules }))).rejects.toThrow(/#80/);
+    await expect(withTx(db, (tx) => runBilling(tx, 1, new Date(EPOCH + REAL_DAY_MS), deps))).resolves.toMatchObject([{ paid: [], lateFee: 0, seized: 0, warn: false }]);
   });
 });
 

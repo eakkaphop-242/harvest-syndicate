@@ -3,6 +3,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { parsePalette, pixelize, preview } from "./pixelize.js";
+import { addNightSnow } from "./night-snow.js";
 import { readImage, writePng } from "./image-io.js";
 import { INBOX, PALETTE_FILE } from "./crops.js";
 
@@ -17,6 +18,7 @@ export type Sheet = {
   what: string;
   seasons?: boolean;
   seasonRows?: string; // สีของแต่ละฤดูเฉพาะชิ้น เช่น สนไม่ผลัดใบ
+  nightSnow?: boolean; // ต่อช่องที่ 4 = กลางคืน + หิมะ (lib/night-snow.ts)
   grow?: boolean; // แต่ละแบบเป็นคนละขนาด (ต้นกล้า → ต้นเล็ก)
   bg?: "magenta" | "cyan";
 };
@@ -108,10 +110,15 @@ export async function convertSheet(set: ArtSet, sh: Sheet, file: string): Promis
   const prev = join(INBOX, `${sheetInbox(set, sh)}-preview.png`);
   try {
     const r = pixelize(await readImage(join(INBOX, file)), { frames, rows, cellW: cw, cellH: ch, palette, fit: "shared", dropShadow: true });
+    if (sh.nightSnow) {
+      const n = addNightSnow(r.sheet, cw);
+      r.sheet = n.sheet;
+      if (n.match < 0.6) r.warnings.push(`ภาพหิมะกับภาพปกติไม่ตรงกัน (${Math.round(n.match * 100)}%) — ดูช่องที่ 4 (กลางคืน + หิมะ) ว่าไฟเหลื่อมหน้าต่างไหม`);
+    }
     await writePng(out, r.sheet);
     await writePng(prev, preview(r.sheet, cw >= 64 ? 4 : 8, cw));
     const kb = (statSync(out).size / 1024).toFixed(1);
-    const shape = rows > 1 ? `${sh.variants.length} แบบ × ${rows} ฤดู` : `${sh.variants.length} แบบ`;
+    const shape = rows > 1 ? `${sh.variants.length} แบบ × ${rows} ฤดู` : `${sh.variants.length} แบบ${sh.nightSnow ? " + กลางคืนมีหิมะ" : ""}`;
     return {
       ok: true,
       out,

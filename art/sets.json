@@ -1,5 +1,5 @@
 {
-  "_note": "ชุดงานภาพแบบกลุ่ม (1 issue ต่อกลุ่ม · 1 รูป Gemini ต่อชิ้น) สำหรับ pnpm art:prompt / pnpm art:sweep — ขนาดช่อง (cell) เป็นร่าง ⭐ เปลี่ยนได้โดยกวาดใหม่ (pnpm art:sweep <กลุ่ม> --all) ไม่ต้องเจนใหม่ถ้าสัดส่วนเดิม · variants = แบบต่างเล็กน้อยเรียงซ้าย→ขวา · seasons = 4 แถว บน→ล่าง ใบไม้ผลิ/ร้อน/ใบไม้ร่วง/หนาว · ไฟล์เกม public/game/sprites/<dir>/<slug>.png ช่องที่ (แถว × จำนวนแบบ + แบบ) · seasonRows = สีของแต่ละฤดูเฉพาะชิ้น (ไม่ใส่ = แบบทั่วไป)",
+  "_note": "ชุดงานภาพแบบกลุ่ม (1 issue ต่อกลุ่ม · 1 รูป Gemini ต่อชิ้น) สำหรับ pnpm art:prompt / pnpm art:sweep — ขนาดช่อง (cell) เป็นร่าง ⭐ เปลี่ยนได้โดยกวาดใหม่ (pnpm art:sweep <กลุ่ม> --all) ไม่ต้องเจนใหม่ถ้าสัดส่วนเดิม · variants = แบบต่างเล็กน้อยเรียงซ้าย→ขวา · seasons = 4 แถว บน→ล่าง ใบไม้ผลิ/ร้อน/ใบไม้ร่วง/หนาว · ไฟล์เกม public/game/sprites/<dir>/<slug>.png ช่องที่ (แถว × จำนวนแบบ + แบบ) · seasonRows = สีของแต่ละฤดูเฉพาะชิ้น (ไม่ใส่ = แบบทั่วไป) · nightSnow = 3 แบบ (ปกติ/หิมะ/ไฟกลางคืน) สคริปต์ต่อช่องที่ 4 \"กลางคืน+หิมะ\" ให้เอง",
   "sets": [
     {
       "slug": "furniture-home",
@@ -188,7 +188,8 @@
             "winter: the exact same building with a thick layer of white snow on the roof and a little snow on ledges and the ground edge",
             "night lights: the exact same daytime building and colors, only the windows glow warm yellow from inside (no dark sky, no tint)"
           ],
-          "what": "a cozy small wooden farmhouse, footprint 7 tiles wide and 3 tiles deep, pitched roof, one front door in the middle, two windows, small porch step"
+          "what": "a cozy small wooden farmhouse, footprint 7 tiles wide and 3 tiles deep, pitched roof, one front door in the middle, two windows, small porch step",
+          "nightSnow": true
         },
         {
           "slug": "storage-barn",
@@ -199,7 +200,8 @@
             "winter: the exact same building with a thick layer of white snow on the roof and a little snow on ledges and the ground edge",
             "night lights: the exact same daytime building and colors, only the windows glow warm yellow from inside (no dark sky, no tint)"
           ],
-          "what": "a small wooden storage barn for farm goods, footprint 5 tiles wide and 3 deep, big double door, hay sticking out of the loft"
+          "what": "a small wooden storage barn for farm goods, footprint 5 tiles wide and 3 deep, big double door, hay sticking out of the loft",
+          "nightSnow": true
         },
         {
           "slug": "silo",
@@ -210,7 +212,8 @@
             "winter: the exact same building with a thick layer of white snow on the roof and a little snow on ledges and the ground edge",
             "night lights: the exact same daytime building and colors, only the windows glow warm yellow from inside (no dark sky, no tint)"
           ],
-          "what": "a tall round farm silo with a domed metal top, footprint 2x2 tiles, small door at the bottom"
+          "what": "a tall round farm silo with a domed metal top, footprint 2x2 tiles, small door at the bottom",
+          "nightSnow": true
         },
         {
           "slug": "shipping-bin",
@@ -221,7 +224,8 @@
             "winter: the exact same building with a thick layer of white snow on the roof and a little snow on ledges and the ground edge",
             "night lights: the exact same daytime building and colors, only the windows glow warm yellow from inside (no dark sky, no tint)"
           ],
-          "what": "a wooden shipping crate for selling crops, 2 tiles wide and 1 deep, hinged lid slightly open"
+          "what": "a wooden shipping crate for selling crops, 2 tiles wide and 1 deep, hinged lid slightly open",
+          "nightSnow": true
         },
         {
           "slug": "seed-shop",
@@ -232,7 +236,8 @@
             "winter: the exact same building with a thick layer of white snow on the roof and a little snow on ledges and the ground edge",
             "night lights: the exact same daytime building and colors, only the windows glow warm yellow from inside (no dark sky, no tint)"
           ],
-          "what": "a friendly village seed and farm supply shop, footprint 7 tiles wide and 3 deep, shop sign with a sprout emblem (no text), awning over the front, seed sacks by the door"
+          "what": "a friendly village seed and farm supply shop, footprint 7 tiles wide and 3 deep, shop sign with a sprout emblem (no text), awning over the front, seed sacks by the door",
+          "nightSnow": true
         },
         {
           "slug": "npc-home-family",
@@ -243,7 +248,8 @@
             "winter: the exact same building with a thick layer of white snow on the roof and a little snow on ledges and the ground edge",
             "night lights: the exact same daytime building and colors, only the windows glow warm yellow from inside (no dark sky, no tint)"
           ],
-          "what": "a village family house, footprint 6 tiles wide and 3 deep, painted walls, flower box under the windows, one front door"
+          "what": "a village family house, footprint 6 tiles wide and 3 deep, painted walls, flower box under the windows, one front door",
+          "nightSnow": true
         }
       ]
     },
@@ -262,7 +268,8 @@
             "winter: the exact same building with a thick layer of white snow on the roof and a little snow on ledges and the ground edge",
             "night lights: the exact same daytime building and colors, only the windows glow warm yellow from inside (no dark sky, no tint)"
           ],
-          "what": "a small cozy village cottage for one person, footprint 5 tiles wide and 3 deep, one front door, one window"
+          "what": "a small cozy village cottage for one person, footprint 5 tiles wide and 3 deep, one front door, one window",
+          "nightSnow": true
         },
         {
           "slug": "blacksmith",
@@ -273,7 +280,8 @@
             "winter: the exact same building with a thick layer of white snow on the roof and a little snow on ledges and the ground edge",
             "night lights: the exact same daytime building and colors, only the windows glow warm yellow from inside (no dark sky, no tint)"
           ],
-          "what": "a village blacksmith workshop, building footprint 6 tiles wide and 3 deep with an outdoor stone forge and anvil attached on its right side (2x2 tiles), chimney, no text sign"
+          "what": "a village blacksmith workshop, building footprint 6 tiles wide and 3 deep with an outdoor stone forge and anvil attached on its right side (2x2 tiles), chimney, no text sign",
+          "nightSnow": true
         },
         {
           "slug": "carpenter",
@@ -284,7 +292,8 @@
             "winter: the exact same building with a thick layer of white snow on the roof and a little snow on ledges and the ground edge",
             "night lights: the exact same daytime building and colors, only the windows glow warm yellow from inside (no dark sky, no tint)"
           ],
-          "what": "a village carpenter workshop, footprint 8 tiles wide and 3 deep, wide wooden building with a neat stack of logs beside the door, saw emblem on the sign (no text)"
+          "what": "a village carpenter workshop, footprint 8 tiles wide and 3 deep, wide wooden building with a neat stack of logs beside the door, saw emblem on the sign (no text)",
+          "nightSnow": true
         },
         {
           "slug": "livestock-shop",
@@ -295,7 +304,8 @@
             "winter: the exact same building with a thick layer of white snow on the roof and a little snow on ledges and the ground edge",
             "night lights: the exact same daytime building and colors, only the windows glow warm yellow from inside (no dark sky, no tint)"
           ],
-          "what": "a village livestock and farm-water supply shop, footprint 8 tiles wide and 4 deep, barn-style roof, a tiny fenced pen with a feed trough in front, sign with a cow emblem (no text)"
+          "what": "a village livestock and farm-water supply shop, footprint 8 tiles wide and 4 deep, barn-style roof, a tiny fenced pen with a feed trough in front, sign with a cow emblem (no text)",
+          "nightSnow": true
         },
         {
           "slug": "pet-fashion-shop",
@@ -306,7 +316,8 @@
             "winter: the exact same building with a thick layer of white snow on the roof and a little snow on ledges and the ground edge",
             "night lights: the exact same daytime building and colors, only the windows glow warm yellow from inside (no dark sky, no tint)"
           ],
-          "what": "a cute village pet and fashion boutique, footprint 6 tiles wide and 3 deep, large display window with a small dress and a pet bed, awning, sign with a paw emblem (no text)"
+          "what": "a cute village pet and fashion boutique, footprint 6 tiles wide and 3 deep, large display window with a small dress and a pet bed, awning, sign with a paw emblem (no text)",
+          "nightSnow": true
         },
         {
           "slug": "food-stall",
@@ -317,7 +328,8 @@
             "winter: the exact same building with a thick layer of white snow on the roof and a little snow on ledges and the ground edge",
             "night lights: the exact same daytime building and colors, only the windows glow warm yellow from inside (no dark sky, no tint)"
           ],
-          "what": "a small open-air Thai curry-and-rice food stall in a village square, 3 tiles wide and 2 deep, cloth canopy, pots on the counter, no walls, no text"
+          "what": "a small open-air Thai curry-and-rice food stall in a village square, 3 tiles wide and 2 deep, cloth canopy, pots on the counter, no walls, no text",
+          "nightSnow": true
         },
         {
           "slug": "town-hall",
@@ -328,7 +340,8 @@
             "winter: the exact same building with a thick layer of white snow on the roof and a little snow on ledges and the ground edge",
             "night lights: the exact same daytime building and colors, only the windows glow warm yellow from inside (no dark sky, no tint)"
           ],
-          "what": "a village town hall with one tall square clock tower rising from the center of the roof, footprint 10 tiles wide and 4 deep, the tower is the tallest part of the building and about as tall as the hall below it, one big round clock face on the front of the tower, the clock face is plain and empty with no hands and no numbers, pointed roof on the tower, warm stone base and timber walls, front steps and two pillars at the entrance, notice board by the door, no text"
+          "what": "a village town hall with one tall square clock tower rising from the center of the roof, footprint 10 tiles wide and 4 deep, the tower is the tallest part of the building and about as tall as the hall below it, one big round clock face on the front of the tower, the clock face is plain and empty with no hands and no numbers, pointed roof on the tower, warm stone base and timber walls, front steps and two pillars at the entrance, notice board by the door, no text",
+          "nightSnow": true
         },
         {
           "slug": "police-station",
@@ -339,7 +352,8 @@
             "winter: the exact same building with a thick layer of white snow on the roof and a little snow on ledges and the ground edge",
             "night lights: the exact same daytime building and colors, only the windows glow warm yellow from inside (no dark sky, no tint)"
           ],
-          "what": "a small village police station, footprint 8 tiles wide and 4 deep, sturdy brick walls, a blue lamp above the door, badge emblem on the sign (no text)"
+          "what": "a small village police station, footprint 8 tiles wide and 4 deep, sturdy brick walls, a blue lamp above the door, badge emblem on the sign (no text)",
+          "nightSnow": true
         }
       ]
     },
@@ -358,7 +372,8 @@
             "winter: the exact same building with a thick layer of white snow on the roof and a little snow on ledges and the ground edge",
             "night lights: the exact same daytime building and colors, only the windows glow warm yellow from inside (no dark sky, no tint)"
           ],
-          "what": "a small wooden chicken coop, footprint 6 tiles wide and 3 deep, little ramp to a chicken door, nesting window, level 1 (simple)"
+          "what": "a small wooden chicken coop, footprint 6 tiles wide and 3 deep, little ramp to a chicken door, nesting window, level 1 (simple)",
+          "nightSnow": true
         },
         {
           "slug": "barn",
@@ -369,7 +384,8 @@
             "winter: the exact same building with a thick layer of white snow on the roof and a little snow on ledges and the ground edge",
             "night lights: the exact same daytime building and colors, only the windows glow warm yellow from inside (no dark sky, no tint)"
           ],
-          "what": "a red wooden barn for cows, footprint 7 tiles wide and 4 deep, big sliding double door, hay loft window, level 1 (simple)"
+          "what": "a red wooden barn for cows, footprint 7 tiles wide and 4 deep, big sliding double door, hay loft window, level 1 (simple)",
+          "nightSnow": true
         }
       ]
     },
@@ -606,7 +622,8 @@
             "winter: the exact same object with a layer of white snow on its top surfaces, lantern unlit",
             "the exact same snow-free pillar with the lantern glowing warm yellow (no dark sky, no tint)"
           ],
-          "what": "a square grey stone gate pillar with an iron lantern on top"
+          "what": "a square grey stone gate pillar with an iron lantern on top",
+          "nightSnow": true
         },
         {
           "slug": "mailbox",

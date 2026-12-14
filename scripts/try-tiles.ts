@@ -179,5 +179,22 @@ check("ดินใส่ปุ๋ยมุมโปร่ง", fz.data[3] === 0
   check("น้ำตกคลองขยับ 4 เฟรม", ["top", "body", "foam"].every((p) => new Set(tiles.find((t) => t.name === `canalfall-${p}`)!.anim!.map((i) => Buffer.from(tiles[i]!.img.data).toString("hex"))).size === FRAMES));
 }
 
+// 14. กองหิมะ: ต่อท้าย · 15 แบบ · สีเดียวกันทุกฤดู · นอกกองโปร่ง · ต่อกับขอบหญ้า/ทางในช่องข้าง ๆ พอดี (เส้นขอบเดียวกัน)
+{
+  const snow = tiles.flatMap((t, i) => (t.name.startsWith("snow-") ? [{ ...t, i }] : []));
+  check("กองหิมะครบ 15 แบบ อยู่ท้ายสุด", snow.length === 15 && snow[14]!.i === tiles.length - 1);
+  const winter = buildTileset(parseGround(json, "winter"));
+  check("กองหิมะสีเหมือนกันทุกฤดู", snow.every((t) => Buffer.compare(Buffer.from(t.img.data), Buffer.from(winter[t.i]!.img.data)) === 0));
+  let bad = 0;
+  for (const t of snow) {
+    const c = [...t.name.slice(5)].map(Number) as [number, number, number, number];
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+      const { g, dfdy } = field(c, x, y), on = t.img.data[(y * T + x) * 4 + 3]! > 0;
+      if (g >= 0.5 ? !on : on && !(dfdy < 0 && g > 0.44)) bad++;
+    }
+  }
+  check("กองหิมะใช้เส้นขอบเดียวกับขอบหญ้า/ทาง", bad === 0, `พิกเซลผิด ${bad}`);
+}
+
 console.log(fail ? `\n${fail} ข้อไม่ผ่าน` : `\nผ่านทั้งหมด · ${tiles.length} ช่อง · พื้น ${TERRAINS.length} ชนิด (${(TERRAINS as readonly Terrain[]).join(", ")}) + ดินพรวน/เปียก/ใส่ปุ๋ย`);
 process.exit(fail ? 1 : 0);

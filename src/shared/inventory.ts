@@ -44,6 +44,9 @@ function freshStage(s: Stack): 0 | 1 | 2 {
   return s.agedHours >= rotRealHours ? 2 : s.agedHours >= dropQualityRealHours ? 1 : 0;
 }
 
+/** กองนี้เน่าแล้วไหม (ติดป้ายเน่า หรือผักที่อายุครบเวลาเน่า) */
+export const isRotten = (s: Stack) => freshStage(s) === 2;
+
 /**
  * รวมกองกันได้ไหม: ชนิด + ดาว + ขั้นความสดตรงกัน
  * เทียบขั้นความสดด้วย ไม่งั้นผักที่เพิ่งเก็บไปรวมกับกองที่ลดดาว/เน่าแล้ว จะเสียตามทันที

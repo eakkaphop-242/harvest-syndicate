@@ -1,6 +1,7 @@
 import type { PlotInput, PlotState, WetInterval } from "../../../shared/crop-growth.js";
 import type { HarvestRoll, Star } from "../../../shared/crop-harvest.js";
 import type { CropSlot, FertilizerKind } from "../../../shared/items.js";
+import type { FertilizeCheck } from "../../../shared/fertilizer.js";
 import type { Stack } from "../../../shared/inventory.js";
 import type { SpendResult, StaminaAction, StaminaOpts, StaminaState } from "../../../shared/stamina.js";
 
@@ -11,22 +12,9 @@ export type { Stack };
 export type { PlotInput, PlotState, WetInterval };
 
 /**
- * กติกาทำฟาร์ม = ฟังก์ชันล้วนใน `src/shared/` ที่ทีมทำ (หมวด A) — ฝั่ง server แค่ "ลงมือ" ตามผล
- * type ด้านล่างคัดจาก "สัญญา" ในแต่ละ issue · เมื่อ PR ของ issue นั้น merge ให้ต่อของจริงใน `farm/index.ts`
+ * กติกาทำฟาร์มที่ฝั่ง server เรียก = ฟังก์ชันล้วนใน `src/shared/` (stamina · crop-growth · crop-harvest · inventory · fertilizer)
+ * ฝั่ง server แค่ "ลงมือ" ตามผล · ตัวจริงประกอบใน `farm/index.ts` · เทส/สคริปต์ที่อยากได้ผลคงที่ใช้ `stand-in-rules.ts`
  */
-
-// ----- #75 Stamina: ของจริงอยู่ที่ src/shared/stamina.ts (type ด้านบน re-export จากที่นั่น) -----
-
-// ----- #51 การโต: ของจริงอยู่ที่ src/shared/crop-growth.ts (type ด้านบน re-export จากที่นั่น) -----
-
-// ----- #52 เก็บเกี่ยว (src/shared/crop-harvest.ts — ต่อของจริงแล้ว) -----
-// `Star` / `HarvestRoll` นิยามที่ shared (ดาวของแต่ละผล · สุ่มทีละผล จึงไม่ใช่ `{count, star}` ก้อนเดียว) แล้ว re-export ไว้ด้านบน
-
-// ----- #77 กระเป๋า: ของจริงอยู่ที่ src/shared/inventory.ts (type ด้านบน re-export จากที่นั่น) -----
-
-// ----- #79 ปุ๋ย (src/shared/fertilizer.ts) -----
-export type FertilizeCheck = { ok: boolean; code?: "NOT_TILLED" | "ALREADY_FERTILIZED" };
-
 export interface FarmRules {
   /** #75 (`opts.regenBlocked` = หิวหมด — B5 ยังไม่มี ฝั่ง server ยังไม่ส่ง) */
   spend(s: StaminaState, action: StaminaAction, nowMs: number, opts?: StaminaOpts): SpendResult;
@@ -44,22 +32,3 @@ export interface FarmRules {
   /** #79 */
   canFertilize(tile: { tilled: boolean; fertilizer?: FertilizerKind; plantedAtMs?: number }, f: FertilizerKind): FertilizeCheck;
 }
-
-/** กติกาที่ยังรอ PR ของทีม → เลข issue (#75/#51/#52/#77 ต่อของจริงแล้ว จึงไม่อยู่ในนี้) */
-const WAITING: Record<"canFertilize", string> = {
-  canFertilize: "#79",
-};
-
-/**
- * ประกอบกติกา: ตัวที่ต่อของจริงแล้ว (`real`) ใช้ของจริง · ที่เหลือเรียกแล้วพังพร้อมบอกว่ารอ issue ไหน
- * (ack = internal_error, รายละเอียดอยู่ใน log · พังกลางทาง = Tx ย้อนกลับทั้งก้อน)
- * เมื่อ PR ของ issue ไหน merge ให้เพิ่มของจริงเข้า `real` ใน `farm/index.ts` แล้วลบออกจาก `WAITING`
- */
-export const farmRulesWith = (real: Partial<FarmRules>): FarmRules =>
-  new Proxy({} as FarmRules, {
-    get: (_t, name: string) =>
-      real[name as keyof FarmRules] ?? (() => { throw new Error(`กติกาฟาร์ม ${name} ยังไม่มี — รอ ${WAITING[name as keyof typeof WAITING] ?? "?"}`); }),
-  });
-
-/** ยังไม่ต่อกติกาจริงสักตัว (ใช้ในเทสที่ต้องการเห็นว่ารอ issue ไหน) */
-export const pendingFarmRules: FarmRules = farmRulesWith({});

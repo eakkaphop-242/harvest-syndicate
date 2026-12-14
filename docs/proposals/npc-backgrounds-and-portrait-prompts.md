@@ -11,11 +11,18 @@
 
 ## Prompt กลาง (Gemini ใช้ทำ concept เท่านั้น)
 
-แนบ prompt กลางและ prompt เฉพาะ NPC หนึ่งคนต่อครั้ง:
+ใช้ prompt กลางนี้หนึ่งครั้งต่อ NPC แล้วต่อท้ายด้วย **prompt เฟส** หนึ่งชุดและ **prompt เฉพาะตัว** ของคนนั้น:
 
 ```text
-Create an original pixel-art dialogue portrait concept sheet for a cozy small-town farming game. Show exactly four bust portraits of the SAME character in a clean 2x2 grid: neutral, happy, sad, and angry. Keep the same face, apparent age, hair, clothing, crop, camera, and lighting in all four panels; change only the expression. The face must stay readable when a human artist redraws it inside a 64x64 pixel portrait canvas. Crisp hard-edged pixels, hi-bit pixel shading, limited coordinated palette, clear facial silhouette, simple flat solid magenta (#FF00FF) background, even space between panels. No text, letters, speech bubbles, border, watermark, logo, extra characters, props covering the face, gradients, blur, anti-aliasing, photorealism, 3D, or copied/existing game characters or styles. This is a visual reference only, not a final game asset.
+Create an original pixel-art dialogue portrait concept for a cozy small-town farming game. Bust portrait, centered head and shoulders, clear face silhouette, designed to remain readable when a human artist redraws it inside a 64x64 pixel portrait canvas. Keep the same apparent age, hair, outfit, camera crop, and coordinated limited palette across requested expressions; only the facial expression may change. Crisp hard-edged pixels, hi-bit shading, simple flat solid magenta (#FF00FF) background. No text, letters, speech bubbles, border, watermark, logo, extra characters, props covering the face, gradients, blur, anti-aliasing, photorealism, 3D, or copied/existing game characters or styles. This is a visual reference only, not a final game asset.
 ```
+
+**Prompt เฟส — เลือกเพียงชุดเดียว:**
+
+- **Demo ตอนนี้:** `Show exactly one portrait with the normal/default expression only. Do not add other emotion panels.`
+- **MVP และชุดที่ทำครบ:** `Show exactly four separate bust portraits of the same character in a clean 2x2 grid, in this order: normal/default, happy, sad, angry. Change only the expression between panels.`
+
+คำใน prompt ใช้ `normal/default` ให้ตรงกับ **ปกติ** ในเอกสาร; ไม่ใช้คำแทนว่า `neutral`. Demo จะเพิ่มอารมณ์ที่เหลือก่อนเข้า MVP ตามมติใน #139.
 
 ข้อเสนอสำหรับผู้รีวิว: พิจารณาให้สีผิว/ผม/ชุดและ silhouette แยกจากตัวละครอื่นก่อนเลือก concept; อย่าตัดสินจากการเลียนแบบภาพเกมที่มีอยู่
 
@@ -90,9 +97,9 @@ Create an original pixel-art dialogue portrait concept sheet for a cozy small-to
 
 1. เปิด #139 แล้วคอมเมนต์ `รับ <ชื่อตัวละคร>` เพื่อกันทำซ้ำ; รับได้ครั้งละหนึ่งตัวหรือหลายตัว
 2. เปิด [Gemini](https://gemini.google.com), วาง **Prompt กลาง + Prompt เฉพาะตัว**; ชื่อเกม/ศิลปิน/แบรนด์และตัวละครจากสื่ออื่นห้ามอยู่ใน prompt
-3. เลือก concept ที่หน้า/ชุด/silhouette อ่านชัดและแยกจากตัวอื่น แล้วแนบภาพในคอมเมนต์ #139 โดยพิมพ์ชื่อ NPC และคำว่า `AI concept — reference only` ก่อนภาพ
+3. เลือก concept ที่หน้า/ชุด/silhouette อ่านชัดและแยกจากตัวอื่น แล้วแนบภาพในคอมเมนต์ #139 โดยพิมพ์ชื่อ NPC และคำว่า `AI concept — reference only` ก่อนภาพ; Demo ใช้ prompt เฟสปกติภาพเดียว ส่วน MVP ใช้ prompt สี่อารมณ์
 4. ขอให้ทีม UX รีวิว concept ก่อน; ถ้ายังสับสนกับบุคลิกหรือซ้ำ NPC อื่น ให้แก้ prompt และแนบ concept รอบใหม่
-5. เมื่อ concept ผ่าน ให้วาดใหม่เองบน canvas `64×64 px` ตาม #139, แยกเลเยอร์ `base/eyes/mouth/brows`, ทำ 4 อารมณ์ (ปกติ/ดีใจ/เศร้า/โกรธ); **ห้าม trace, pixelize, หรือ commit ภาพ AI**
+5. เมื่อ concept ผ่าน ให้วาดใหม่เองบน canvas `64×64 px` ตาม #139, แยกเลเยอร์ `base/eyes/mouth/brows`; Demo วาดปกติก่อนและเติมดีใจ/เศร้า/โกรธให้ครบก่อน MVP ส่วน MVP ทำครบ 4 อารมณ์ (ปกติ/ดีใจ/เศร้า/โกรธ); **ห้าม trace, pixelize, หรือ commit ภาพ AI**
 6. ส่ง PR เฉพาะไฟล์งานวาดจริงใน `art/source/characters/portraits/` และไฟล์ export ที่ `public/game/sprites/npc/portraits/`; ทีม UX + ผู้ตรวจอีกหนึ่งคนตรวจในบทสนทนาจริง
 
 **ภาพอ้างอิงเท่านั้น:** ตัวละครและภาพที่ขยับต้องวาดเองบน grid ตาม `docs/references/22` ข้อ 2 และ `docs/05`; issue #139 เป็นงาน portrait ไม่ใช่งานภาพเดิน (#140)

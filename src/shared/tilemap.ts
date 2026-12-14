@@ -6,6 +6,8 @@
  *
  * ชั้นสูง-ต่ำ (มติผังเมือง 2026-12-14): `Collision` = ชั้น 0 · `Collision@1` = ชั้น 1 (ลานบน/บนสะพาน) · `Zones` `type = level`
  * (property `level` 0|1) = เท้าแตะแล้วย้ายไปชั้นนั้น วางเป็นคู่หัว-ท้ายบันได · spawn/plot/door ใส่ property `level` ได้ (door ไม่ใส่ = ทุกชั้น)
+ *
+ * ชิ้นแมปถอดเข้าออก (มติผังเมืองข้อ 2 · ตัวประกอบอยู่ที่ `town.ts`): `type = edge` = ช่องต่อชิดขอบแมป · `type = lot` = ที่วางอาคาร
  */
 export type Level = 0 | 1;
 export interface TiledProperty { name: string; type?: string; value: unknown }
@@ -16,6 +18,13 @@ export interface TiledMap { width: number; height: number; tilewidth: number; ti
 export interface Rect { x: number; y: number; w: number; h: number }
 export interface Door extends Rect { targetMap: string; targetSpawn: string; /** ไม่ใส่ = เข้าได้จากทุกชั้น */ level?: Level }
 export interface LevelZone extends Rect { level: Level }
+export type Side = "N" | "E" | "S" | "W";
+/** ช่องต่อกับชิ้นแมปข้าง ๆ — `to` ใส่ตอนประกอบตามไฟล์ .world (ไม่มี = ยังไม่มีชิ้นมาต่อ ทางปิด) */
+export interface Edge extends Rect { name: string; side: Side; level: Level; to?: { map: string; dx: number; dy: number } }
+export interface Lot extends Rect { name: string; level: Level }
+/** ประตูในห้องที่ออกไปหน้าอาคาร — ปลายทางตามล็อตที่อาคารตั้งอยู่ตอนนั้น (ย้ายอาคารแล้วไม่ต้องแก้แมปห้อง) */
+export const OUTSIDE = "@outside";
+
 export interface GameMap {
   id: string;
   /** ขนาดเป็นพิกเซล */
@@ -31,6 +40,12 @@ export interface GameMap {
   /** การชนของชั้น 1 (`Collision@1`) — null = แมปชั้นเดียว */
   upper: { solid: Uint8Array; solidRects: Rect[] } | null;
   levelZones: LevelZone[];
+  edges: Edge[];
+  lots: Map<string, Lot>;
+  /** อาคารที่วางบนล็อตตอนนี้ (ล็อต → การชน + ประตู) — เปลี่ยนได้ตอนเกมเดินอยู่ ผ่าน `placeBuilding` */
+  built: Map<string, { building: string; level: Level; solidRects: Rect[]; door?: Door }>;
+  /** ห้องข้างใน: จุดหน้าอาคารที่ประตู `@outside` พาออกไป */
+  outside: { map: string; x: number; y: number; level: Level } | null;
   spawns: Map<string, { x: number; y: number; level?: Level }>;
   doors: Door[];
   /** แปลงฟาร์ม: ชื่อ → สี่เหลี่ยม (พิกเซล) */
@@ -77,6 +92,8 @@ export function parseTiledMap(id: string, json: unknown): GameMap {
     return v;
   };
   const levelZones: LevelZone[] = [];
+  const edges: Edge[] = [];
+  const lots: GameMap["lots"] = new Map();
   const spawns: GameMap["spawns"] = new Map();
   const doors: Door[] = [];
   const plots: GameMap["plots"] = new Map();
@@ -88,6 +105,22 @@ export function parseTiledMap(id: string, json: unknown): GameMap {
       if (kindOf(o) === "level") {
         if (level === undefined || !((o.width ?? 0) > 0 && (o.height ?? 0) > 0)) throw new Error(`map ${id}: level #${o.id} ต้องมี property level และขนาด`);
         levelZones.push({ x: o.x, y: o.y, w: o.width!, h: o.height!, level });
+      }
+      if (kindOf(o) === "edge") {
+        const r = { x: o.x, y: o.y, w: o.width ?? 0, h: o.height ?? 0 };
+        const W = m.width * tile, H = m.height * tile;
+        const sides = ([["N", r.y === 0], ["S", r.y + r.h === H], ["W", r.x === 0], ["E", r.x + r.w === W]] as [Side, boolean][]).filter(([, on]) => on).map(([s]) => s);
+        if (!o.name || sides.length !== 1) throw new Error(`map ${id}: edge #${o.id} ต้องมีชื่อ และชิดขอบแมปด้านเดียว (ห้ามอยู่มุม)`);
+        const along = sides[0] === "N" || sides[0] === "S" ? r.w : r.h;
+        if (along !== EDGE_TILES * tile || r.x % tile || r.y % tile) throw new Error(`map ${id}: edge "${o.name}" ต้องยาว ${EDGE_TILES} ช่องพอดี และตรง grid`);
+        if (edges.some((e) => e.name === o.name)) throw new Error(`map ${id}: ชื่อ edge "${o.name}" ซ้ำ`);
+        edges.push({ ...r, name: o.name, side: sides[0]!, level: level ?? 0 });
+      }
+      if (kindOf(o) === "lot") {
+        const r = { x: o.x, y: o.y, w: o.width ?? 0, h: o.height ?? 0 };
+        if (!o.name || !(r.w > 0 && r.h > 0) || [r.x, r.y, r.w, r.h].some((v) => v % tile)) throw new Error(`map ${id}: lot #${o.id} ต้องมีชื่อ ขนาด และตรง grid`);
+        if (lots.has(o.name)) throw new Error(`map ${id}: ชื่อ lot "${o.name}" ซ้ำ`);
+        lots.set(o.name, { ...r, name: o.name, level: level ?? 0 });
       }
       if (kindOf(o) === "spawn" && o.name) spawns.set(o.name, { x: o.x, y: o.y, ...lv });
       if (kindOf(o) === "door") {
@@ -101,8 +134,11 @@ export function parseTiledMap(id: string, json: unknown): GameMap {
       }
     }
   }
-  return { id, widthPx: m.width * tile, heightPx: m.height * tile, tile, cols: m.width, rows: m.height, solid, solidRects, upper, levelZones, spawns, doors, plots, properties: props(m.properties) };
+  return { id, widthPx: m.width * tile, heightPx: m.height * tile, tile, cols: m.width, rows: m.height, solid, solidRects, upper, levelZones, edges, lots, built: new Map(), outside: null, spawns, doors, plots, properties: props(m.properties) };
 }
+
+/** ช่องต่อระหว่างชิ้นแมปยาวเท่ากันทุกจุด ชิ้นไหนก็ต่อกันได้ */
+export const EDGE_TILES = 4;
 
 const overlap = (a: Rect, b: Rect) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
@@ -115,10 +151,18 @@ export function blocked(map: GameMap, box: Rect, level: Level = 0): boolean {
   const c0 = Math.floor(box.x / map.tile), c1 = Math.floor((box.x + box.w - 1e-6) / map.tile);
   const r0 = Math.floor(box.y / map.tile), r1 = Math.floor((box.y + box.h - 1e-6) / map.tile);
   for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (solid[r * map.cols + c]) return true;
-  return solidRects.some((s) => overlap(box, s));
+  return solidRects.some((s) => overlap(box, s)) || hitsBuilding(map, box, level);
+}
+function hitsBuilding(map: GameMap, box: Rect, level: Level): boolean {
+  for (const b of map.built.values()) if (b.level === level && b.solidRects.some((s) => overlap(box, s))) return true;
+  return false;
 }
 
-export const doorAt = (map: GameMap, box: Rect, level: Level = 0) => map.doors.find((d) => (d.level === undefined || d.level === level) && overlap(box, d));
+export function doorAt(map: GameMap, box: Rect, level: Level = 0): Door | undefined {
+  const hit = (d: Door) => (d.level === undefined || d.level === level) && overlap(box, d);
+  for (const b of map.built.values()) if (b.door && hit(b.door)) return b.door;
+  return map.doors.find(hit);
+}
 
 // ---------- ช่อง (tile) ----------
 
@@ -137,7 +181,7 @@ export const inMap = (map: GameMap, t: TileXY) => t.tx >= 0 && t.ty >= 0 && t.tx
 /** ช่องนี้ทึบไหม (Collision แบบ tile หรือ object ที่ทับช่อง) */
 export const tileSolid = (map: GameMap, t: TileXY, level: Level = 0) => {
   const { solid, solidRects } = collisionOf(map, level);
-  return !inMap(map, t) || solid[t.ty * map.cols + t.tx] === 1 || solidRects.some((s) => overlap(tileRect(map, t), s));
+  return !inMap(map, t) || solid[t.ty * map.cols + t.tx] === 1 || solidRects.some((s) => overlap(tileRect(map, t), s)) || hitsBuilding(map, tileRect(map, t), level);
 };
 export const tileRect = (map: GameMap, t: TileXY): Rect => ({ x: t.tx * map.tile, y: t.ty * map.tile, w: map.tile, h: map.tile });
 /**
@@ -188,6 +232,30 @@ function levelAfter(map: GameMap, b: Body, p: MoveParams): Level {
   const now: Level = b.level ?? 0, fy = b.y - p.hitbox.h / 2;
   const z = map.levelZones.find((r) => b.x >= r.x && b.x < r.x + r.w && fy >= r.y && fy < r.y + r.h);
   return z && z.level !== now && !blocked(map, boxOf(b, p), z.level) ? z.level : now;
+}
+
+/**
+ * เดินชนขอบแมปตรงช่องต่อที่มีชิ้นมาต่อ → ตำแหน่งในชิ้นถัดไป (null = ไม่ได้ข้าม)
+ * ต้องกำลังเดินออกทางนั้นจริง → เพิ่งข้ามมาแล้วยืนเฉย/เดินเลียบขอบ ไม่เด้งกลับ
+ */
+export function crossEdge(map: GameMap, b: Body, i: MoveIntent, p: MoveParams): { map: string; x: number; y: number; level: Level } | null {
+  const box = boxOf(b, p), near = 0.5;
+  for (const e of map.edges) {
+    if (!e.to || e.level !== (b.level ?? 0)) continue;
+    const alongX = e.side === "N" || e.side === "S";
+    if (alongX ? box.x < e.x || box.x + box.w > e.x + e.w : box.y < e.y || box.y + box.h > e.y + e.h) continue;
+    const out = e.side === "N" ? i.dy < 0 && box.y <= near : e.side === "S" ? i.dy > 0 && box.y + box.h >= map.heightPx - near
+      : e.side === "W" ? i.dx < 0 && box.x <= near : i.dx > 0 && box.x + box.w >= map.widthPx - near;
+    if (!out) continue;
+    // ขอบของชิ้นนี้ในพิกัดชิ้นถัดไป แล้วถอยเข้าไปให้กล่องชนอยู่ข้างในพอดี
+    const { dx, dy } = e.to;
+    return {
+      map: e.to.map, level: e.level,
+      x: e.side === "E" ? map.widthPx + dx + p.hitbox.w / 2 : e.side === "W" ? dx - p.hitbox.w / 2 : b.x + dx,
+      y: e.side === "S" ? map.heightPx + dy + p.hitbox.h : e.side === "N" ? dy : b.y + dy,
+    };
+  }
+  return null;
 }
 
 /** ขยับแกนเดียว: ไปได้เต็มก็ไปเต็ม ไม่งั้นค้นหาระยะไกลสุดที่ไม่ชน (ชิดกำแพงพอดี ไม่ค้างห่าง) */

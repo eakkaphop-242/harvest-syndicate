@@ -1,0 +1,77 @@
+{
+ "_note": "อาคารในเมือง (มติผังเมืองข้อ 2) — buildings = ชนิดอาคาร: ฐานตาม docs/core/14 รวมของหน้าร้านที่ติดกัน (ช่างเหล็ก 6×3 + เตาหลอม 2×2 = 8×3) · room = แมปห้องข้างใน (1 อาคารต่อ 1 ห้อง บ้าน NPC แต่ละหลังจึงแยกรายการ) · lots = แมป → ล็อต → อาคาร (null = ที่ว่าง) เติมเมื่อมีแมปเมืองจริง",
+ "buildings": {
+  "seed-shop": {
+   "sprite": "seed-shop",
+   "size": [
+    7,
+    3
+   ],
+   "room": "interior-seedshop-t1"
+  },
+  "blacksmith": {
+   "sprite": "blacksmith",
+   "size": [
+    8,
+    3
+   ],
+   "room": "interior-blacksmith-t1"
+  },
+  "carpenter": {
+   "sprite": "carpenter",
+   "size": [
+    8,
+    3
+   ],
+   "room": "interior-carpenter-t1"
+  },
+  "livestock-shop": {
+   "sprite": "livestock-shop",
+   "size": [
+    8,
+    4
+   ],
+   "room": "interior-livestock-shop-t1"
+  },
+  "pet-fashion-shop": {
+   "sprite": "pet-fashion-shop",
+   "size": [
+    6,
+    3
+   ],
+   "room": "interior-pet-fashion-shop-t1"
+  },
+  "town-hall": {
+   "sprite": "town-hall",
+   "size": [
+    10,
+    4
+   ],
+   "room": "interior-town-hall-t1"
+  },
+  "police-station": {
+   "sprite": "police-station",
+   "size": [
+    8,
+    4
+   ],
+   "room": "interior-police-station-t1"
+  },
+  "food-stall": {
+   "sprite": "food-stall",
+   "size": [
+    3,
+    2
+   ]
+  },
+  "npc-home-mint": {
+   "sprite": "npc-home-family",
+   "size": [
+    6,
+    3
+   ],
+   "room": "interior-home-mint-t1"
+  }
+ },
+ "lots": {}
+}

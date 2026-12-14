@@ -1,5 +1,6 @@
-import { boxOf, doorAt, step, type Facing, type GameMap, type Level, type MoveIntent, type MoveParams } from "../../../shared/tilemap.js";
+import { blocked, boxOf, crossEdge, doorAt, OUTSIDE, step, type Facing, type GameMap, type Level, type MoveIntent, type MoveParams } from "../../../shared/tilemap.js";
 import type { PlayerState } from "../../../shared/state.js";
+import { lotFront, placeBuilding, type BuildingKind } from "../../../shared/town.js";
 
 /**
  * เดินแบบ server ตัดสิน (มติ docs/tech/19 ข้อ 0.7 · #38)
@@ -22,6 +23,13 @@ export function createMovement(maps: Map<string, GameMap>, params: MoveParams, s
   const placeAt = (p: Mover, zone: string, spawn: string) => {
     const pos = maps.get(zone)!.spawns.get(spawn)!;
     p.zone = zone; p.x = pos.x; p.y = pos.y; p.level = pos.level ?? 0;
+  };
+
+  /** เข้าประตู — `@outside` = ออกไปหน้าอาคารที่ห้องนี้เป็นของ (อาคารยังไม่ถูกวาง = อยู่ที่เดิม) */
+  const enter = (p: Mover, from: GameMap, targetMap: string, targetSpawn: string) => {
+    if (targetMap !== OUTSIDE) return placeAt(p, targetMap, targetSpawn);
+    const o = from.outside;
+    if (o) { p.zone = o.map; p.x = o.x; p.y = o.y; p.level = o.level; }
   };
 
   return {
@@ -49,6 +57,15 @@ export function createMovement(maps: Map<string, GameMap>, params: MoveParams, s
       p.x = to.x; p.y = to.y; p.level = to.level ?? 0;
       return true;
     },
+    /**
+     * สร้าง/เปลี่ยน/รื้ออาคารบนล็อตตอนเกมเดินอยู่ (Town Era · `null` = รื้อ) — คนที่ยืนตรงนั้นถูกย้ายมาหน้าอาคาร ไม่ติดในกำแพง
+     * คนที่อยู่ในห้องของอาคารเดิมไม่ถูกไล่ เดินออกประตูมาที่หน้าล็อตได้ตามปกติ
+     */
+    setLot(kinds: Record<string, BuildingKind>, zone: string, lot: string, building: string | null) {
+      placeBuilding(maps, kinds, zone, lot, building);
+      const map = maps.get(zone)!, at = lotFront(map, lot);
+      for (const p of bodies.values()) if (p.zone === zone && blocked(map, boxOf(p, params), p.level)) { p.x = at.x; p.y = at.y; p.level = at.level; }
+    },
     setIntent(id: string, i: MoveIntent) { intents.set(id, i); },
     stop(id: string) { intents.delete(id); },
     /** 1 tick: ขยับทุกคนตามเจตนา · ชนกำแพง/ขอบแมป · เหยียบประตู = ย้ายแมป */
@@ -66,7 +83,9 @@ export function createMovement(maps: Map<string, GameMap>, params: MoveParams, s
         const next = step(map, p, i, dtMs, pp);
         p.x = next.x; p.y = next.y; p.level = next.level ?? 0;
         const d = doorAt(map, boxOf(p, params), p.level);
-        if (d) placeAt(p, d.targetMap, d.targetSpawn);
+        if (d) { enter(p, map, d.targetMap, d.targetSpawn); continue; }
+        const c = crossEdge(map, p, i, params); // เดินข้ามไปชิ้นแมปถัดไป
+        if (c) { p.zone = c.map; p.x = c.x; p.y = c.y; p.level = c.level; }
       }
     },
   };

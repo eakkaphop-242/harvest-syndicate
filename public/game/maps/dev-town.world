@@ -1,0 +1,16 @@
+{
+ "type": "world",
+ "maps": [
+  {
+   "fileName": "dev-town-plaza.tmj",
+   "x": 0,
+   "y": 0
+  },
+  {
+   "fileName": "dev-town-civic.tmj",
+   "x": 0,
+   "y": -320
+  }
+ ],
+ "onlyShowAdjacentMaps": false
+}

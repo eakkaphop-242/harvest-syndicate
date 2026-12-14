@@ -8,7 +8,7 @@ const mk = () => ({ zone: "", x: 0, y: 0, facing: "down" as const, moving: false
 
 describe("movement (แมป dev)", () => {
   it("โหลดแมป dev + production ไม่โหลดแมป dev", () => {
-    expect([...maps.keys()]).toEqual(["dev-bridge", "dev-house", "dev-sandbox"]);
+    expect([...maps.keys()]).toEqual(["dev-bridge", "dev-house", "dev-room", "dev-sandbox", "dev-town-civic", "dev-town-plaza"]);
     expect(loadMaps().size).toBe(0);
   });
 
@@ -84,6 +84,65 @@ describe("movement (แมป dev)", () => {
       for (let i = 0; i < 40; i++) m.tick([["a", p]], 50);
       expect(p.x).toBeCloseTo(7 * 32 - 10, 1);
       expect(p.level).toBe(0);
+    });
+  });
+
+  describe("เมืองเป็นชิ้น + ล็อตอาคาร (dev-town)", () => {
+    const kinds = { shop: { sprite: "x", size: [5, 3] as [number, number], room: "dev-room" }, stall: { sprite: "x", size: [3, 2] as [number, number] } };
+    const start = () => {
+      const fresh = loadMaps(undefined, { includeDev: true }); // แก้ล็อตได้โดยไม่กระทบเทสต์อื่น
+      const m = createMovement(fresh, P, { zone: "dev-town-plaza", spawn: "start" });
+      const p = mk();
+      m.spawn(p, "a");
+      const go = (dx: -1 | 0 | 1, dy: -1 | 0 | 1, until: () => boolean, max = 200) => {
+        m.setIntent("a", { dx, dy });
+        for (let i = 0; i < max && !until(); i++) m.tick([["a", p]], 50);
+        return until();
+      };
+      return { m, p, go };
+    };
+    it("เดินข้ามช่องต่อไปชิ้นถัดไป ตำแหน่งต่อเนื่อง · ไม่เด้งกลับ · เดินกลับได้", () => {
+      const { m, p, go } = start();
+      const x = p.x;
+      expect(go(0, -1, () => p.zone === "dev-town-civic")).toBe(true);
+      expect({ x: p.x, y: p.y }).toEqual({ x, y: 10 * 32 });
+      m.tick([["a", p]], 50);
+      expect(p.zone).toBe("dev-town-civic");
+      expect(p.y).toBeLessThan(10 * 32);
+      expect(go(0, 1, () => p.zone === "dev-town-plaza")).toBe(true);
+      expect(p.y).toBe(12);
+    });
+    it("ช่องต่อที่ยังไม่มีชิ้นมาต่อ = ทางปิด", () => {
+      const { p, go } = start();
+      go(1, 0, () => p.zone !== "dev-town-plaza");
+      expect(p.zone).toBe("dev-town-plaza");
+      expect(p.x).toBeCloseTo(20 * 32 - 10, 3);
+    });
+    it("เข้าร้านบนล็อต → ออกมาหน้าร้าน · ย้ายร้านไปล็อตอื่นแล้วออกที่ใหม่ โดยไม่แก้แมปห้อง", () => {
+      const { m, p, go } = start();
+      p.x = 4.5 * 32; p.y = 8 * 32;
+      expect(go(0, -1, () => p.zone === "dev-room")).toBe(true);
+      m.setLot(kinds, "dev-town-plaza", "shop-1", null);
+      m.setLot(kinds, "dev-town-plaza", "shop-2", "shop");
+      expect(go(0, 1, () => p.zone === "dev-town-plaza")).toBe(true);
+      expect(p.x).toBe(15.5 * 32);
+    });
+    it("เดินชน/เลียบหน้าร้านไม่หลุดเข้าประตู", () => {
+      const { p, go } = start();
+      p.x = 2.5 * 32; p.y = 6 * 32 + 12;
+      go(1, -1, () => p.x > 6 * 32, 12);
+      expect(p.zone).toBe("dev-town-plaza");
+    });
+    it("สร้างอาคารทับคน → ถูกย้ายมาหน้าอาคาร · รื้อแล้วเดินผ่านได้", () => {
+      const { m, p, go } = start();
+      p.x = 15.5 * 32; p.y = 5 * 32;
+      m.setLot(kinds, "dev-town-plaza", "shop-2", "stall");
+      expect(p.y).toBeGreaterThan(6 * 32);
+      go(0, -1, () => false, 40);
+      expect(p.y).toBeCloseTo(6 * 32 + 12, 1);
+      m.setLot(kinds, "dev-town-plaza", "shop-2", null);
+      go(0, -1, () => false, 40);
+      expect(p.y).toBeLessThan(4 * 32);
     });
   });
 

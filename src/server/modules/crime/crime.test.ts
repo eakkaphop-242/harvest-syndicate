@@ -458,4 +458,13 @@ describe("เกณฑ์ Stamina ผลิตจริงของโจร (#1
     expect(await code(steal(thief, 13))).toBe("crime.new_account");
     expect(await code(steal(thief2, 13))).toBe("ok");
   });
+
+  it("ได้ผักจากการขโมยไม่ได้แต้มงานผลิต", async () => {
+    await ripe([13, 14, 15, 16]);
+    await worked("water", MIN_STAMINA);
+    await steal(thief, 13);
+    await tickAt(now + BALANCE.theft.castSecondsCrop * 1000);
+    expect((await db.select().from(theftEvents)).map((e) => e.outcome)).toEqual(["success"]);
+    expect(await productiveStaminaLast24h(db, thief, now)).toBe(MIN_STAMINA);
+  });
 });

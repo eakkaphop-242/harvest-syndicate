@@ -88,47 +88,53 @@ const NEED = BALANCE.antiAlt.minStaminaLast24h;
 check(`1) แดง (บัญชี 2 วัน) ยังไม่ทำงานเลย → ขโมยไม่ได้`, await start(red, 13), "crime.new_account");
 await recordStaminaSpend(db, { playerId: red, action: "swat", amount: 60, at: new Date(now) });
 check("2) หวดคนอื่นไป 60 แต้ม ก็ไม่นับ", `${await used()}/${NEED} ${await start(red, 13)}`, `0/${NEED} crime.new_account`);
-for (const y of [5, 6]) for (let x = 1; x <= 6; x++) { await farmAct(red, "till", x, y); await farmAct(red, "water", x, y); }
-check("3) พรวน+รด 12 ช่อง = 48 ยังขาด 2", `${await used()}/${NEED} ${await start(red, 13)}`, `48/${NEED} crime.new_account`);
+await farmAct(red, "till", 1, 5);
+for (let i = 0; i < 25; i++) await farmAct(red, "water", 1, 5);
+check("3) พรวน 1 + รดช่องเดิมซ้ำ 25 ครั้ง ได้แค่ 4 แต้ม", `${await used()}/${NEED} ${await start(red, 13)}`, `4/${NEED} crime.new_account`);
+now += 4 * H; await db.update(players).set({ stamina: BALANCE.stamina.max, staminaAt: new Date(now) }).where(eq(players.id, red)); // พักให้แรงกลับมา
+for (const y of [5, 6]) for (let x = 1; x <= 6; x++) { if (x === 1 && y === 5) continue; await farmAct(red, "till", x, y); await farmAct(red, "water", x, y); }
+check("4) พรวน+รด 12 ช่อง = 48 ยังขาด 2", `${await used()}/${NEED} ${await start(red, 13)}`, `48/${NEED} crime.new_account`);
 await farmAct(red, "till", 1, 7);
-check("4) พรวนอีก 1 ช่อง → ครบเกณฑ์", `${await used()}/${NEED}`, `50/${NEED}`);
+check("5) พรวนอีก 1 ช่อง → ครบเกณฑ์", `${await used()}/${NEED}`, `50/${NEED}`);
 await recordStaminaSpend(db, { playerId: black, action: "water", amount: NEED, at: new Date(now) }); // ดำไม่มีแปลงในแมปลอง — ใส่ประวัติให้
-check("5) สุก 3 ต้น → ⌊25%×3⌋ = 0 ขโมยไม่ได้", await start(red, 13), "crime.capped");
+check("6) สุก 3 ต้น → ⌊25%×3⌋ = 0 ขโมยไม่ได้", await start(red, 13), "crime.capped");
 await grow([[16, 10], [17, 10], [18, 10], [13, 11], [14, 11]]);
 console.log("   ขาวปลูกเพิ่มจนสุกรวม 8 ต้น → ขโมยได้ ⌊25%×8⌋ = 2 ต้นใน 24 ชม.");
-check("6) แดงขโมยแปลงตัวเอง", await start(red, 3, 6), "crime.own_plot");
-check("7) เขียว (บัญชีอายุ 1 ชม.) ขโมย", await start(green, 13), "crime.new_account");
-check("8) ยืนผิดที่ (ช่องที่ขอไม่ใช่ช่องตรงหน้า)", await theft.start(db, { playerId: red, body: facingTo(13, 11), tileX: 13, tileY: 10 }, (now += 600)).then(() => "ok", (e) => e.code), "farm.out_of_range");
+check("7) แดงขโมยแปลงตัวเอง", await start(red, 3, 6), "crime.own_plot");
+check("8) เขียว (บัญชีอายุ 1 ชม.) ขโมย", await start(green, 13), "crime.new_account");
+check("9) ยืนผิดที่ (ช่องที่ขอไม่ใช่ช่องตรงหน้า)", await theft.start(db, { playerId: red, body: facingTo(13, 11), tileX: 13, tileY: 10 }, (now += 600)).then(() => "ok", (e) => e.code), "farm.out_of_range");
 const st0 = await stamina(red);
-check("9) แดงเริ่มร่ายที่ (13,10)", await start(red, 13), "ok");
-check("10) Stamina แดงหักทันที", `${st0} → ${await stamina(red)}`, `${st0} → ${st0 - BALANCE.stamina.cost.stealCast}`);
-check("11) แจ้งเตือนถึงขาวไม่มีข้อมูลตัวโจร", Object.keys(alerts.at(-1)!), ["zone", "plot", "tileX", "tileY", "endsAt"]);
+check("10) แดงเริ่มร่ายที่ (13,10)", await start(red, 13), "ok");
+check("11) Stamina แดงหักทันที", `${st0} → ${await stamina(red)}`, `${st0} → ${st0 - BALANCE.stamina.cost.stealCast}`);
+check("12) แจ้งเตือนถึงขาวไม่มีข้อมูลตัวโจร", Object.keys(alerts.at(-1)!), ["zone", "plot", "tileX", "tileY", "endsAt"]);
 const t5 = now;
 await tickAt(t5 + CAST - 100);
-check("12) ผ่านไป 19.9 วิ ยังร่ายอยู่", theft.isCasting(red), true);
+check("13) ผ่านไป 19.9 วิ ยังร่ายอยู่", theft.isCasting(red), true);
 await tickAt(t5 + CAST);
-check("13) ครบ 20 วิ → แดงได้ผักทั้งต้น", await bag(red), ["crop.spring.fast 4★×1"]);
+check("14) ครบ 20 วิ → แดงได้ผักทั้งต้น", await bag(red), ["crop.spring.fast 4★×1"]);
 
-check("14) ดำเริ่มร่ายที่ (14,10)", await start(black, 14), "ok");
+check("15) ดำเริ่มร่ายที่ (14,10)", await start(black, 14), "ok");
 bodies.set(black, { ...facingTo(14, 10), y: 13 * 32 }); // ถอยออกไป 2 ช่อง
 const st1 = await stamina(black);
 await tickAt(now + 5_000);
-check("15) ดำเดินหนีห่างเป้า 2 ช่อง → ยกเลิก", theft.isCasting(black), false);
-check("16) ...Stamina ไม่คืน", await stamina(black), st1);
-check("17) ดำร่ายใหม่ที่ (14,10) แล้วรอครบ", await start(black, 14), "ok");
+check("16) ดำเดินหนีห่างเป้า 2 ช่อง → ยกเลิก", theft.isCasting(black), false);
+check("17) ...Stamina ไม่คืน", await stamina(black), st1);
+check("18) ดำร่ายใหม่ที่ (14,10) แล้วรอครบ", await start(black, 14), "ok");
 await tickAt(now + CAST);
-check("18) ดำได้ผัก (ต้นที่ 2 ของฟาร์มนี้)", await bag(black), ["crop.spring.fast 4★×1"]);
-check("19) แดงจะเอาต้นที่ 3 → ฟาร์มขาวเต็มเพดานแล้ว", await start(red, 15), "crime.capped");
+check("19) ดำได้ผัก (ต้นที่ 2 ของฟาร์มนี้)", await bag(black), ["crop.spring.fast 4★×1"]);
+check("20) แดงจะเอาต้นที่ 3 → ฟาร์มขาวเต็มเพดานแล้ว", await start(red, 15), "crime.capped");
 
 const ev = await db.select().from(theftEvents).orderBy(theftEvents.id);
-check("20) บันทึกเหตุการณ์ (1 แถวต่อการร่าย)", ev.map((e) => `${name.get(e.thiefId)}:${e.outcome}`), ["แดง:success", "ดำ:outOfRange", "ดำ:success"]);
+check("21) บันทึกเหตุการณ์ (1 แถวต่อการร่าย)", ev.map((e) => `${name.get(e.thiefId)}:${e.outcome}`), ["แดง:success", "ดำ:outOfRange", "ดำ:success"]);
 const sum = await absenceSummary(db, white, new Date(EPOCH));
-check("21) ขาวกลับมาเห็นใน Absence Summary", sum.theft.crop, { times: 2, qty: 2, value: ev.reduce((v, e) => v + e.value, 0) });
+check("22) ขาวกลับมาเห็นใน Absence Summary", sum.theft.crop, { times: 2, qty: 2, value: ev.reduce((v, e) => v + e.value, 0) });
 now += BALANCE.theft.farmDamageCapWindowHours * H;
-check("22) พ้น 24 ชม. เพดานว่างแล้ว แต่งานเมื่อวานของแดงหมดอายุ", await start(red, 15), "crime.new_account");
+check("23) พ้น 24 ชม. เพดานว่างแล้ว แต่งานเมื่อวานของแดงหมดอายุ", await start(red, 15), "crime.new_account");
 await db.update(players).set({ stamina: BALANCE.stamina.max, staminaAt: new Date(now) }).where(eq(players.id, red)); // พักข้ามคืน = เต็มหลอด
-for (let i = 0; i < NEED / BALANCE.stamina.cost.water; i++) await farmAct(red, "water", (i % 6) + 1, i % 12 < 6 ? 5 : 6);
-check("23) แดงรดน้ำ 25 ครั้ง → ขโมยได้อีก", await start(red, 15), "ok");
+await db.insert(inventoryItems).values({ playerId: red, container: "backpack", slot: 20, itemId: "seed.spring.fast", qty: 12 });
+for (const y of [5, 6]) for (let x = 1; x <= 6; x++) { await farmAct(red, "water", x, y); await farmAct(red, "plant", x, y, "seed.spring.fast"); }
+await farmAct(red, "water", 1, 7);
+check("24) ดินแห้งแล้ว: รด 13 ช่อง + ปลูก 12 ต้น = 50 → ขโมยได้อีก", `${await used()}/${NEED} ${await start(red, 15)}`, `50/${NEED} ok`);
 
 console.log(`\nผล: ${fail ? "ไม่ผ่าน" : "ผ่าน"} ${pass}/${pass + fail}`);
 await close();

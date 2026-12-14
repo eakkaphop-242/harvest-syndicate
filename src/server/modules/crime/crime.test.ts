@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { BALANCE } from "../../../shared/balance-config.js";
 import type { CastEnded, RaidAlert, RaidEnded, Swatted } from "../../../shared/protocol.js";
-import { standingTile, type Facing } from "../../../shared/tilemap.js";
+import { type Facing } from "../../../shared/tilemap.js";
 import { absenceSummary } from "../../db/events.js";
 import { createMemoryDb } from "../../db/memory-db.js";
 import { accounts, farmTiles, groundItems, inventoryItems, players, staminaEvents, theftEvents, weatherDays } from "../../db/schema/index.js";
@@ -12,7 +12,7 @@ import { standInFarmRules } from "../farm/stand-in-rules.js";
 import { loadMaps } from "../movement/maps.js";
 import { lastCutoff } from "../world/clock.js";
 import { createGround } from "../inventory/ground.js";
-import { createTheft, type TheftBody } from "./service.js";
+import { createTheft, findTarget, type TheftBody } from "./service.js";
 
 // dev-sandbox: แปลง "1" = ช่อง x 1–6, y 5–8 (โจร) · แปลง "2" = ช่อง x 13–18, y 9–11 (เหยื่อ)
 const maps = loadMaps(undefined, { includeDev: true });
@@ -101,7 +101,7 @@ beforeEach(async () => {
     },
     // ตัวละครในโลกแบบง่าย (ห้องจริงใช้ movement: ชนกำแพง/ประตู)
     world: {
-      playerAt: (zone, t, ex) => [...bodies].find(([id, b]) => id !== ex && b && b.zone === zone && standingTile(map, b).tx === t.tx && standingTile(map, b).ty === t.ty)?.[0] ?? null,
+      playerAt: (_zone, t, ex, from) => findTarget(map, bodies, t, ex, from),
       bodyOf: (id) => bodies.get(id) ?? null,
       knockback: (id, dir, n) => { const b = bodies.get(id); if (b) bodies.set(id, { ...b, x: b.x + STEP[dir][0] * n, y: b.y + STEP[dir][1] * n }); },
       slow: (id, _m, until) => void slowed.set(id, until),
@@ -401,5 +401,22 @@ describe("หวดไล่ (D3) + ของหล่น", () => {
     expect(r.cut).toBe(false);
     expect((await events()).map((e) => e.outcome)).toEqual(["success"]);
     expect(sent.filter((x) => x.type === "castEnded")).toHaveLength(1);
+  });
+});
+
+describe("ชั้นสูง-ต่ำ (แมปมีสะพาน)", () => {
+  const bridge = maps.get("dev-bridge")!;
+  const on = (tx: number, level: 0 | 1, facing: Facing = "right"): TheftBody => ({ zone: "dev-bridge", x: (tx + 0.5) * TILE, y: 5 * TILE, level, facing });
+  it("หวดข้ามชั้นไม่ได้ · ชั้นเดียวกันได้ · คนยืนบนบันไดโดนได้จากทั้งสองชั้น", () => {
+    const hit = (from: TheftBody, target: TheftBody, tx: number) => findTarget(bridge, [[1, from], [2, target]], { tx, ty: 4 }, 1, from);
+    expect(hit(on(5, 0), on(6, 1), 6)).toBeNull();
+    expect(hit(on(5, 1), on(6, 1), 6)).toBe(2);
+    expect(hit(on(1, 0), on(2, 1), 2)).toBe(2);
+  });
+  it("ของบนสะพานเก็บจากใต้สะพานไม่ได้ คนบนสะพานเก็บได้", async () => {
+    await db.insert(groundItems).values({ zone: "dev-bridge", tx: 6, ty: 4, level: 1, itemId: "crop.spring.fast", qty: 1, star: 1, createdAt: new Date(now), agedAt: new Date(now) });
+    const pick = (body: TheftBody) => ground.pickup(db, { playerId: thief, body, tileX: 6, tileY: 4 }, now);
+    expect(await code(pick(on(5, 0)))).toBe("inventory.nothing_here");
+    expect((await pick(on(5, 1))).qty).toBe(1);
   });
 });

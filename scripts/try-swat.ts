@@ -8,7 +8,7 @@ import { BALANCE } from "../src/shared/balance-config.js";
 import { standingTile, type Facing } from "../src/shared/tilemap.js";
 import { createMemoryDb } from "../src/server/db/memory-db.js";
 import { accounts, groundItems, inventoryItems, players, theftEvents, weatherDays } from "../src/server/db/schema/index.js";
-import { createTheft } from "../src/server/modules/crime/service.js";
+import { createTheft, findTarget } from "../src/server/modules/crime/service.js";
 import { createFarm, type FarmAction } from "../src/server/modules/farm/service.js";
 import { standInFarmRules } from "../src/server/modules/farm/stand-in-rules.js";
 import { createGround } from "../src/server/modules/inventory/ground.js";
@@ -60,14 +60,7 @@ const theft = createTheft({
     swatted: (to, p) => inbox.push(`💥 ถึง${name.get(to)}: โดนหวด! เดินช้า ${(p.slowUntil - now) / 1000} วิ${p.dropped ? " · ของหล่น!" : ""}`),
   },
   world: {
-    playerAt: (zone, t, exclude) => {
-      for (const [id, b] of bodies) {
-        if (id === exclude || b.zone !== zone) continue;
-        const s = standingTile(map, b);
-        if (s.tx === t.tx && s.ty === t.ty) return id;
-      }
-      return null;
-    },
+    playerAt: (_zone, t, exclude, from) => findTarget(map, bodies, t, exclude, from),
     bodyOf: (id) => bodies.get(id) ?? null,
     knockback: (id, dir, tiles) => void movement.knockback(`p${id}`, dir, tiles),
     slow: (id, mult, until) => movement.slow(`p${id}`, mult, until),

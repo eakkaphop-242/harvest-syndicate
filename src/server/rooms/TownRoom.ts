@@ -14,7 +14,7 @@ import { getMovement } from "../modules/movement/index.js";
 import { getTheft, setCrimeRoom } from "../modules/crime/index.js";
 import { getGround, setGroundListener } from "../modules/inventory/index.js";
 import type { GroundRow } from "../modules/inventory/ground.js";
-import { standingTile } from "../../shared/tilemap.js";
+import { findTarget } from "../modules/crime/service.js";
 
 // คิวและ limiter ใช้ร่วมทุกห้อง — ผู้เล่นคนเดียวมีคิวเดียวแม้เปิดหลายห้อง/แท็บ
 // สร้างตอนห้องแรกเปิด (หลัง registerAllModules) ไม่ใช่ตอน import
@@ -79,16 +79,9 @@ export class TownRoom extends Room<{ state: TownState }> {
         swatted: (id, p) => send(id, ServerMessages.swatted, p),
       },
       world: {
-        playerAt: (zone, t, exclude) => {
-          for (const [pid, c] of this.byPlayer) {
-            if (pid === exclude) continue;
-            const b = movement.locate(c.sessionId);
-            const map = b && movement.maps.get(b.zone);
-            if (!b || !map || b.zone !== zone || b.away) continue;
-            const s = standingTile(map, b);
-            if (s.tx === t.tx && s.ty === t.ty) return pid;
-          }
-          return null;
+        playerAt: (zone, t, exclude, from) => {
+          const map = movement.maps.get(zone);
+          return map ? findTarget(map, [...this.byPlayer].map(([pid, c]) => [pid, movement.locate(c.sessionId)] as const), t, exclude, from) : null;
         },
         bodyOf: locate,
         knockback: (id, dir, n) => { const c = this.byPlayer.get(id); if (c) movement.knockback(c.sessionId, dir, n); },
@@ -98,7 +91,7 @@ export class TownRoom extends Room<{ state: TownState }> {
     // ของบนพื้น: โหลดจาก DB ตอนเปิดห้อง แล้ว sync ทุกครั้งที่มีของหล่น/ถูกเก็บ
     const putGround = (r: GroundRow) => {
       const g = new GroundItemState();
-      Object.assign(g, { zone: r.zone, tx: r.tx, ty: r.ty, itemId: r.itemId, qty: r.qty, star: r.star ?? 0, reservedUntil: r.reservedUntil?.getTime() ?? 0 });
+      Object.assign(g, { zone: r.zone, tx: r.tx, ty: r.ty, level: r.level, itemId: r.itemId, qty: r.qty, star: r.star ?? 0, reservedUntil: r.reservedUntil?.getTime() ?? 0 });
       this.state.ground.set(String(r.id), g);
     };
     setGroundListener({ added: putGround, removed: (id) => void this.state.ground.delete(String(id)) });

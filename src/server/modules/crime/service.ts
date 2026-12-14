@@ -3,7 +3,7 @@ import { BALANCE } from "../../../shared/balance-config.js";
 import { theftCapAllows } from "../../../shared/crime.js";
 import { baseSellPrice, starMultiplier } from "../../../shared/items.js";
 import type { CastEnded, RaidAlert, RaidEnded, Swatted, TheftOutcome } from "../../../shared/protocol.js";
-import { frontTile, plotAt, standingTile, type Facing, type GameMap, type TileXY } from "../../../shared/tilemap.js";
+import { frontTile, levelsReach, plotAt, standingTile, type Facing, type GameMap, type Level, type TileXY } from "../../../shared/tilemap.js";
 import { GameError } from "../../core/errors.js";
 import { accounts, farmPlots, farmTiles, inventoryItems, players, theftEvents } from "../../db/schema/index.js";
 import { withTx } from "../../db/tx.js";
@@ -30,7 +30,7 @@ import type { Ground, GroundRow } from "../inventory/ground.js";
  * การเขียน DB ทุกครั้ง (เริ่ม/จบ/ยกเลิก) ต้องเรียกผ่านคิวคำสั่งของโจร (CommandQueue) — ไม่ชนกับคำสั่งอื่นของโจรเอง
  */
 
-export interface TheftBody { zone: string; x: number; y: number; facing: Facing; away?: boolean }
+export interface TheftBody { zone: string; x: number; y: number; level?: Level; facing: Facing; away?: boolean }
 
 export interface TheftNotifier {
   raidAlert(victimId: number, p: RaidAlert): void;
@@ -42,8 +42,8 @@ export interface TheftNotifier {
 
 /** ตัวละครในโลก (ห้องเกมเป็นคนให้) — ใช้หาเป้าหวด/ผลักกระเด็น/ทำให้ช้า */
 export interface CrimeWorld {
-  /** ผู้เล่นที่ยืนอยู่ช่องนี้ (ไม่นับ `exclude`) — null = ไม่มีใคร */
-  playerAt(zone: string, tile: TileXY, exclude: number): number | null;
+  /** ผู้เล่นที่ยืนอยู่ช่องนี้และอยู่ชั้นที่ `from` เอื้อมถึง (`levelsReach` · ไม่นับ `exclude`) — null = ไม่มีใคร */
+  playerAt(zone: string, tile: TileXY, exclude: number, from: TheftBody): number | null;
   bodyOf(playerId: number): TheftBody | null;
   knockback(playerId: number, dir: Facing, tiles: number): void;
   slow(playerId: number, mult: number, until: number): void;
@@ -69,6 +69,7 @@ interface Cast {
   zone: string;
   plot: string;
   tile: TileXY;
+  level: Level;
   endsAt: number;
   /**
    * มีคนจองไปจบ/ยกเลิกแล้ว (tick, ยกเลิกเอง, โดนหวด) — ตั้งแบบ sync ก่อน await ใด ๆ
@@ -86,6 +87,16 @@ const same = (a: TileXY, b: TileXY) => a.tx === b.tx && a.ty === b.ty;
 /** ห่างกันกี่ช่อง (8 ทิศ — ทแยง 1 ช่องนับ 1) */
 const tilesApart = (a: TileXY, b: TileXY) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 
+/** หาเป้าหวด: คนแรกที่ยืนช่อง `t` ในแมปเดียวกับ `from` และอยู่ชั้นที่เอื้อมถึง (คนใต้สะพานกับบนสะพานหวดกันไม่ได้) */
+export function findTarget(map: GameMap, people: Iterable<readonly [number, TheftBody | null]>, t: TileXY, exclude: number, from: TheftBody): number | null {
+  const me = { level: from.level, tile: standingTile(map, from) };
+  for (const [id, b] of people) {
+    if (id === exclude || !b || b.away || b.zone !== map.id) continue;
+    const at = standingTile(map, b);
+    if (same(at, t) && levelsReach(map, me, { level: b.level, tile: at })) return id;
+  }
+  return null;
+}
 
 export function createTheft(deps: TheftDeps) {
   const casts = new Map<number, Cast>();
@@ -139,7 +150,7 @@ export function createTheft(deps: TheftDeps) {
     const map = deps.maps.get(a.body.zone) ?? fail("farm.invalid_tile");
     const t = { tx: a.tileX, ty: a.tileY };
     if (!same(t, frontTile(map, a.body, a.body.facing, BALANCE.actions.rangeTiles))) fail("farm.out_of_range");
-    const plot = plotAt(map, t) ?? fail("farm.invalid_tile");
+    const plot = plotAt(map, t, a.body.level) ?? fail("farm.invalid_tile");
 
     const cast = await withTx(db, async (tx) => {
       const [p] = await tx.select({ ownerId: farmPlots.ownerId }).from(farmPlots).where(and(eq(farmPlots.zone, map.id), eq(farmPlots.plot, plot)));
@@ -152,7 +163,7 @@ export function createTheft(deps: TheftDeps) {
       if (!(await deps.farm.tileReadyTx(tx, tile!, now))) fail("farm.not_ready");
       await checkCap(tx, p.ownerId, now);
       await deps.farm.spendStamina(tx, a.playerId, "stealCast", now);
-      return { victimId: p.ownerId, zone: map.id, plot, tile: t, endsAt: now + castMs, busy: false } satisfies Cast;
+      return { victimId: p.ownerId, zone: map.id, plot, tile: t, level: a.body.level ?? 0, endsAt: now + castMs, busy: false } satisfies Cast;
     });
     casts.set(a.playerId, cast);
     deps.farm.markAction(a.playerId, now);
@@ -209,7 +220,7 @@ export function createTheft(deps: TheftDeps) {
       if (c.busy) continue;
       const body = locate(thiefId);
       const map = deps.maps.get(c.zone)!;
-      const gone = !body || body.away || body.zone !== c.zone || tilesApart(standingTile(map, body), c.tile) > BALANCE.actions.rangeTiles;
+      const gone = !body || body.away || body.zone !== c.zone || (body.level ?? 0) !== c.level || tilesApart(standingTile(map, body), c.tile) > BALANCE.actions.rangeTiles;
       if (!gone && now < c.endsAt) continue;
       c.busy = true;
       jobs.push({
@@ -246,7 +257,7 @@ export function createTheft(deps: TheftDeps) {
     const map = deps.maps.get(a.body.zone) ?? fail("farm.invalid_tile");
     const t = { tx: a.tileX, ty: a.tileY };
     if (!same(t, frontTile(map, a.body, a.body.facing, BALANCE.actions.rangeTiles))) fail("farm.out_of_range");
-    const target = world.playerAt(map.id, t, a.playerId) ?? fail("crime.no_target");
+    const target = world.playerAt(map.id, t, a.playerId, a.body) ?? fail("crime.no_target");
     const h = hits.get(target) ?? { immuneUntil: 0, by: new Map<number, number[]>() };
     if (now < h.immuneUntil) fail("crime.target_immune");
     // จองอมตะแบบ sync ก่อน await — คนหวด 2 คนพร้อมกัน (คนละคิว) ผ่านได้คนเดียว · หัก Stamina ไม่ผ่าน = คืนสิทธิ์
@@ -312,7 +323,7 @@ export function createTheft(deps: TheftDeps) {
           if (r.qty > 0) await tx.update(inventoryItems).set({ qty: r.qty }).where(eq(inventoryItems.id, r.id));
           else await tx.delete(inventoryItems).where(eq(inventoryItems.id, r.id));
           rows.push(await ground.dropTx(tx, {
-            zone: map.id, tx: at.tx, ty: at.ty, itemId: r.itemId, qty: n, star: r.star, rotten: r.rotten,
+            zone: map.id, tx: at.tx, ty: at.ty, level: body.level ?? 0, itemId: r.itemId, qty: n, star: r.star, rotten: r.rotten,
             agedSeconds: r.agedSeconds + Math.max(0, now - r.agedAt.getTime()) / 1000 * BALANCE.spoilage.rateMultiplier.backpack,
             agedAt: new Date(now), reservedFor: ownerId, reservedUntil: new Date(now + BALANCE.theft.dropOwnerOnlyPickupSeconds * 1000), createdAt: new Date(now),
           }));

@@ -1,6 +1,6 @@
 import { and, asc, eq, gt, lte } from "drizzle-orm";
 import { BALANCE } from "../../../shared/balance-config.js";
-import { frontTile, standingTile, type Facing, type GameMap, type TileXY } from "../../../shared/tilemap.js";
+import { frontTile, levelsReach, standingTile, type Facing, type GameMap, type Level, type TileXY } from "../../../shared/tilemap.js";
 import { GameError } from "../../core/errors.js";
 import { groundItems } from "../../db/schema/index.js";
 import { withTx } from "../../db/tx.js";
@@ -42,14 +42,17 @@ export function createGround(deps: GroundDeps) {
    * เก็บของ 1 กองที่ช่องตรงหน้า หรือช่องที่ยืน (กองเก่าสุดก่อน)
    * ล็อก ground_items ก่อนกระเป๋า (สวนลำดับหลัก) ได้เพราะไม่มีใครล็อกแถว ground_items ที่มีอยู่หลังจับกระเป๋า — ฝั่งหล่นของแค่ INSERT แถวใหม่
    */
-  async function pickup(db: Database, a: { playerId: number; body: { zone: string; x: number; y: number; facing: Facing }; tileX: number; tileY: number }, now: number) {
+  async function pickup(db: Database, a: { playerId: number; body: { zone: string; x: number; y: number; level?: Level; facing: Facing }; tileX: number; tileY: number }, now: number) {
     const map = deps.maps.get(a.body.zone) ?? fail("farm.invalid_tile");
     const t = { tx: a.tileX, ty: a.tileY };
     if (!same(t, frontTile(map, a.body, a.body.facing, BALANCE.actions.rangeTiles)) && !same(t, standingTile(map, a.body))) fail("farm.out_of_range");
     const taken = await withTx(db, async (tx) => {
-      const rows = await tx.select().from(groundItems)
+      const all = await tx.select().from(groundItems)
         .where(and(eq(groundItems.zone, map.id), eq(groundItems.tx, t.tx), eq(groundItems.ty, t.ty), gt(groundItems.createdAt, expiredAt(now))))
         .orderBy(asc(groundItems.id)).for("update");
+      // ของบนสะพานเก็บจากใต้สะพานไม่ได้ (และกลับกัน)
+      const me = { level: a.body.level, tile: standingTile(map, a.body) };
+      const rows = all.filter((r) => levelsReach(map, me, { level: r.level, tile: t }));
       if (!rows.length) return fail("inventory.nothing_here");
       const row = rows.find((r) => r.reservedFor == null || r.reservedFor === a.playerId || !r.reservedUntil || r.reservedUntil.getTime() <= now);
       if (!row) return fail("inventory.reserved");

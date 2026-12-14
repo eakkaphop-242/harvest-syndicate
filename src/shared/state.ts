@@ -10,6 +10,8 @@ export class PlayerState extends Schema {
   /** ตำแหน่งกึ่งกลางเท้า (พิกเซล) — server เป็นผู้ตัดสิน client ห้ามส่งมา */
   @type("number") x = 0;
   @type("number") y = 0;
+  /** ชั้นที่อยู่: 0 = พื้นล่าง/ใต้สะพาน · 1 = ลานบน/บนสะพาน — client ใช้เลือกว่าวาดตัวใต้หรือทับสะพาน */
+  @type("uint8") level: 0 | 1 = 0;
   /** ทิศที่หัน (ไว้เล่นอนิเมชัน) */
   @type("string") facing: "up" | "down" | "left" | "right" = "down";
   @type("boolean") moving = false;
@@ -29,6 +31,8 @@ export class GroundItemState extends Schema {
   @type("number") star = 0;
   /** เก็บได้เฉพาะเจ้าของฟาร์มถึงเวลานี้ (ms · 0 = ใครก็เก็บได้) */
   @type("number") reservedUntil = 0;
+  /** ชั้นที่ของวางอยู่ (เหมือน PlayerState.level) */
+  @type("uint8") level = 0;
 }
 
 export class TownState extends Schema {

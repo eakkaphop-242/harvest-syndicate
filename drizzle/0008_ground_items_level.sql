@@ -1,0 +1,1 @@
+ALTER TABLE "ground_items" ADD COLUMN "level" smallint DEFAULT 0 NOT NULL;

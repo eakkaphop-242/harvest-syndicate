@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blocked, parseTiledMap, step, type MoveParams } from "./tilemap.js";
+import { blocked, levelsReach, parseTiledMap, plotAt, step, type MoveParams } from "./tilemap.js";
 
 // ค่าทดสอบเท่านั้น (ความเร็ว/กล่องชนจริงยังไม่เคาะ)
 const P: MoveParams = { speedTilesPerSec: 4, hitbox: { w: 20, h: 12 } };
@@ -53,5 +53,30 @@ describe("step (ขยับ 1 tick)", () => {
     expect(e.y).toBeCloseTo(12, 1); // ชิดขอบบน (กล่องสูง 12)
     const r = step(map, { x: 20, y: 7 * T }, { dx: 0, dy: 1 }, 2000, P);
     expect(r.y).toBeLessThanOrEqual(8 * T);
+  });
+});
+
+describe("ชั้นสูง-ต่ำ", () => {
+  const props = (o: Record<string, unknown>) => Object.entries(o).map(([name, value]) => ({ name, value }));
+  const mk = (layers: object[]) => parseTiledMap("lv", { width: 4, height: 4, tilewidth: T, tileheight: T, layers });
+  const up = { name: "Collision@1", type: "tilelayer", data: Array(16).fill(0) };
+  const zone = (level: unknown) => ({ name: "Zones", type: "objectgroup", objects: [{ id: 1, type: "level", x: 0, y: 0, width: T, height: T, properties: props({ level }) }] });
+  it("แมปผิดกติกา → error ตอนโหลด ไม่ใช่ตอนเล่น", () => {
+    expect(() => mk([zone(1)])).toThrow(/Collision@1/);
+    expect(() => mk([up, zone(2)])).toThrow(/0 หรือ 1/);
+    expect(() => mk([up, zone(undefined)])).toThrow(/level/);
+    expect(() => mk([{ name: "Collision@2", type: "tilelayer", data: [] }])).toThrow(/Collision@2/);
+    expect(mk([]).upper).toBeNull();
+  });
+  it("คนละชั้นเอื้อมไม่ถึง · ยืนหัว/ท้ายบันได = เอื้อมถึงสองชั้น", () => {
+    const m = mk([up, zone(1)]);
+    const far = { tx: 2, ty: 2 }, stair = { tx: 0, ty: 0 };
+    expect(levelsReach(m, { level: 0, tile: far }, { level: 1, tile: far })).toBe(false);
+    expect(levelsReach(m, { level: 1, tile: far }, { level: 1, tile: far })).toBe(true);
+    expect(levelsReach(m, { level: 0, tile: stair }, { level: 1, tile: far })).toBe(true);
+  });
+  it("แปลงอยู่ชั้นไหน ทำฟาร์ม/ขโมยได้จากชั้นนั้นเท่านั้น", () => {
+    const m = mk([up, { name: "Zones", type: "objectgroup", objects: [{ id: 1, type: "plot", name: "9", x: 0, y: 0, width: T, height: T, properties: props({ level: 1 }) }] }]);
+    expect([plotAt(m, { tx: 0, ty: 0 }, 1), plotAt(m, { tx: 0, ty: 0 })]).toEqual(["9", null]);
   });
 });

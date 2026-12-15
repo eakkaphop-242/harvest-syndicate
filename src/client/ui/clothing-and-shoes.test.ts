@@ -136,20 +136,28 @@ describe("player clothing (#247) and bottoms/shoes (#248) master layers", () => 
       "/game/sprites/characters/tops/workShirt.png",
     ]);
 
-    // Fixed accent pixels (e.g. ivory tee, brass buckle) must stay untouched during clothing palette swap
+    // Fixed accent pixels (e.g. ivory tee, brass buckle, ivory outline) must stay untouched,
+    // while ±1–2 browser color-space dithered master pixels (e.g. #BCB6A4, #BDB7A4) still swap cleanly.
     const fabricMid = hexToRgb(MASTER_FABRIC_RAMP[1]);
     const purpleMid = hexToRgb(CLOTHING_COLOR_LUTS.purple[1]);
     const brass = hexToRgb("#D8A844");
     const ivory = hexToRgb("#F4EEE2");
+    const ivoryOut = hexToRgb("#60564C");
     const pixels = new Uint8ClampedArray([
       fabricMid[0], fabricMid[1], fabricMid[2], 255,
+      fabricMid[0] - 1, fabricMid[1], fabricMid[2], 255, // #BCB6A4 (-1 R browser drift)
+      fabricMid[0], fabricMid[1] + 1, fabricMid[2], 255, // #BDB7A4 (+1 G browser drift)
       brass[0], brass[1], brass[2], 255,
       ivory[0], ivory[1], ivory[2], 255,
+      ivoryOut[0], ivoryOut[1], ivoryOut[2], 255,
     ]);
     const replaced = swapRgbaPalette(pixels, MASTER_FABRIC_RAMP, CLOTHING_COLOR_LUTS.purple);
-    expect(replaced).toBe(1);
+    expect(replaced).toBe(3);
     expect([...pixels.slice(0, 4)]).toEqual([purpleMid[0], purpleMid[1], purpleMid[2], 255]);
-    expect([...pixels.slice(4, 8)]).toEqual([brass[0], brass[1], brass[2], 255]);
-    expect([...pixels.slice(8, 12)]).toEqual([ivory[0], ivory[1], ivory[2], 255]);
+    expect([...pixels.slice(4, 8)]).toEqual([purpleMid[0], purpleMid[1], purpleMid[2], 255]);
+    expect([...pixels.slice(8, 12)]).toEqual([purpleMid[0], purpleMid[1], purpleMid[2], 255]);
+    expect([...pixels.slice(12, 16)]).toEqual([brass[0], brass[1], brass[2], 255]);
+    expect([...pixels.slice(16, 20)]).toEqual([ivory[0], ivory[1], ivory[2], 255]);
+    expect([...pixels.slice(20, 24)]).toEqual([ivoryOut[0], ivoryOut[1], ivoryOut[2], 255]);
   });
 });

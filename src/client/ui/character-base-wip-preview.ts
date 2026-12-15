@@ -60,7 +60,7 @@ function drawPaletteSwappedFrame(
   const scratch = document.createElement("canvas");
   scratch.width = CELL_SIZE;
   scratch.height = CELL_SIZE;
-  const sctx = scratch.getContext("2d");
+  const sctx = scratch.getContext("2d", { colorSpace: "srgb", willReadFrequently: true });
   if (!sctx) return;
   sctx.imageSmoothingEnabled = false;
   sctx.drawImage(img, sx, sy, CELL_SIZE, CELL_SIZE, 0, 0, CELL_SIZE, CELL_SIZE);
@@ -95,7 +95,7 @@ export function CharacterBaseWipPreview({
         if (cancelled) return;
         const canvas = canvasRef.current;
         if (!canvas) return;
-        const ctx = canvas.getContext("2d");
+        const ctx = canvas.getContext("2d", { colorSpace: "srgb" });
         if (!ctx) return;
         ctx.imageSmoothingEnabled = false;
         ctx.clearRect(0, 0, CELL_SIZE, CELL_SIZE);

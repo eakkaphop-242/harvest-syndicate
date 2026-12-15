@@ -119,13 +119,15 @@ export function hexToRgb(hex: HexColor): RgbTuple {
 }
 
 /**
- * Exact indexed RGBA palette swap in place.
- * Pixels whose RGB does not match any entry in `fromRamp` (such as sclera, lash, or undergarments) remain untouched.
+ * Indexed RGBA palette swap in place with ±2 per-channel tolerance so browser
+ * canvas color-space rounding (e.g. macOS Display P3 ↔ sRGB ±1–2 drift) never
+ * leaves unswapped speckles, while disjoint accents/sclera/undergarments stay untouched.
  */
 export function swapRgbaPalette(
   rgba: Uint8ClampedArray | Uint8Array,
   fromRamp: readonly HexColor[],
   toRamp: readonly HexColor[],
+  tolerance = 2,
 ): number {
   const src = fromRamp.map(hexToRgb);
   const dst = toRamp.map(hexToRgb);
@@ -136,16 +138,27 @@ export function swapRgbaPalette(
     const r = rgba[i]!;
     const g = rgba[i + 1]!;
     const b = rgba[i + 2]!;
+    let bestIdx = -1;
+    let bestDist = Infinity;
     for (let k = 0; k < src.length; k++) {
       const s = src[k]!;
-      if (r === s[0] && g === s[1] && b === s[2]) {
-        const d = dst[k]!;
-        rgba[i] = d[0];
-        rgba[i + 1] = d[1];
-        rgba[i + 2] = d[2];
-        replaced++;
-        break;
+      const dr = Math.abs(r - s[0]);
+      const dg = Math.abs(g - s[1]);
+      const db = Math.abs(b - s[2]);
+      if (dr <= tolerance && dg <= tolerance && db <= tolerance) {
+        const dist = dr + dg + db;
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestIdx = k;
+        }
       }
+    }
+    if (bestIdx !== -1) {
+      const d = dst[bestIdx]!;
+      rgba[i] = d[0];
+      rgba[i + 1] = d[1];
+      rgba[i + 2] = d[2];
+      replaced++;
     }
   }
   return replaced;

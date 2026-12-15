@@ -22,6 +22,19 @@ import {
   resolveLotBuilding,
   type BuildingsManifest,
 } from "../game/world-sprites.js";
+import {
+  parseGroundTilesetMeta,
+  renderZoneMinimapDataUrl,
+  type GroundTilesetMeta,
+  type MinimapSnapshot,
+} from "../game/minimap-builder.js";
+
+export type AdminInspectorState = {
+  active: boolean;
+  zone: string;
+  zoom: number;
+  showOverlay: boolean;
+};
 
 export type TownSceneData = {
   room: Room;
@@ -31,6 +44,9 @@ export type TownSceneData = {
   onZoneChange?: (zone: string) => void;
   onAck?: (ack: Ack) => void;
   onStaminaTick?: () => void;
+  onMinimapUpdate?: (snap: MinimapSnapshot) => void;
+  onAdminStateChange?: (state: AdminInspectorState) => void;
+  onHotbarWheel?: (delta: -1 | 1) => void;
   onReady?: () => void;
 };
 
@@ -116,8 +132,10 @@ type TiledLayer = {
 };
 
 let cachedGroundTileset: Record<string, unknown> | null = null;
+let cachedGroundMeta: GroundTilesetMeta | null = null;
 let cachedBuildingsManifest: BuildingsManifest | null = null;
 const fetchedMaps = new Map<string, Record<string, unknown>>();
+const minimapUrlCache = new Map<string, string>();
 
 async function loadBuildingsManifest(): Promise<BuildingsManifest> {
   if (cachedBuildingsManifest) return cachedBuildingsManifest;
@@ -135,6 +153,7 @@ async function loadHydratedMap(zone: string): Promise<Record<string, unknown>> {
     const tsRes = await fetch("/game/tiles/ground.tsj");
     if (!tsRes.ok) throw new Error(`Failed to load ground.tsj (${tsRes.status})`);
     cachedGroundTileset = (await tsRes.json()) as Record<string, unknown>;
+    cachedGroundMeta = parseGroundTilesetMeta(cachedGroundTileset);
   }
 
   const mapRes = await fetch(`/game/maps/${zone}.tmj`);
@@ -174,15 +193,32 @@ export class TownScene extends Phaser.Scene {
   private onZoneChange?: (zone: string) => void;
   private onAck?: (ack: Ack) => void;
   private onStaminaTick?: () => void;
+  private onMinimapUpdate?: (snap: MinimapSnapshot) => void;
+  private onAdminStateChange?: (state: AdminInspectorState) => void;
+  private onHotbarWheel?: (delta: -1 | 1) => void;
   private onReady?: () => void;
 
   private activeZone = "";
+  private activeMapData: Record<string, unknown> | null = null;
   private loadingZone = "";
   private localAvatarReady = false;
   private readySignaled = false;
   private currentMap?: Phaser.Tilemaps.Tilemap;
   private mapLayers: Phaser.Tilemaps.TilemapLayer[] = [];
   private worldObjects: Phaser.GameObjects.GameObject[] = [];
+  private animatedTiles: Array<{ tile: Phaser.Tilemaps.Tile; frames: number[]; duration: number; firstgid: number }> = [];
+  private tileAnimElapsed = 0;
+  private canalPoints: Array<{ x: number; y: number }> = [];
+  private canalFlowCooldownMs = 0;
+  private fountainPoints: Array<{ x: number; y: number; depth: number }> = [];
+  private fountainCooldownMs = 0;
+  private minimapEmitCooldownMs = 0;
+  private clickMoveTarget: { x: number; y: number } | null = null;
+  private clickMoveMarker?: Phaser.GameObjects.Arc;
+  private adminActive = false;
+  private adminShowOverlay = true;
+  private adminOverlayObjects: Phaser.GameObjects.GameObject[] = [];
+  private adminDragStart: { x: number; y: number; scrollX: number; scrollY: number } | null = null;
   private groundMarkers = new Map<string, GroundMarker>();
   private farmTiles = new Map<string, FarmTileView>();
   private farmVisuals = new Map<string, { soil: Phaser.GameObjects.Image; crop?: Phaser.GameObjects.Image }>();
@@ -197,7 +233,7 @@ export class TownScene extends Phaser.Scene {
     A: Phaser.Input.Keyboard.Key;
     S: Phaser.Input.Keyboard.Key;
     D: Phaser.Input.Keyboard.Key;
-    E: Phaser.Input.Keyboard.Key;
+    F: Phaser.Input.Keyboard.Key;
     SPACE: Phaser.Input.Keyboard.Key;
     SHIFT: Phaser.Input.Keyboard.Key;
   };
@@ -219,13 +255,24 @@ export class TownScene extends Phaser.Scene {
     this.onZoneChange = data.onZoneChange;
     this.onAck = data.onAck;
     this.onStaminaTick = data.onStaminaTick;
+    this.onMinimapUpdate = data.onMinimapUpdate;
+    this.onAdminStateChange = data.onAdminStateChange;
+    this.onHotbarWheel = data.onHotbarWheel;
     this.onReady = data.onReady;
     this.activeZone = "";
+    this.activeMapData = null;
     this.loadingZone = "";
     this.localAvatarReady = false;
     this.readySignaled = false;
+    this.adminActive = false;
+    this.adminShowOverlay = true;
+    this.adminDragStart = null;
+    this.clickMoveTarget = null;
     this.lastInput = { dx: 0, dy: 0, sprint: false };
     this.dustCooldownMs = 0;
+    this.canalFlowCooldownMs = 0;
+    this.fountainCooldownMs = 0;
+    this.minimapEmitCooldownMs = 0;
     this.sprintHudRefreshMs = 0;
     this.wasLocalSprinting = false;
   }
@@ -242,6 +289,24 @@ export class TownScene extends Phaser.Scene {
     }
     if (!this.textures.exists("nature-ground-decals")) {
       this.load.spritesheet("nature-ground-decals", "/game/sprites/nature/ground-decals.png", {
+        frameWidth: 32,
+        frameHeight: 32,
+      });
+    }
+    if (!this.textures.exists("nature-tall-grass")) {
+      this.load.spritesheet("nature-tall-grass", "/game/sprites/nature/tall-grass.png", {
+        frameWidth: 32,
+        frameHeight: 32,
+      });
+    }
+    if (!this.textures.exists("nature-twig")) {
+      this.load.spritesheet("nature-twig", "/game/sprites/nature/twig.png", {
+        frameWidth: 32,
+        frameHeight: 32,
+      });
+    }
+    if (!this.textures.exists("nature-weeds")) {
+      this.load.spritesheet("nature-weeds", "/game/sprites/nature/weeds.png", {
         frameWidth: 32,
         frameHeight: 32,
       });
@@ -278,15 +343,85 @@ export class TownScene extends Phaser.Scene {
         A: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.A),
         S: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.S),
         D: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D),
-        E: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.E),
+        F: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.F),
         SPACE: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE),
         SHIFT: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT),
       };
     }
 
+    this.input.mouse?.disableContextMenu();
+
     this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
-      if (pointer.leftButtonDown()) this.triggerPrimaryAction();
+      if (this.adminActive && pointer.leftButtonDown()) {
+        this.adminDragStart = {
+          x: pointer.x,
+          y: pointer.y,
+          scrollX: this.cameras.main.scrollX,
+          scrollY: this.cameras.main.scrollY,
+        };
+        return;
+      }
+      if (pointer.rightButtonDown()) {
+        this.clickMoveTarget = null;
+        this.triggerPrimaryAction();
+        return;
+      }
+      if (pointer.leftButtonDown()) {
+        const playersMap = (this.room?.state as { players?: Map<string, RemotePlayerState> } | undefined)?.players;
+        const me = playersMap?.get(this.room.sessionId);
+        if (!me) return;
+        const wx = pointer.worldX;
+        const wy = pointer.worldY;
+        const dist = Math.hypot(wx - me.x, wy - me.y);
+        const selected = this.getSelectedItemId?.() ?? null;
+        const holdingActionItem = Boolean(
+          selected && (selected.startsWith("tool.") || selected.startsWith("seed.") || selected.startsWith("fertilizer.")),
+        );
+        // Click near character while holding tool/seed -> use tool; click farther away -> Click-to-Move!
+        if (dist <= 52 && holdingActionItem) {
+          this.clickMoveTarget = null;
+          this.triggerPrimaryAction();
+        } else {
+          this.setClickMoveTarget(wx, wy);
+        }
+      }
     });
+
+    this.input.on("pointermove", (pointer: Phaser.Input.Pointer) => {
+      if (!this.adminActive || !this.adminDragStart || !pointer.isDown) return;
+      const z = this.cameras.main.zoom || 1;
+      this.cameras.main.scrollX = this.adminDragStart.scrollX - (pointer.x - this.adminDragStart.x) / z;
+      this.cameras.main.scrollY = this.adminDragStart.scrollY - (pointer.y - this.adminDragStart.y) / z;
+    });
+
+    this.input.on("pointerup", () => {
+      this.adminDragStart = null;
+    });
+
+    this.input.on("wheel", (_p: Phaser.Input.Pointer, _gos: unknown, _dx: number, dy: number) => {
+      if (this.adminActive) {
+        const next = Phaser.Math.Clamp(this.cameras.main.zoom * (dy > 0 ? 0.9 : 1.12), 0.25, 2.5);
+        this.setAdminZoom(next);
+        return;
+      }
+      if (dy !== 0) {
+        this.onHotbarWheel?.(dy > 0 ? 1 : -1);
+      }
+    });
+
+    if (import.meta.env.DEV) {
+      this.input.keyboard?.on("keydown-F9", () => {
+        this.setAdminMode(!this.adminActive);
+      });
+      (window as unknown as Record<string, unknown>).__HS_ADMIN__ = {
+        toggle: (on?: boolean) => this.setAdminMode(on ?? !this.adminActive),
+        zone: (z: string) => void this.adminInspectZone(z),
+        zoom: (z: number) => this.setAdminZoom(z),
+        overlay: (on: boolean) => this.setAdminOverlay(on),
+        center: (x: number, y: number) => this.cameras.main.centerOn(x, y),
+        report: () => this.auditCurrentZone(),
+      };
+    }
 
     this.room.onMessage(ServerMessages.ack, (ack: Ack) => {
       if (!this.scene.isActive(TownScene.KEY)) return;
@@ -454,12 +589,193 @@ export class TownScene extends Phaser.Scene {
   }
 
   private clearMap() {
+    this.clearAdminOverlay();
+    this.animatedTiles = [];
+    this.canalPoints = [];
+    this.fountainPoints = [];
+    this.clickMoveTarget = null;
+    this.clickMoveMarker?.destroy();
+    this.clickMoveMarker = undefined;
     for (const obj of this.worldObjects) obj.destroy();
     this.worldObjects = [];
     for (const layer of this.mapLayers) layer.destroy();
     this.mapLayers = [];
     this.currentMap?.destroy();
     this.currentMap = undefined;
+  }
+
+  private clearAdminOverlay() {
+    for (const obj of this.adminOverlayObjects) obj.destroy();
+    this.adminOverlayObjects = [];
+  }
+
+  private emitAdminState() {
+    this.onAdminStateChange?.({
+      active: this.adminActive,
+      zone: this.activeZone,
+      zoom: Number(this.cameras.main.zoom.toFixed(2)),
+      showOverlay: this.adminShowOverlay,
+    });
+  }
+
+  public setAdminMode(active: boolean) {
+    if (!import.meta.env.DEV || !this.scene.isActive(TownScene.KEY)) return;
+    this.adminActive = active;
+    this.adminDragStart = null;
+    if (active) {
+      this.sendMove(0, 0, false);
+      this.cameras.main.stopFollow();
+      this.cameras.main.removeBounds();
+      this.cameras.main.setZoom(0.55);
+      if (this.currentMap) {
+        this.cameras.main.centerOn(this.currentMap.widthInPixels / 2, this.currentMap.heightInPixels / 2);
+      }
+      this.rebuildAdminOverlay();
+    } else {
+      this.clearAdminOverlay();
+      this.cameras.main.setZoom(2);
+      const playersMap = (this.room?.state as { players?: Map<string, RemotePlayerState> } | undefined)?.players;
+      const myPlayer = playersMap?.get(this.room.sessionId);
+      if (myPlayer?.zone && myPlayer.zone !== this.activeZone) {
+        void this.switchZone(myPlayer.zone);
+      } else if (this.currentMap) {
+        this.cameras.main.setBounds(0, 0, this.currentMap.widthInPixels, this.currentMap.heightInPixels);
+        const myAv = this.avatars.get(this.room.sessionId);
+        if (myAv) {
+          this.cameras.main.startFollow(myAv.sprite, true, 0.16, 0.16);
+          this.cameras.main.centerOn(myAv.sprite.x, myAv.sprite.y);
+        }
+      }
+    }
+    this.emitAdminState();
+  }
+
+  public setAdminZoom(zoom: number) {
+    if (!this.adminActive) return;
+    this.cameras.main.setZoom(Phaser.Math.Clamp(zoom, 0.25, 2.5));
+    this.emitAdminState();
+  }
+
+  public setAdminOverlay(show: boolean) {
+    this.adminShowOverlay = show;
+    if (this.adminActive) {
+      this.rebuildAdminOverlay();
+    }
+    this.emitAdminState();
+  }
+
+  public async adminInspectZone(zone: string) {
+    if (!import.meta.env.DEV) return;
+    if (!this.adminActive) this.setAdminMode(true);
+    await this.switchZone(zone);
+    if (this.currentMap) {
+      this.cameras.main.removeBounds();
+      this.cameras.main.centerOn(this.currentMap.widthInPixels / 2, this.currentMap.heightInPixels / 2);
+      this.rebuildAdminOverlay();
+    }
+    this.emitAdminState();
+  }
+
+  private auditCurrentZone() {
+    if (!this.activeMapData) return null;
+    const layers = Array.isArray(this.activeMapData.layers) ? (this.activeMapData.layers as TiledLayer[]) : [];
+    const props = layers.find((l) => l.name === "Props" && l.type === "objectgroup")?.objects ?? [];
+    const zones = layers.find((l) => l.name === "Zones" && l.type === "objectgroup")?.objects ?? [];
+    const colObjs = layers.find((l) => l.name === "Collision" && l.type === "objectgroup")?.objects ?? [];
+    const unmappedProps = props.filter((o) => o.visible !== false && o.name && !PROP_SPRITES[o.name]).map((o) => ({
+      name: o.name,
+      x: o.x,
+      y: o.y,
+    }));
+    return {
+      zone: this.activeZone,
+      sizePx: this.currentMap ? [this.currentMap.widthInPixels, this.currentMap.heightInPixels] : null,
+      propCount: props.length,
+      unmappedProps,
+      lotCount: zones.filter((z) => z.type === "lot").length,
+      collisionObjectCount: colObjs.length,
+    };
+  }
+
+  private rebuildAdminOverlay() {
+    this.clearAdminOverlay();
+    if (!this.adminActive || !this.adminShowOverlay || !this.activeMapData) return;
+
+    const g = this.add.graphics().setDepth(90);
+    this.adminOverlayObjects.push(g);
+    const layers = Array.isArray(this.activeMapData.layers) ? (this.activeMapData.layers as TiledLayer[]) : [];
+
+    // 1) Collision tile layer(s) & object layer(s): level-0 in red, level-1 (bridge) in purple
+    for (const l of layers) {
+      if (l.name !== "Collision" && l.name !== "Collision@1") continue;
+      const isUpper = l.name === "Collision@1";
+      const fillColor = isUpper ? 0xa855f7 : 0xff3b30;
+      const strokeColor = isUpper ? 0xc084fc : 0xff2d55;
+      if (l.type === "tilelayer") {
+        const data = (l as unknown as { data?: number[]; width?: number }).data;
+        const cols = (l as unknown as { width?: number }).width ?? 0;
+        if (Array.isArray(data) && cols > 0) {
+          g.fillStyle(fillColor, isUpper ? 0.16 : 0.28);
+          for (let i = 0; i < data.length; i++) {
+            if ((data[i] ?? 0) > 0) {
+              const tx = i % cols;
+              const ty = (i / cols) | 0;
+              g.fillRect(tx * 32 + 1, ty * 32 + 1, 30, 30);
+            }
+          }
+        }
+      } else if (l.type === "objectgroup") {
+        for (const obj of l.objects ?? []) {
+          if (obj.visible === false) continue;
+          g.fillStyle(fillColor, isUpper ? 0.14 : 0.25);
+          g.lineStyle(2, strokeColor, 0.9);
+          g.fillRect(obj.x ?? 0, obj.y ?? 0, obj.width ?? 32, obj.height ?? 32);
+          g.strokeRect(obj.x ?? 0, obj.y ?? 0, obj.width ?? 32, obj.height ?? 32);
+        }
+      }
+    }
+
+    // 2) Zones (lot, plot, door, edge, spawn) in cyan
+    const zonesLayer = layers.find((l) => l.name === "Zones" && l.type === "objectgroup");
+    for (const obj of zonesLayer?.objects ?? []) {
+      if (obj.visible === false) continue;
+      g.lineStyle(2, 0x38d9ff, 0.9);
+      g.strokeRect(obj.x ?? 0, obj.y ?? 0, obj.width ?? 32, obj.height ?? 32);
+      const tag = `${obj.type ?? ""}:${obj.name ?? ""}`;
+      const txt = this.add
+        .text((obj.x ?? 0) + 2, (obj.y ?? 0) + 2, tag, {
+          fontFamily: "monospace",
+          fontSize: "10px",
+          color: "#ccf7ff",
+          backgroundColor: "#0a2733",
+        })
+        .setDepth(91);
+      this.adminOverlayObjects.push(txt);
+    }
+
+    // 3) Props in yellow (or bright orange if unmapped) — Tiled point props use (x, y) as exact foot anchor
+    const propsLayer = layers.find((l) => l.name === "Props" && l.type === "objectgroup");
+    for (const obj of propsLayer?.objects ?? []) {
+      if (obj.visible === false) continue;
+      const unmapped = Boolean(obj.name && !PROP_SPRITES[obj.name]);
+      g.lineStyle(2, unmapped ? 0xff9500 : 0xffdf40, 0.95);
+      if (obj.width && obj.height) {
+        g.strokeRect(obj.x ?? 0, obj.y ?? 0, obj.width, obj.height);
+      } else {
+        g.strokeCircle(obj.x ?? 0, obj.y ?? 0, 6);
+      }
+      if (unmapped) {
+        const txt = this.add
+          .text((obj.x ?? 0) + 2, (obj.y ?? 0) - 12, `UNMAPPED:${obj.name}`, {
+            fontFamily: "monospace",
+            fontSize: "10px",
+            color: "#fff4d6",
+            backgroundColor: "#a84400",
+          })
+          .setDepth(92);
+        this.adminOverlayObjects.push(txt);
+      }
+    }
   }
 
   private populateGroundDecals(zone: string, map: Phaser.Tilemaps.Tilemap) {
@@ -478,10 +794,25 @@ export class TownScene extends Phaser.Scene {
         const h = Math.imul(tx * 73856093 ^ ty * 19349663 ^ seed, 2654435761) >>> 0;
         const roll = h % 100;
         let frame = -1;
-        // Pure grass tiles (0..2 in ground.tsj): lightly sprinkle grass tufts, clovers, daisies, wildflowers
-        if (tile.index >= 1 && tile.index <= 3 && roll < 7) {
-          frame = (h >>> 8) % 4; // 0: grass tuft, 1: clover, 2: daisies, 3: wildflowers
-        } else if (tile.index >= 4 && tile.index <= 6 && roll < 5) {
+        // Pure grass tiles (0..2 in ground.tsj): rich Octopath-style meadow dressing (decals + tall-grass + wildflowers + twigs)
+        if (tile.index >= 1 && tile.index <= 3) {
+          if (roll < 9) {
+            frame = (h >>> 8) % 4; // 0: grass tuft, 1: clover, 2: daisies, 3: wildflowers
+          } else if (roll < 12 && this.textures.exists("nature-tall-grass")) {
+            const tg = this.add
+              .image(tx * 32 + 16, ty * 32 + 24, "nature-tall-grass", (h >>> 10) % 4)
+              .setOrigin(0.5, 0.85)
+              .setDepth(0.85)
+              .setAlpha(0.88);
+            this.worldObjects.push(tg);
+          } else if (roll === 12 && this.textures.exists("nature-twig")) {
+            const tw = this.add
+              .image(tx * 32 + 16, ty * 32 + 18, "nature-twig", 0)
+              .setDepth(0.82)
+              .setAlpha(0.85);
+            this.worldObjects.push(tw);
+          }
+        } else if (tile.index >= 4 && tile.index <= 6 && roll < 7) {
           // Pure dirt tiles (3..5 in ground.tsj -> GID 4..6): pebbles
           frame = 4;
         }
@@ -514,20 +845,23 @@ export class TownScene extends Phaser.Scene {
       this.worldObjects.push(img);
     }
 
-    // 2) Exterior nature & town props from Props objectgroup (unmapped props like #266 fence/stall-empty skip cleanly)
+    // 2) Exterior nature & town props from Props objectgroup (Tiled point objects store exact foot anchor in x, y)
     const propsLayer = layers.find((l) => l.name === "Props" && l.type === "objectgroup");
     for (const obj of propsLayer?.objects ?? []) {
       if (obj.visible === false || !obj.name) continue;
       const spec = PROP_SPRITES[obj.name];
       if (!spec || !this.textures.exists(spec.key)) continue;
-      const footX = (obj.x ?? 0) + (obj.width || 32) / 2;
-      const footY = (obj.y ?? 0) + (obj.height || 32);
+      const footX = (obj.x ?? 0) + (obj.width ? obj.width / 2 : 0);
+      const footY = (obj.y ?? 0) + (obj.height ? obj.height : 0);
       const depth = spec.flat ? 4 : 10 + footY * 0.001;
       const img = this.add
         .image(footX, footY, spec.key, spec.frame)
         .setOrigin(0.5, 1)
         .setDepth(depth);
       this.worldObjects.push(img);
+      if (obj.name === "fountain") {
+        this.fountainPoints.push({ x: footX, y: footY - 68, depth: depth + 0.2 });
+      }
     }
   }
 
@@ -550,26 +884,54 @@ export class TownScene extends Phaser.Scene {
       const map = this.make.tilemap({ key: cacheKey });
       const tileset = map.addTilesetImage("ground", "tiles-ground");
       if (tileset) {
+        const animMap = cachedGroundMeta?.animations;
         for (const layerData of map.layers) {
           if (!layerData.visible) continue;
           const layer = map.createLayer(layerData.name, tileset, 0, 0);
           if (layer) {
             layer.setDepth(LAYER_DEPTHS[layerData.name] ?? 5);
             this.mapLayers.push(layer);
+            if (animMap && animMap.size > 0) {
+              layer.forEachTile((tile) => {
+                if (!tile || tile.index < tileset.firstgid) return;
+                const localId = tile.index - tileset.firstgid;
+                const anim = animMap.get(localId);
+                if (anim) {
+                  this.animatedTiles.push({
+                    tile,
+                    frames: anim.frames,
+                    duration: anim.duration,
+                    firstgid: tileset.firstgid,
+                  });
+                  if (anim.kind === "canal" && (tile.x + tile.y) % 2 === 0) {
+                    this.canalPoints.push({ x: tile.pixelX + 16, y: tile.pixelY + 8 });
+                  }
+                }
+              });
+            }
           }
         }
       }
       this.currentMap = map;
+      this.activeMapData = mapData;
       this.clearFarmVisuals();
       this.populateGroundDecals(zone, map);
       this.populateZoneObjects(zone, mapData, manifest);
       const wasReady = this.readySignaled;
       this.activeZone = zone;
-      this.cameras.main.setBounds(0, 0, map.widthInPixels, map.heightInPixels);
-      if (wasReady) {
-        this.cameras.main.fadeIn(160, 34, 24, 16);
+      if (!this.adminActive) {
+        this.cameras.main.setBounds(0, 0, map.widthInPixels, map.heightInPixels);
+        if (wasReady) {
+          this.cameras.main.fadeIn(160, 34, 24, 16);
+        }
+      } else {
+        this.rebuildAdminOverlay();
+      }
+      if (cachedGroundMeta && !minimapUrlCache.has(zone)) {
+        minimapUrlCache.set(zone, renderZoneMinimapDataUrl(mapData, cachedGroundMeta));
       }
       this.onZoneChange?.(zone);
+      this.emitMinimap(zone);
       void this.refreshFarmTiles(zone);
       this.maybeSignalReady();
     } catch (err) {
@@ -593,10 +955,29 @@ export class TownScene extends Phaser.Scene {
     }
   }
 
+  private setClickMoveTarget(x: number, y: number) {
+    this.clickMoveTarget = { x, y };
+    this.clickMoveMarker?.destroy();
+    const marker = this.add.circle(x, y, 7, 0xbef584, 0.25).setStrokeStyle(1.5, 0xfff099, 0.9).setDepth(6.2);
+    this.clickMoveMarker = marker;
+    this.tweens.add({
+      targets: marker,
+      scale: 1.5,
+      alpha: 0,
+      duration: 420,
+      ease: "Quad.easeOut",
+      onComplete: () => {
+        if (this.clickMoveMarker === marker) this.clickMoveMarker = undefined;
+        marker.destroy();
+      },
+    });
+  }
+
   private pollMovementInput() {
     // Do not hijack keys if the user is typing in an input element
     const activeTag = document.activeElement?.tagName;
     if (activeTag === "INPUT" || activeTag === "TEXTAREA") {
+      this.clickMoveTarget = null;
       this.sendMove(0, 0, false);
       return;
     }
@@ -613,6 +994,23 @@ export class TownScene extends Phaser.Scene {
     else if (right && !left) dx = 1;
     if (up && !down) dy = -1;
     else if (down && !up) dy = 1;
+
+    if (dx !== 0 || dy !== 0) {
+      this.clickMoveTarget = null;
+    } else if (this.clickMoveTarget) {
+      const playersMap = (this.room?.state as { players?: Map<string, RemotePlayerState> } | undefined)?.players;
+      const me = playersMap?.get(this.room.sessionId);
+      if (me) {
+        const diffX = this.clickMoveTarget.x - me.x;
+        const diffY = this.clickMoveTarget.y - me.y;
+        if (Math.hypot(diffX, diffY) <= 10) {
+          this.clickMoveTarget = null;
+        } else {
+          if (Math.abs(diffX) > 6) dx = diffX > 0 ? 1 : -1;
+          if (Math.abs(diffY) > 6) dy = diffY > 0 ? 1 : -1;
+        }
+      }
+    }
 
     this.sendMove(dx, dy, sprint);
   }
@@ -739,15 +1137,116 @@ export class TownScene extends Phaser.Scene {
     return av;
   }
 
+  private emitMinimap(zone = this.activeZone) {
+    if (!this.onMinimapUpdate || !this.currentMap || !zone) return;
+    const imageUrl = minimapUrlCache.get(zone) ?? "";
+    const playersMap = (this.room?.state as { players?: Map<string, RemotePlayerState> } | undefined)?.players;
+    const me = playersMap?.get(this.room.sessionId);
+    this.onMinimapUpdate({
+      zone,
+      imageUrl,
+      mapWidthPx: this.currentMap.widthInPixels,
+      mapHeightPx: this.currentMap.heightInPixels,
+      playerX: me && me.zone === zone ? me.x : -1,
+      playerY: me && me.zone === zone ? me.y : -1,
+      facing: me ? normalizeFacing(me.facing) : "down",
+    });
+  }
+
+  private updateCanalFlow(delta: number) {
+    if (this.canalPoints.length === 0) return;
+    this.canalFlowCooldownMs -= delta;
+    if (this.canalFlowCooldownMs > 0) return;
+    this.canalFlowCooldownMs = 190;
+
+    // Spawn 2–3 subtle downward-gliding foam streaks (North -> South current)
+    const count = Math.min(3, this.canalPoints.length);
+    for (let i = 0; i < count; i++) {
+      const pt = this.canalPoints[Math.floor(Math.random() * this.canalPoints.length)]!;
+      const ox = (Math.random() - 0.5) * 14;
+      const streak = this.add.rectangle(pt.x + ox, pt.y, 2, 7, 0xd9f7ff, 0.42).setDepth(1.4);
+      this.tweens.add({
+        targets: streak,
+        y: pt.y + 24,
+        alpha: 0,
+        duration: 620,
+        ease: "Linear",
+        onComplete: () => streak.destroy(),
+      });
+    }
+  }
+
+  private updateAnimatedTiles(delta: number) {
+    if (this.animatedTiles.length === 0) return;
+    this.tileAnimElapsed += delta;
+    for (const entry of this.animatedTiles) {
+      const step = Math.floor(this.tileAnimElapsed / entry.duration) % entry.frames.length;
+      const nextIndex = entry.firstgid + entry.frames[step]!;
+      if (entry.tile.index !== nextIndex) {
+        entry.tile.index = nextIndex;
+      }
+    }
+  }
+
+  private updateFountains(delta: number) {
+    if (this.fountainPoints.length === 0) return;
+    this.fountainCooldownMs -= delta;
+    if (this.fountainCooldownMs > 0) return;
+    this.fountainCooldownMs = 150;
+
+    for (const fp of this.fountainPoints) {
+      // Sparkling top water jets + basin ripples
+      for (let i = 0; i < 2; i++) {
+        const angle = (Math.random() - 0.5) * 1.4;
+        const dx = Math.sin(angle) * (12 + Math.random() * 14);
+        const drop = this.add.rectangle(fp.x + (Math.random() - 0.5) * 6, fp.y - 16, 2, 2, 0xe8fbff, 0.92).setDepth(fp.depth);
+        this.tweens.add({
+          targets: drop,
+          x: fp.x + dx,
+          y: fp.y + 12 + Math.random() * 10,
+          alpha: 0,
+          duration: 380,
+          ease: "Quad.easeIn",
+          onComplete: () => drop.destroy(),
+        });
+      }
+      const rx = fp.x + (Math.random() - 0.5) * 58;
+      const ry = fp.y + 14 + (Math.random() - 0.5) * 20;
+      const ripple = this.add.ellipse(rx, ry, 6, 3, 0xffffff, 0).setStrokeStyle(1, 0xdff8ff, 0.75).setDepth(fp.depth - 0.05);
+      this.tweens.add({
+        targets: ripple,
+        scaleX: 2.2,
+        scaleY: 1.9,
+        alpha: 0,
+        duration: 460,
+        ease: "Sine.easeOut",
+        onComplete: () => ripple.destroy(),
+      });
+    }
+  }
+
   update(_time: number, delta: number) {
+    this.updateAnimatedTiles(delta);
+    this.updateCanalFlow(delta);
+    this.updateFountains(delta);
+
     if (!this.room?.state) return;
+
+    if (this.adminActive) {
+      const panSpeed = (480 / Math.max(0.3, this.cameras.main.zoom)) * (delta / 1000);
+      if (this.cursors?.left.isDown || this.wasd?.A.isDown) this.cameras.main.scrollX -= panSpeed;
+      if (this.cursors?.right.isDown || this.wasd?.D.isDown) this.cameras.main.scrollX += panSpeed;
+      if (this.cursors?.up.isDown || this.wasd?.W.isDown) this.cameras.main.scrollY -= panSpeed;
+      if (this.cursors?.down.isDown || this.wasd?.S.isDown) this.cameras.main.scrollY += panSpeed;
+      return;
+    }
 
     this.pollMovementInput();
 
     const playersMap = (this.room.state as { players?: Map<string, RemotePlayerState> }).players;
     if (!playersMap || typeof playersMap.forEach !== "function") return;
 
-    if (this.wasd && (Phaser.Input.Keyboard.JustDown(this.wasd.SPACE) || Phaser.Input.Keyboard.JustDown(this.wasd.E))) {
+    if (this.wasd && (Phaser.Input.Keyboard.JustDown(this.wasd.SPACE) || Phaser.Input.Keyboard.JustDown(this.wasd.F))) {
       this.triggerPrimaryAction();
     }
 
@@ -757,6 +1256,12 @@ export class TownScene extends Phaser.Scene {
       void this.switchZone(myPlayer.zone);
     }
     this.updateTargetCursors(myPlayer);
+
+    this.minimapEmitCooldownMs -= delta;
+    if (this.minimapEmitCooldownMs <= 0 && myPlayer) {
+      this.minimapEmitCooldownMs = 200;
+      this.emitMinimap(this.activeZone);
+    }
 
     const isLocalSprinting = Boolean(myPlayer?.sprinting && myPlayer?.moving);
     if (isLocalSprinting) {

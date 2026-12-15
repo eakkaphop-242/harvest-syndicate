@@ -50,7 +50,7 @@ export const PROP_SPRITES: Record<string, WorldSpriteSpec> = {
   "rock-0": { key: "nat:boulder", url: "/game/sprites/nature/boulder.png", frameWidth: 64, frameHeight: 64, frame: 0 },
   "rock-1": { key: "nat:stone-small", url: "/game/sprites/nature/stone-small.png", frameWidth: 32, frameHeight: 32, frame: 0 },
   // Landmarks & beach/mountain nature
-  boat: { key: "nat:rowboat", url: "/game/sprites/nature/rowboat.png", frameWidth: 64, frameHeight: 64, frame: 0, flat: true },
+  boat: { key: "nat:rowboat", url: "/game/sprites/nature/rowboat.png", frameWidth: 64, frameHeight: 128, frame: 0, flat: true },
   mine: { key: "nat:mine-entrance", url: "/game/sprites/nature/mine-entrance.png", frameWidth: 96, frameHeight: 96, frame: 0 },
   onsen: { key: "nat:hot-spring", url: "/game/sprites/nature/hot-spring.png", frameWidth: 224, frameHeight: 160, frame: 0, flat: true },
   parasol: { key: "nat:parasol", url: "/game/sprites/nature/parasol.png", frameWidth: 96, frameHeight: 96, frame: 0 },

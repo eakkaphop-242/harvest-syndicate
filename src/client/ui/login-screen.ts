@@ -4,6 +4,8 @@ import { CharacterCreator } from "./character-creator.js";
 import { CharacterBaseWipPreview } from "./character-base-wip-preview.js";
 import { TownHud, type TownHudToast } from "./town-hud.js";
 import type { CharacterHudSnapshot, WorldClockSnapshot } from "../game/game-hud-model.js";
+import type { MinimapSnapshot } from "../game/minimap-builder.js";
+import type { AdminInspectorState } from "../scenes/town-scene.js";
 import "./login-screen.css";
 
 export type LoginState =
@@ -21,6 +23,8 @@ export type LoginState =
       world?: WorldClockSnapshot | null;
       selectedSlot?: number;
       toast?: TownHudToast | null;
+      minimap?: MinimapSnapshot | null;
+      adminState?: AdminInspectorState | null;
       worldReady?: boolean;
     }
   | {
@@ -41,6 +45,7 @@ type LoginScreenProps = {
   onRetrySession: () => void;
   onRetryConnection: (name: string, appearance: CharacterAppearance) => void;
   onSelectHotbarSlot?: (slot: number) => void;
+  onAdminAction?: (action: { kind: "zone"; zone: string } | { kind: "zoom"; zoom: number } | { kind: "overlay"; show: boolean } | { kind: "exit" }) => void;
   onLogout: () => void;
 };
 
@@ -68,6 +73,7 @@ export function LoginScreen({
   onRetrySession,
   onRetryConnection,
   onSelectHotbarSlot,
+  onAdminAction,
   onLogout,
 }: LoginScreenProps) {
   const error = "error" in state ? state.error : undefined;
@@ -163,6 +169,9 @@ export function LoginScreen({
       world: state.world ?? null,
       selectedSlot: state.selectedSlot ?? 0,
       toast: state.toast ?? null,
+      minimap: state.minimap ?? null,
+      adminState: state.adminState ?? null,
+      onAdminAction,
       worldReady: state.worldReady ?? true,
       onSelectSlot: (slot) => onSelectHotbarSlot?.(slot),
       onLogout,

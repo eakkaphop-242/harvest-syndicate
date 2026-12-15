@@ -66,12 +66,150 @@
   gap: 12px;
 }
 
+.town-hud-top__left-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+}
+
 .town-hud-top__left,
 .town-hud-top__right {
   display: flex;
   align-items: flex-start;
   gap: 8px;
   pointer-events: auto;
+}
+
+/* Live Wooden Mini-Map */
+.town-minimap {
+  pointer-events: auto;
+  padding: 0;
+  width: 148px;
+  height: 112px;
+  border: 9px solid transparent;
+  border-image-source: url("/game/sprites/ui/hud/hotbar-slot.png");
+  border-image-slice: 10 fill;
+  border-image-width: 9px;
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
+  background: transparent;
+  cursor: pointer;
+  filter: drop-shadow(0 4px 8px rgb(20 12 6 / 45%));
+  transition: transform 80ms ease, filter 80ms ease;
+}
+
+.town-minimap:hover {
+  transform: translateY(-1px);
+  filter: drop-shadow(0 5px 10px rgb(20 12 6 / 55%)) brightness(1.04);
+}
+
+.town-minimap__viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #5c8a47;
+  border-radius: 2px;
+}
+
+.town-minimap__img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  image-rendering: pixelated;
+}
+
+@keyframes minimap-pulse {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(1);
+    box-shadow: 0 0 0 2px rgb(255 244 180 / 75%);
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.22);
+    box-shadow: 0 0 0 4px rgb(255 244 180 / 35%);
+  }
+}
+
+.town-minimap__dot {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffea70;
+  border: 2px solid #4a230b;
+  animation: minimap-pulse 1.3s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.town-minimap__compass {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgb(43 27 18 / 72%);
+  color: #fff3d1;
+  font-size: 0.6rem;
+  font-weight: 800;
+  line-height: 1.3;
+  pointer-events: none;
+}
+
+/* Dev Admin Map Inspector Bar (F9) */
+.town-admin-bar {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgb(22 18 16 / 90%);
+  border: 2px solid #d49a4c;
+  color: #fff4dd;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 55%);
+}
+
+.town-admin-bar__title {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #ffe28a;
+}
+
+.town-admin-bar__row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+
+.town-admin-btn {
+  padding: 3px 8px;
+  border-radius: 4px;
+  border: 1px solid #8a643c;
+  background: #3a2a1e;
+  color: #f9edd4;
+  font-family: var(--font-ui);
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.town-admin-btn:hover {
+  background: #523b29;
+}
+
+.town-admin-btn.is-active {
+  background: #467a30;
+  border-color: #9de070;
+}
+
+.town-admin-btn.is-danger {
+  background: #8a281d;
+  border-color: #e88a7c;
 }
 
 /* Square wooden icon buttons (Map & Hamburger Menu) */

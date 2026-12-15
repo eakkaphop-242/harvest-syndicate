@@ -29,6 +29,7 @@ export type TownSceneData = {
   getSelectedItemId?: () => string | null;
   onZoneChange?: (zone: string) => void;
   onAck?: (ack: Ack) => void;
+  onReady?: () => void;
 };
 
 type RemotePlayerState = {
@@ -169,15 +170,18 @@ export class TownScene extends Phaser.Scene {
   private getSelectedItemId?: () => string | null;
   private onZoneChange?: (zone: string) => void;
   private onAck?: (ack: Ack) => void;
+  private onReady?: () => void;
 
   private activeZone = "";
   private loadingZone = "";
+  private localAvatarReady = false;
+  private readySignaled = false;
   private currentMap?: Phaser.Tilemaps.Tilemap;
   private mapLayers: Phaser.Tilemaps.TilemapLayer[] = [];
   private worldObjects: Phaser.GameObjects.GameObject[] = [];
   private groundMarkers = new Map<string, GroundMarker>();
   private farmTiles = new Map<string, FarmTileView>();
-  private farmVisuals = new Map<string, { soil: Phaser.GameObjects.Rectangle; crop?: Phaser.GameObjects.Image }>();
+  private farmVisuals = new Map<string, { soil: Phaser.GameObjects.Image; crop?: Phaser.GameObjects.Image }>();
   private targetCursor?: Phaser.GameObjects.Rectangle;
   private farmPollTimer?: Phaser.Time.TimerEvent;
   private reqSeq = 0;
@@ -206,14 +210,23 @@ export class TownScene extends Phaser.Scene {
     this.getSelectedItemId = data.getSelectedItemId;
     this.onZoneChange = data.onZoneChange;
     this.onAck = data.onAck;
+    this.onReady = data.onReady;
     this.activeZone = "";
     this.loadingZone = "";
+    this.localAvatarReady = false;
+    this.readySignaled = false;
     this.lastInput = { dx: 0, dy: 0 };
   }
 
   preload() {
     if (!this.textures.exists("tiles-ground")) {
       this.load.image("tiles-ground", "/game/tiles/ground.png");
+    }
+    if (!this.textures.exists("tiles-ground-sheet")) {
+      this.load.spritesheet("tiles-ground-sheet", "/game/tiles/ground.png", {
+        frameWidth: 32,
+        frameHeight: 32,
+      });
     }
     for (const spec of allWorldSpritesheets()) {
       if (!this.textures.exists(spec.key)) {
@@ -286,6 +299,29 @@ export class TownScene extends Phaser.Scene {
     void ensureCharacterTexture(this, this.localAppearance);
   }
 
+  public handleVisibilityResume() {
+    if (!this.scene.isActive(TownScene.KEY)) return;
+    this.sendMove(0, 0);
+    this.cameras.main.setRoundPixels(true);
+    const myAv = this.avatars.get(this.room?.sessionId);
+    if (myAv) {
+      this.cameras.main.centerOn(myAv.sprite.x, myAv.sprite.y);
+    }
+    if (this.activeZone) {
+      void this.refreshFarmTiles(this.activeZone);
+    }
+  }
+
+  private maybeSignalReady() {
+    if (this.readySignaled || !this.activeZone || !this.localAvatarReady) return;
+    this.readySignaled = true;
+    const myAv = this.avatars.get(this.room?.sessionId);
+    if (myAv) {
+      this.cameras.main.centerOn(myAv.sprite.x, myAv.sprite.y);
+    }
+    this.onReady?.();
+  }
+
   private cleanup() {
     window.removeEventListener("blur", this.blurHandler);
     this.farmPollTimer?.remove(false);
@@ -331,16 +367,15 @@ export class TownScene extends Phaser.Scene {
 
         const cx = t.tx * 32 + 16;
         const cy = t.ty * 32 + 16;
-        const soilColor = t.watered ? 0x5c3921 : 0x8d5f3c;
-        const borderColor = t.watered ? 0x3b2213 : 0x694226;
+        const soilFrame = t.watered ? 13 : 12;
 
         let vis = this.farmVisuals.get(key);
         if (!vis) {
-          const soil = this.add.rectangle(cx, cy, 28, 28, soilColor).setStrokeStyle(1, borderColor).setDepth(3.2);
+          const soil = this.add.image(cx, cy, "tiles-ground-sheet", soilFrame).setDepth(3.2);
           vis = { soil };
           this.farmVisuals.set(key, vis);
         } else {
-          vis.soil.setFillStyle(soilColor).setStrokeStyle(1, borderColor);
+          vis.soil.setFrame(soilFrame).setPosition(cx, cy);
         }
 
         if (t.cropId) {
@@ -480,10 +515,15 @@ export class TownScene extends Phaser.Scene {
       this.currentMap = map;
       this.clearFarmVisuals();
       this.populateZoneObjects(zone, mapData, manifest);
+      const wasReady = this.readySignaled;
       this.activeZone = zone;
       this.cameras.main.setBounds(0, 0, map.widthInPixels, map.heightInPixels);
+      if (wasReady) {
+        this.cameras.main.fadeIn(160, 34, 24, 16);
+      }
       this.onZoneChange?.(zone);
       void this.refreshFarmTiles(zone);
+      this.maybeSignalReady();
     } catch (err) {
       console.error(`Failed to render zone "${zone}":`, err);
     } finally {
@@ -581,6 +621,10 @@ export class TownScene extends Phaser.Scene {
         current.sprite.setTexture(texKey, 0);
         current.sprite.setVisible(true);
         current.lastAnim = "";
+        if (isLocal) {
+          this.localAvatarReady = true;
+          this.maybeSignalReady();
+        }
       });
     }
 

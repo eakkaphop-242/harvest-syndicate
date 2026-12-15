@@ -18,6 +18,7 @@ type TownHudProps = {
   world: WorldClockSnapshot | null;
   selectedSlot: number;
   toast: TownHudToast | null;
+  worldReady?: boolean;
   onSelectSlot: (slot: number) => void;
   onLogout: () => void;
 };
@@ -31,6 +32,7 @@ export function TownHud({
   world,
   selectedSlot,
   toast,
+  worldReady = true,
   onSelectSlot,
   onLogout,
 }: TownHudProps) {
@@ -60,6 +62,26 @@ export function TownHud({
   return h(
     "div",
     { className: "town-hud-layer", role: "region", "aria-label": "ส่วนควบคุมในหมู่บ้าน" },
+    h(
+      "div",
+      {
+        className: `town-loading-curtain${worldReady ? " is-ready" : ""}`,
+        role: "status",
+        "aria-live": "polite",
+        "aria-hidden": worldReady,
+      },
+      h(
+        "div",
+        { className: "town-loading-card" },
+        h("span", { className: "wood-plaque town-loading-card__plaque" }, "Harvest Syndicate"),
+        h(
+          "p",
+          { className: "town-loading-card__text" },
+          h("span", { className: "login-spinner", "aria-hidden": true }),
+          " กำลังเตรียมหมู่บ้านและแปลงฟาร์ม...",
+        ),
+      ),
+    ),
     h(
       "div",
       { className: "town-hud-top" },

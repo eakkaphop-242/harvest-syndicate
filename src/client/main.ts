@@ -35,6 +35,8 @@ let hudCharacter: CharacterHudSnapshot | null = null;
 let hudWorld: WorldClockSnapshot | null = null;
 let hudZone = "";
 let hudToast: TownHudToast | null = null;
+let hudWorldReady = false;
+let worldReadyFallbackTimer: number | undefined;
 let toastTimer: number | undefined;
 const authChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("hs_auth") : undefined;
 
@@ -49,6 +51,7 @@ function renderConnectedHud(name: string, appearance: CharacterAppearance) {
     world: hudWorld,
     selectedSlot: selectedHotbarSlot,
     toast: hudToast,
+    worldReady: hudWorldReady,
   });
 }
 
@@ -269,6 +272,14 @@ async function connectToTown(name: string, appearance: CharacterAppearance) {
     });
     hudZone = "";
     hudToast = null;
+    hudWorldReady = false;
+    if (worldReadyFallbackTimer !== undefined) window.clearTimeout(worldReadyFallbackTimer);
+    worldReadyFallbackTimer = window.setTimeout(() => {
+      if (activeRoom === room && currentState.kind === "connected" && !hudWorldReady) {
+        hudWorldReady = true;
+        renderConnectedHud(name, appearance);
+      }
+    }, 6_000);
     enterTownScene(room, name, appearance);
     renderScreen({
       kind: "connected",
@@ -279,6 +290,7 @@ async function connectToTown(name: string, appearance: CharacterAppearance) {
       world: hudWorld,
       selectedSlot: selectedHotbarSlot,
       toast: null,
+      worldReady: false,
     });
     void refreshHudSnapshots(name, appearance);
   } catch (error) {
@@ -294,9 +306,53 @@ const game = new Phaser.Game({
   parent: "game",
   width: 960,
   height: 540,
+  backgroundColor: "#6a9453",
   scale: { mode: Phaser.Scale.RESIZE },
   pixelArt: true,
+  render: {
+    pixelArt: true,
+    antialias: false,
+    roundPixels: true,
+    preserveDrawingBuffer: true,
+    powerPreference: "high-performance",
+  },
   scene: [LoginScene, TownScene],
+});
+
+let lastTownSession: { room: NonNullable<typeof activeRoom>; name: string; appearance: CharacterAppearance } | null = null;
+
+function resumeCanvasRendering() {
+  game.loop.wake();
+  game.scale.refresh();
+  if (game.scene.isActive(TownScene.KEY)) {
+    const town = game.scene.getScene(TownScene.KEY) as TownScene | undefined;
+    town?.handleVisibilityResume();
+  }
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) {
+    resumeCanvasRendering();
+  }
+});
+window.addEventListener("focus", () => {
+  resumeCanvasRendering();
+});
+
+game.events.once(Phaser.Core.Events.READY, () => {
+  const canvas = game.canvas;
+  if (!canvas) return;
+  canvas.addEventListener("webglcontextlost", (event) => {
+    event.preventDefault();
+  });
+  canvas.addEventListener("webglcontextrestored", () => {
+    game.scale.refresh();
+    if (lastTownSession && activeRoom === lastTownSession.room && currentState.kind === "connected") {
+      enterTownScene(lastTownSession.room, lastTownSession.name, lastTownSession.appearance);
+    } else if (game.scene.isActive("LoginScene")) {
+      game.scene.start("LoginScene");
+    }
+  });
 });
 
 function enterTownScene(
@@ -304,6 +360,7 @@ function enterTownScene(
   name: string,
   appearance: CharacterAppearance,
 ) {
+  lastTownSession = { room, name, appearance };
   if (game.scene.isActive("LoginScene")) {
     game.scene.stop("LoginScene");
   }
@@ -324,6 +381,16 @@ function enterTownScene(
         renderConnectedHud(name, appearance);
       }
     },
+    onReady: () => {
+      if (activeRoom === room && currentState.kind === "connected" && !hudWorldReady) {
+        if (worldReadyFallbackTimer !== undefined) {
+          window.clearTimeout(worldReadyFallbackTimer);
+          worldReadyFallbackTimer = undefined;
+        }
+        hudWorldReady = true;
+        renderConnectedHud(name, appearance);
+      }
+    },
     onAck: (ack: Ack) => {
       if (activeRoom !== room || currentState.kind !== "connected") return;
       const toast = formatAckToast(ack);
@@ -336,6 +403,11 @@ function enterTownScene(
 }
 
 function returnToLoginScene() {
+  lastTownSession = null;
+  if (worldReadyFallbackTimer !== undefined) {
+    window.clearTimeout(worldReadyFallbackTimer);
+    worldReadyFallbackTimer = undefined;
+  }
   if (game.scene.isActive(TownScene.KEY)) {
     game.scene.stop(TownScene.KEY);
   }

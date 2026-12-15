@@ -21,6 +21,7 @@ export type LoginState =
       world?: WorldClockSnapshot | null;
       selectedSlot?: number;
       toast?: TownHudToast | null;
+      worldReady?: boolean;
     }
   | {
       kind: "connection-error";
@@ -87,6 +88,24 @@ export function LoginScreen({
       "ออกจากระบบ",
     );
 
+  if (state.kind === "checking") {
+    return h(
+      "div",
+      { className: "town-loading-curtain", role: "status", "aria-live": "polite" },
+      h(
+        "div",
+        { className: "town-loading-card" },
+        h("span", { className: "wood-plaque town-loading-card__plaque" }, "Harvest Syndicate"),
+        h(
+          "p",
+          { className: "town-loading-card__text" },
+          h("span", { className: "login-spinner", "aria-hidden": true }),
+          ` ${state.label ?? "กำลังตรวจสอบบัญชี..."}`,
+        ),
+      ),
+    );
+  }
+
   let title = "กลับสู่หมู่บ้าน";
   let intro = "เข้าสู่ระบบเพื่อกลับไปยังบ้านและเรื่องราวของคุณ";
   let content: ComponentChildren = [
@@ -114,7 +133,7 @@ export function LoginScreen({
         )
       : null,
   ];
-  let statusText = state.kind === "checking" ? (state.label ?? "กำลังตรวจสอบบัญชี...") : "";
+  let statusText = "";
 
   if (state.kind === "session-error") {
     title = "ประตูหมู่บ้านติดขัด";
@@ -144,6 +163,7 @@ export function LoginScreen({
       world: state.world ?? null,
       selectedSlot: state.selectedSlot ?? 0,
       toast: state.toast ?? null,
+      worldReady: state.worldReady ?? true,
       onSelectSlot: (slot) => onSelectHotbarSlot?.(slot),
       onLogout,
     });
@@ -185,10 +205,10 @@ export function LoginScreen({
           role: statusIsError ? "alert" : "status",
           "aria-live": "polite",
         },
-        state.kind === "checking" || state.kind === "connecting"
+        state.kind === "connecting"
           ? h("span", { className: "login-spinner", "aria-hidden": true })
           : null,
-        state.kind === "checking" || state.kind === "connecting" ? " " : null,
+        state.kind === "connecting" ? " " : null,
         statusText,
       )
     : null;

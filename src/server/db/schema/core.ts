@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { pgTable, serial, text, integer, bigint, doublePrecision, timestamp, jsonb, index, uniqueIndex, check } from "drizzle-orm/pg-core";
+import { DEFAULT_CHARACTER_APPEARANCE, type CharacterAppearance } from "../../../shared/protocol.js";
 
 /** คอลัมน์เวลาใช้ timestamptz เสมอ (มติ docs/tech/19 ข้อ 0.8) */
 export const tstz = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
@@ -7,6 +8,7 @@ export const tstz = (name: string) => timestamp(name, { withTimezone: true, mode
 export const players = pgTable("players", {
   id: serial("id").primaryKey(),
   name: text("name").notNull().unique(),
+  appearance: jsonb("appearance").$type<CharacterAppearance>().notNull().default(sql.raw(`'${JSON.stringify(DEFAULT_CHARACTER_APPEARANCE)}'::jsonb`)),
   /** เงินสด — แก้ได้ทางเดียวคือ `changeCash()` (db/ledger.ts) ซึ่งเขียนแถว ledger ใน Tx เดียวกัน */
   cash: bigint("cash", { mode: "number" }).notNull().default(0),
   /** กันโดนขโมยถึงเวลานี้ (D2/D3) — ระยะเวลายังไม่เคาะ ใส่แค่โครง */
@@ -16,7 +18,26 @@ export const players = pgTable("players", {
   stamina: doublePrecision("stamina"),
   staminaAt: tstz("stamina_at"),
   createdAt: tstz("created_at").notNull().defaultNow(),
-}, (t) => [check("players_cash_nonneg", sql`${t.cash} >= 0`)]);
+}, (t) => [
+  check("players_cash_nonneg", sql`${t.cash} >= 0`),
+  check("players_appearance_valid", sql`
+    jsonb_typeof(${t.appearance}) = 'object'
+    AND ${t.appearance} ?& ARRAY['gender', 'skinTone', 'eyeColor', 'hairStyle', 'hairColor', 'headwear', 'glasses', 'topStyle', 'topColor', 'bottomStyle', 'bottomColor', 'shoeStyle', 'shoeColor']
+    AND ${t.appearance}->>'gender' IN ('male', 'female', 'unspecified')
+    AND ${t.appearance}->>'skinTone' IN ('porcelain', 'fair', 'warm', 'tan', 'brown', 'deep')
+    AND ${t.appearance}->>'eyeColor' IN ('brown', 'hazel', 'green', 'blue', 'gray', 'violet')
+    AND ${t.appearance}->>'hairStyle' IN ('short', 'bob', 'long', 'curly', 'ponytail', 'braid')
+    AND ${t.appearance}->>'hairColor' IN ('black', 'darkBrown', 'brown', 'auburn', 'blonde', 'silver', 'blue', 'pink')
+    AND ${t.appearance}->>'headwear' IN ('none', 'strawHat', 'beret', 'bonnet', 'beanie', 'flowerCrown')
+    AND ${t.appearance}->>'glasses' IN ('none', 'round', 'square', 'thin')
+    AND ${t.appearance}->>'topStyle' IN ('workShirt', 'blouse', 'tunic', 'overalls', 'vest', 'sweater')
+    AND ${t.appearance}->>'topColor' IN ('cream', 'brown', 'red', 'orange', 'yellow', 'green', 'blue', 'purple', 'rose')
+    AND ${t.appearance}->>'bottomStyle' IN ('trousers', 'shorts', 'skirt')
+    AND ${t.appearance}->>'bottomColor' IN ('cream', 'brown', 'red', 'orange', 'yellow', 'green', 'blue', 'purple', 'rose')
+    AND ${t.appearance}->>'shoeStyle' IN ('boots', 'shoes', 'sandals', 'sneakers')
+    AND ${t.appearance}->>'shoeColor' IN ('brown', 'black', 'cream', 'red', 'green', 'blue')
+  `),
+]);
 
 /**
  * ทุกการเข้า-ออกของเงินต้องมีแถวที่นี่ (ตรวจย้อน/จับเงินงอก/ดูเงินเฟ้อ)

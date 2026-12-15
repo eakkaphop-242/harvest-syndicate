@@ -8,9 +8,15 @@ import { calendar } from "../world/clock.js";
 import { createAccounts, type Accounts } from "./service.js";
 import { grantStarterKit, type StarterDeps } from "./starter.js";
 
-/** ห้องเกมลงทะเบียนตัวเตะผู้เล่นไว้ที่นี่ (ลบตัวละครระหว่างออนไลน์ → ตัดออกจากห้อง) */
+/** ห้องเกมลงทะเบียนตัวเตะผู้เล่นไว้ที่นี่ (ลบตัวละคร / ล็อกอินซ้อน / ออกจากระบบ → ตัดออกจากห้อง) */
 let kickHook: ((playerId: number) => void) | null = null;
 export const onCharacterDeleted = (fn: (playerId: number) => void) => void (kickHook = fn);
+
+let sessionReplacedHook: ((playerId: number) => void) | null = null;
+export const onSessionReplaced = (fn: (playerId: number) => void) => void (sessionReplacedHook = fn);
+
+let sessionRevokedHook: ((playerId: number) => void) | null = null;
+export const onSessionRevoked = (fn: (playerId: number) => void) => void (sessionRevokedHook = fn);
 
 /** ห้องเกมอ่านกระดานย่านใหม่เมื่อมีตัวละครเกิด/ถูกลบ */
 let rosterHook: (() => void) | null = null;
@@ -43,6 +49,8 @@ export function getAccounts(): Accounts {
       if (r.plot == null) log.warn("แปลงในแมปเริ่มต้นเต็ม — ตัวละครใหม่ยังไม่มีแปลง", { playerId, zone: getMovement().startZone });
     },
     onCharacterDeleted: (id) => kickHook?.(id),
+    onSessionReplaced: (id) => sessionReplacedHook?.(id),
+    onSessionRevoked: (id) => sessionRevokedHook?.(id),
     onRosterChanged: () => rosterHook?.(),
   }));
 }

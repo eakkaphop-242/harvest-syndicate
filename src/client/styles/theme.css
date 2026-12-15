@@ -1,0 +1,49 @@
+@font-face {
+  font-family: Sarabun;
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/Sarabun-Regular.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: Sarabun;
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/Sarabun-Medium.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: Sarabun;
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/Sarabun-Bold.ttf") format("truetype");
+}
+
+:root {
+  color-scheme: light;
+  --font-ui: "Sarabun", "Thonburi", "Noto Sans Thai", system-ui, sans-serif;
+  font-family: var(--font-ui);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  /* Official UI palette from docs/05-art-controls-ui-spec.md §3.1 */
+  --paper: #f5eedb;
+  --paper-deep: #eadcc0;
+  --paper-edge: #c9b08a;
+  --birch: #d7ccc8;
+  --wood-cedar: #8d6e63;
+  --wood-board: #845d40;
+  --wood-plank: #a47952;
+  --wood: #744e32;
+  --wood-deep: #5d4037;
+  --wood-light: #b88b5a;
+  --ink: #3e2723;
+  --ink-soft: #5f4335;
+  --ivory: #fffdf7;
+  --leaf: #4caf50;
+  --leaf-deep: #2e7d32;
+  --harvest: #e5a839;
+  --sky: #b7e0e9;
+}

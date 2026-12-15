@@ -18,7 +18,7 @@ Always apply **`หมวด D: Art/UX`**, **`help wanted`**, AND **exactly one*
 Every `[Art]` issue body MUST include all 6 sections below:
 
 1. **ชิ้นงาน & โฟลเดอร์ปลายทาง** — ชื่อชิ้นงาน, ใช้ในแมพ/ฟีเจอร์ไหน, ไฟล์ปลายทางใน `public/game/sprites/...` หรือ `public/game/tiles/...`
-2. **สเปกภาพ (ขนาด / เฟรม / แถว)** — ตารางระบุ `frameWidth × frameHeight`, จำนวนเฟรม (เช่น 4 ฤดู หรือ 4 ทิศ), มุมกล้อง `3/4 top-down` (ไม่ใช่ isometric), ขอบ 1px hard-edge, binary alpha (ไม่มี anti-aliasing)
+2. **สเปกภาพ (ขนาด / เฟรม / แถว) — ยึดสัดส่วนตาม `docs/references/23-world-scale-bible.md`** — ตารางระบุ `frameWidth × frameHeight` ที่สอดคล้องกับตัวละคร `32×64 px` (เช่น เสาไฟต้อง `32×96 px`, ประตูบ้านสูง `48–56 px`, ม้านั่ง `64×32 px`), จำนวนเฟรม (เช่น 4 ฤดู หรือ 4 ทิศ), มุมกล้อง `3/4 top-down` (ไม่ใช่ isometric), ขอบ 1px hard-edge, binary alpha (ไม่มี anti-aliasing)
 3. **ภาพแม่แบบ (Anchor)** — ลิงก์ตรงไปยังไฟล์จริงใน repo บน `main` (เช่น `public/game/sprites/buildings/food-stall.png`) เพื่อให้แนบเข้า Gemini คุมโทนสี/มุมกล้อง/ความหนาเส้นให้ตรงชุดเดิม
 4. **Prompt พร้อมก๊อป (Gemini)** — โค้ดบล็อกแยกต่อชิ้นงาน:
    - ใช้คีย์เวิร์ดหลักจาก `docs/references/22-ai-art-prompt-guide.md`: `hi-bit pixel art, 3/4 top-down 2D RPG view, cozy farming sim, crisp pixels, no anti-aliasing, limited retro color palette, dark pixel outlines`

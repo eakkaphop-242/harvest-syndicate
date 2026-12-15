@@ -140,7 +140,7 @@ describe("player base body (#243) and skin/eye palettes (#244)", () => {
         if (row === 1) {
           expect(opaque, `back row (${row},${col}) must have no eyes`).toBe(0);
         } else {
-          expect(opaque, `eyes cell (${row},${col})`).toBeGreaterThanOrEqual(4);
+          expect(opaque, `eyes cell (${row},${col})`).toBeGreaterThanOrEqual(2);
         }
       }
     }

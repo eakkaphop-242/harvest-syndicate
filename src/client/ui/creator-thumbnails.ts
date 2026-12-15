@@ -33,6 +33,8 @@ export const CREATOR_THUMBNAILS: {
 } = {
   hairStyle: {
     short: { row: 0, col: 0 },
+    sidePart: { row: 9, col: 1 },
+    spiky: { row: 9, col: 2 },
     bob: { row: 0, col: 1 },
     long: { row: 0, col: 2 },
     curly: { row: 1, col: 0 },

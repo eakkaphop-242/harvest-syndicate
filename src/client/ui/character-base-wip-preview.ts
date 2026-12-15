@@ -5,8 +5,13 @@ import {
   BOTTOM_LAYER_URLS,
   CLOTHING_COLOR_LUTS,
   EYE_COLOR_LUTS,
+  GLASSES_LAYER_URLS,
+  HAIR_COLOR_LUTS,
+  HAIR_LAYER_URLS,
+  HEADWEAR_LAYER_URLS,
   MASTER_EYE_RAMP,
   MASTER_FABRIC_RAMP,
+  MASTER_HAIR_RAMP,
   MASTER_SHOE_RAMP,
   MASTER_SKIN_RAMP,
   PLAYER_BASE_BODY_URL,
@@ -31,6 +36,19 @@ export function getGarmentLayerUrls(appearance: CharacterAppearance): [string, s
     BOTTOM_LAYER_URLS[appearance.bottomStyle],
     TOP_LAYER_URLS[appearance.topStyle],
   ];
+}
+
+/** Optional head accessory URLs in draw order: glasses → headwear (null when "none"). */
+export function getAccessoryLayerUrls(appearance: CharacterAppearance): {
+  hairUrl: string;
+  glassesUrl: string | null;
+  headwearUrl: string | null;
+} {
+  return {
+    hairUrl: HAIR_LAYER_URLS[appearance.hairStyle],
+    glassesUrl: appearance.glasses === "none" ? null : GLASSES_LAYER_URLS[appearance.glasses],
+    headwearUrl: appearance.headwear === "none" ? null : HEADWEAR_LAYER_URLS[appearance.headwear],
+  };
 }
 
 const imageCache = new Map<string, Promise<HTMLImageElement>>();
@@ -84,14 +102,28 @@ export function CharacterBaseWipPreview({
 
   const skinTone = appearance.skinTone;
   const eyeColor = appearance.eyeColor;
-  const { topStyle, topColor, bottomStyle, bottomColor, shoeStyle, shoeColor } = appearance;
+  const {
+    topStyle,
+    topColor,
+    bottomStyle,
+    bottomColor,
+    shoeStyle,
+    shoeColor,
+    hairStyle,
+    hairColor,
+    glasses,
+    headwear,
+  } = appearance;
 
   useEffect(() => {
     let cancelled = false;
-    const urls = [PLAYER_BASE_BODY_URL, PLAYER_EYES_URL, ...getGarmentLayerUrls(appearance)];
+    const { hairUrl, glassesUrl, headwearUrl } = getAccessoryLayerUrls(appearance);
+    const urls = [PLAYER_BASE_BODY_URL, PLAYER_EYES_URL, ...getGarmentLayerUrls(appearance), hairUrl];
+    if (glassesUrl) urls.push(glassesUrl);
+    if (headwearUrl) urls.push(headwearUrl);
 
     Promise.all(urls.map(loadSprite))
-      .then(([bodyImg, eyesImg, shoeImg, bottomImg, topImg]) => {
+      .then((imgs) => {
         if (cancelled) return;
         const canvas = canvasRef.current;
         if (!canvas) return;
@@ -100,6 +132,7 @@ export function CharacterBaseWipPreview({
         ctx.imageSmoothingEnabled = false;
         ctx.clearRect(0, 0, CELL_SIZE, CELL_SIZE);
 
+        const [bodyImg, eyesImg, shoeImg, bottomImg, topImg, hairImg, ...accImgs] = imgs;
         const sx = frame * CELL_SIZE;
         const sy = direction * CELL_SIZE;
 
@@ -110,10 +143,17 @@ export function CharacterBaseWipPreview({
         drawPaletteSwappedFrame(ctx, eyesImg!, sx, sy, MASTER_EYE_RAMP, EYE_COLOR_LUTS[eyeColor]);
 
         // 3) Garments (#247/#248): shoes → bottoms → tops, each palette-swapped from its master ramp.
-        //    Tops already contain their own sleeves / bare-forearm cutouts, so arms-front is not redrawn.
         drawPaletteSwappedFrame(ctx, shoeImg!, sx, sy, MASTER_SHOE_RAMP, SHOE_COLOR_LUTS[shoeColor]);
         drawPaletteSwappedFrame(ctx, bottomImg!, sx, sy, MASTER_FABRIC_RAMP, CLOTHING_COLOR_LUTS[bottomColor]);
         drawPaletteSwappedFrame(ctx, topImg!, sx, sy, MASTER_FABRIC_RAMP, CLOTHING_COLOR_LUTS[topColor]);
+
+        // 4) Hair (#246) palette-swapped to selected hairColor
+        drawPaletteSwappedFrame(ctx, hairImg!, sx, sy, MASTER_HAIR_RAMP, HAIR_COLOR_LUTS[hairColor]);
+
+        // 5) Optional glasses & headwear (#245) drawn directly in fixed natural colors
+        for (const accImg of accImgs) {
+          ctx.drawImage(accImg, sx, sy, CELL_SIZE, CELL_SIZE, 0, 0, CELL_SIZE, CELL_SIZE);
+        }
         setFailed(false);
       })
       .catch(() => {
@@ -123,7 +163,22 @@ export function CharacterBaseWipPreview({
     return () => {
       cancelled = true;
     };
-  }, [direction, frame, skinTone, eyeColor, topStyle, topColor, bottomStyle, bottomColor, shoeStyle, shoeColor]);
+  }, [
+    direction,
+    frame,
+    skinTone,
+    eyeColor,
+    topStyle,
+    topColor,
+    bottomStyle,
+    bottomColor,
+    shoeStyle,
+    shoeColor,
+    hairStyle,
+    hairColor,
+    glasses,
+    headwear,
+  ]);
 
   if (failed) {
     return h("p", { className: "character-base-preview__missing" }, "ไม่สามารถโหลดภาพตัวละครได้");

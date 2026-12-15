@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "sheet": {
+    "width": 384,
+    "height": 256,
+    "columns": 6,
+    "rows": 4,
+    "cellWidth": 64,
+    "cellHeight": 64
+  },
+  "directions": [
+    "down",
+    "up",
+    "left",
+    "right"
+  ],
+  "frames": [
+    "idleA",
+    "idleB",
+    "walk1",
+    "walk2",
+    "walk3",
+    "walk4"
+  ],
+  "masterHairRamp": [
+    "#C6C4BC",
+    "#9D9A90",
+    "#737067",
+    "#43403A"
+  ],
+  "hairColors": {
+    "black": [
+      "#554243",
+      "#332927",
+      "#211B18",
+      "#120C0B"
+    ],
+    "darkBrown": [
+      "#835D4C",
+      "#5D3B31",
+      "#442820",
+      "#2E1814"
+    ],
+    "brown": [
+      "#C78659",
+      "#925D37",
+      "#6D3F22",
+      "#432113"
+    ],
+    "auburn": [
+      "#D96A48",
+      "#A53720",
+      "#7E2311",
+      "#480E0A"
+    ],
+    "blonde": [
+      "#F3D77B",
+      "#E3BD55",
+      "#C29530",
+      "#6E4617"
+    ],
+    "silver": [
+      "#D6D5DB",
+      "#BBBBC2",
+      "#97959F",
+      "#564E60"
+    ],
+    "blue": [
+      "#73A4D6",
+      "#4E81BC",
+      "#335990",
+      "#182345"
+    ],
+    "pink": [
+      "#F69EBE",
+      "#E67B9F",
+      "#BE4A73",
+      "#5F1434"
+    ]
+  }
+}

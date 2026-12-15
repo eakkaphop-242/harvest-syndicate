@@ -2,6 +2,10 @@ import type {
   BottomStyle,
   ClothingColor,
   EyeColor,
+  Glasses,
+  HairColor,
+  HairStyle,
+  Headwear,
   ShoeColor,
   ShoeStyle,
   SkinTone,
@@ -71,6 +75,45 @@ export const SHOE_LAYER_URLS: Record<ShoeStyle, string> = {
   shoes: `${CLOTHING_BASE}/shoes/shoes.png`,
   sandals: `${CLOTHING_BASE}/shoes/sandals.png`,
   sneakers: `${CLOTHING_BASE}/shoes/sneakers.png`,
+};
+
+/** 24-frame (6×4) master hair (#246) & accessory layers (#245). */
+export const HAIR_LAYER_URLS: Record<HairStyle, string> = {
+  short: `${CLOTHING_BASE}/hair/short.png`,
+  bob: `${CLOTHING_BASE}/hair/bob.png`,
+  long: `${CLOTHING_BASE}/hair/long.png`,
+  curly: `${CLOTHING_BASE}/hair/curly.png`,
+  ponytail: `${CLOTHING_BASE}/hair/ponytail.png`,
+  braid: `${CLOTHING_BASE}/hair/braid.png`,
+};
+
+export const HEADWEAR_LAYER_URLS: Record<Exclude<Headwear, "none">, string> = {
+  strawHat: `${CLOTHING_BASE}/headwear/strawHat.png`,
+  beret: `${CLOTHING_BASE}/headwear/beret.png`,
+  bonnet: `${CLOTHING_BASE}/headwear/bonnet.png`,
+  beanie: `${CLOTHING_BASE}/headwear/beanie.png`,
+  flowerCrown: `${CLOTHING_BASE}/headwear/flowerCrown.png`,
+};
+
+export const GLASSES_LAYER_URLS: Record<Exclude<Glasses, "none">, string> = {
+  round: `${CLOTHING_BASE}/glasses/round.png`,
+  square: `${CLOTHING_BASE}/glasses/square.png`,
+  thin: `${CLOTHING_BASE}/glasses/thin.png`,
+};
+
+/** Neutral 4-shade taupe hair ramp baked into every hair/*.png (#246). */
+export const MASTER_HAIR_RAMP: Ramp4 = ["#C6C4BC", "#9D9A90", "#737067", "#43403A"];
+
+/** Eight hair color LUTs sampled from #246 hair-color palette reference. */
+export const HAIR_COLOR_LUTS: Record<HairColor, Ramp4> = {
+  black: ["#554243", "#332927", "#211B18", "#120C0B"],
+  darkBrown: ["#835D4C", "#5D3B31", "#442820", "#2E1814"],
+  brown: ["#C78659", "#925D37", "#6D3F22", "#432113"],
+  auburn: ["#D96A48", "#A53720", "#7E2311", "#480E0A"],
+  blonde: ["#F3D77B", "#E3BD55", "#C29530", "#6E4617"],
+  silver: ["#D6D5DB", "#BBBBC2", "#97959F", "#564E60"],
+  blue: ["#73A4D6", "#4E81BC", "#335990", "#182345"],
+  pink: ["#F69EBE", "#E67B9F", "#BE4A73", "#5F1434"],
 };
 
 /** Neutral 4-shade fabric ramp baked into every top/bottom layer (#247). */

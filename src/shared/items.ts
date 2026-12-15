@@ -1,9 +1,8 @@
 import { BALANCE } from "./balance-config.js";
 
 /**
- * แคตตาล็อกไอเทม (ชั่วคราว) — ชื่อพืชจริงรอทีมโหวต #49 จึงใช้ id ตามฤดู + ช่อง ไปก่อน
- * รูปแบบ: `crop.<season>.<slot>` (ผลผลิต) · `seed.<season>.<slot>` (เมล็ด)
- * เมื่อชื่อเคาะ: เพิ่ม alias ชื่อจริง → ช่อง ที่นี่ที่เดียว
+ * รูปแบบไอเท็มพืชใช้ id คงที่ `crop.<season>.<slot>` (ผลผลิต) · `seed.<season>.<slot>` (เมล็ด)
+ * ชื่อและ metadata ของ roster ที่อนุมัติแล้วอยู่ใน `crops.ts`; ราคา/เวลาอยู่ใน BALANCE.
  */
 export type Season = "spring" | "summer" | "autumn" | "winter";
 export type CropSlot = keyof typeof BALANCE.crops.slots;

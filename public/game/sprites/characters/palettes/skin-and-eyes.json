@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "sheet": {
+    "width": 384,
+    "height": 256,
+    "columns": 6,
+    "rows": 4,
+    "cellWidth": 64,
+    "cellHeight": 64
+  },
+  "directions": [
+    "down",
+    "up",
+    "left",
+    "right"
+  ],
+  "frames": [
+    "idleA",
+    "idleB",
+    "walk1",
+    "walk2",
+    "walk3",
+    "walk4"
+  ],
+  "masterSkinRamp": [
+    "#FBC89F",
+    "#F3B282",
+    "#D98E67",
+    "#6B2B33"
+  ],
+  "skinTones": {
+    "porcelain": [
+      "#FFF0DC",
+      "#FBEAD1",
+      "#E2BBAA",
+      "#9C5760"
+    ],
+    "fair": [
+      "#FCE0C8",
+      "#F7C9AA",
+      "#DF9D80",
+      "#9E4C52"
+    ],
+    "warm": [
+      "#FBC89F",
+      "#F3B282",
+      "#D98E67",
+      "#6B2B33"
+    ],
+    "tan": [
+      "#EBB47A",
+      "#DC9C5E",
+      "#BC7647",
+      "#73372D"
+    ],
+    "brown": [
+      "#D08658",
+      "#B26842",
+      "#8E4A32",
+      "#592226"
+    ],
+    "deep": [
+      "#9E5740",
+      "#7B412F",
+      "#5D2D23",
+      "#361A19"
+    ]
+  },
+  "masterEyeRamp": [
+    "#8B4B32",
+    "#4E2911"
+  ],
+  "eyeColors": {
+    "brown": [
+      "#8B4B32",
+      "#4E2911"
+    ],
+    "hazel": [
+      "#9E8734",
+      "#5F491A"
+    ],
+    "green": [
+      "#3E9A46",
+      "#1D5220"
+    ],
+    "blue": [
+      "#3E80DC",
+      "#1F4484"
+    ],
+    "gray": [
+      "#8E95A0",
+      "#555A66"
+    ],
+    "violet": [
+      "#9154B8",
+      "#4B225E"
+    ]
+  }
+}

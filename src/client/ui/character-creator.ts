@@ -68,6 +68,8 @@ const eyeOptions: Choice<CharacterAppearance["eyeColor"]>[] = [
 
 const hairStyleOptions: Choice<CharacterAppearance["hairStyle"]>[] = [
   { value: "short", label: "สั้น" },
+  { value: "sidePart", label: "แสกข้าง" },
+  { value: "spiky", label: "ผมตั้ง" },
   { value: "bob", label: "บ๊อบ" },
   { value: "long", label: "ยาว" },
   { value: "curly", label: "หยิก" },
@@ -346,7 +348,7 @@ export function CharacterCreator({
           h(
             "p",
             { className: "character-creator__art-status" },
-            "Base body 4×6 (#243) + 6 สีผิว × 6 สีตา (#244) + ผม 6 × 8 สี (#246) + หมวก 5 · แว่น 3 (#245) + เสื้อผ้า/รองเท้าครบทุกหมวด (#247/#248)",
+            "Base body 4×6 (#243) + 6 สีผิว × 6 สีตา (#244) + ผม 8 × 8 สี (#246) + หมวก 5 · แว่น 3 (#245) + เสื้อผ้า/รองเท้าครบทุกหมวด (#247/#248)",
           ),
           h(
             "button",

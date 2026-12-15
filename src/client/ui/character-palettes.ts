@@ -80,6 +80,8 @@ export const SHOE_LAYER_URLS: Record<ShoeStyle, string> = {
 /** 24-frame (6×4) master hair (#246) & accessory layers (#245). */
 export const HAIR_LAYER_URLS: Record<HairStyle, string> = {
   short: `${CLOTHING_BASE}/hair/short.png`,
+  sidePart: `${CLOTHING_BASE}/hair/sidePart.png`,
+  spiky: `${CLOTHING_BASE}/hair/spiky.png`,
   bob: `${CLOTHING_BASE}/hair/bob.png`,
   long: `${CLOTHING_BASE}/hair/long.png`,
   curly: `${CLOTHING_BASE}/hair/curly.png`,

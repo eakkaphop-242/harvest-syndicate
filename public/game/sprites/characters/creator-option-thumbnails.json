@@ -33,11 +33,11 @@
     { "row": 8, "col": 0, "slot": "shoeStyle", "key": "boots" },
     { "row": 8, "col": 1, "slot": "shoeStyle", "key": "shoes" },
     { "row": 8, "col": 2, "slot": "shoeStyle", "key": "sandals" },
-    { "row": 9, "col": 0, "slot": "shoeStyle", "key": "sneakers" }
+    { "row": 9, "col": 0, "slot": "shoeStyle", "key": "sneakers" },
+    { "row": 9, "col": 1, "slot": "hairStyle", "key": "sidePart" },
+    { "row": 9, "col": 2, "slot": "hairStyle", "key": "spiky" }
   ],
   "blankCells": [
-    { "row": 3, "col": 2 },
-    { "row": 9, "col": 1 },
-    { "row": 9, "col": 2 }
+    { "row": 3, "col": 2 }
   ]
 }

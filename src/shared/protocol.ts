@@ -98,7 +98,7 @@ export type SkinTone = z.infer<typeof SkinTone>;
 export const EyeColor = z.enum(["brown", "hazel", "green", "blue", "gray", "violet"]);
 export type EyeColor = z.infer<typeof EyeColor>;
 
-export const HairStyle = z.enum(["short", "bob", "long", "curly", "ponytail", "braid"]);
+export const HairStyle = z.enum(["short", "sidePart", "spiky", "bob", "long", "curly", "ponytail", "braid"]);
 export type HairStyle = z.infer<typeof HairStyle>;
 
 export const HairColor = z.enum(["black", "darkBrown", "brown", "auburn", "blonde", "silver", "blue", "pink"]);

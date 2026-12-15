@@ -26,7 +26,7 @@ export const players = pgTable("players", {
     AND ${t.appearance}->>'gender' IN ('male', 'female', 'unspecified')
     AND ${t.appearance}->>'skinTone' IN ('porcelain', 'fair', 'warm', 'tan', 'brown', 'deep')
     AND ${t.appearance}->>'eyeColor' IN ('brown', 'hazel', 'green', 'blue', 'gray', 'violet')
-    AND ${t.appearance}->>'hairStyle' IN ('short', 'bob', 'long', 'curly', 'ponytail', 'braid')
+    AND ${t.appearance}->>'hairStyle' IN ('short', 'sidePart', 'spiky', 'bob', 'long', 'curly', 'ponytail', 'braid')
     AND ${t.appearance}->>'hairColor' IN ('black', 'darkBrown', 'brown', 'auburn', 'blonde', 'silver', 'blue', 'pink')
     AND ${t.appearance}->>'headwear' IN ('none', 'strawHat', 'beret', 'bonnet', 'beanie', 'flowerCrown')
     AND ${t.appearance}->>'glasses' IN ('none', 'round', 'square', 'thin')

@@ -47,7 +47,7 @@ describe("creator option thumbnails (#249)", () => {
       }
     }
 
-    expect(total).toBe(27);
+    expect(total).toBe(29);
     expect(getThumbnailCoord("headwear", "none")).toBeNull();
     expect(getThumbnailCoord("glasses", "none")).toBeNull();
   });
@@ -68,8 +68,8 @@ describe("creator option thumbnails (#249)", () => {
     expect(manifest.height).toBe(480);
     expect(manifest.cellWidth).toBe(CREATOR_THUMBNAIL_CELL_WIDTH);
     expect(manifest.cellHeight).toBe(CREATOR_THUMBNAIL_CELL_HEIGHT);
-    expect(manifest.cells).toHaveLength(27);
-    expect(manifest.blankCells).toHaveLength(3);
+    expect(manifest.cells).toHaveLength(29);
+    expect(manifest.blankCells).toHaveLength(1);
 
     for (const cell of manifest.cells) {
       expect(getThumbnailCoord(cell.slot, cell.key)).toEqual({ row: cell.row, col: cell.col });

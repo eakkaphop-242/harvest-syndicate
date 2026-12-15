@@ -1,9 +1,8 @@
 import { h } from "preact";
-import { useEffect } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { formatZoneLabel } from "../scenes/town-scene.js";
 import {
   describeItem,
-  formatWorldClock,
   type CharacterHudSnapshot,
   type WorldClockSnapshot,
 } from "../game/game-hud-model.js";
@@ -25,6 +24,38 @@ type TownHudProps = {
 
 const HOTBAR_SLOTS = 10;
 
+const SEASON_TH: Record<string, string> = {
+  spring: "ใบไม้ผลิ",
+  summer: "ฤดูร้อน",
+  fall: "ใบไม้ร่วง",
+  winter: "ฤดูหนาว",
+};
+
+const WEATHER_TH: Record<string, string> = {
+  sunny: "แดดออก",
+  rain: "ฝนตก",
+  storm: "พายุ",
+  snow: "หิมะตก",
+};
+
+type MapZoneNode = {
+  id: string;
+  label: string;
+  sub: string;
+  col: number;
+  row: number;
+};
+
+// Matches public/game/maps/town.world spatial topology
+const WORLD_MAP_NODES: MapZoneNode[] = [
+  { id: "mountain", label: "ภูเขา", sub: "เหมือง · บ่อน้ำพุร้อน", col: 2, row: 1 },
+  { id: "town-civic", label: "ย่านศาลากลาง", sub: "ศาลากลาง · สถานีตำรวจ", col: 2, row: 2 },
+  { id: "town-plaza", label: "จัตุรัสกลางเมือง", sub: "ร้านเมล็ด · ช่างไม้ · ร้านค้า", col: 2, row: 3 },
+  { id: "farm-lane-1", label: "ซอยฟาร์ม 1", sub: "บ้านและแปลงผักของคุณ", col: 3, row: 3 },
+  { id: "beach", label: "ชายหาด", sub: "ตกปลา · เก็บเปลือกหอย", col: 1, row: 4 },
+  { id: "town-docks", label: "ท่าเรือ", sub: "เรือพาย · ส่งสินค้า", col: 2, row: 4 },
+];
+
 export function TownHud({
   name,
   zone,
@@ -36,10 +67,28 @@ export function TownHud({
   onSelectSlot,
   onLogout,
 }: TownHudProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
+  const [showControlsHint, setShowControlsHint] = useState(true);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = document.activeElement?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
+      if (e.key === "Escape") {
+        if (mapOpen) {
+          setMapOpen(false);
+        } else {
+          setMenuOpen((prev) => !prev);
+        }
+        return;
+      }
+      if (e.key === "m" || e.key === "M") {
+        setMenuOpen(false);
+        setMapOpen((prev) => !prev);
+        return;
+      }
+      if (menuOpen || mapOpen) return;
       if (e.key >= "1" && e.key <= "9") {
         onSelectSlot(Number(e.key) - 1);
       } else if (e.key === "0") {
@@ -48,7 +97,7 @@ export function TownHud({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onSelectSlot]);
+  }, [onSelectSlot, menuOpen, mapOpen]);
 
   const bySlot = new Map((character?.backpack ?? []).map((b) => [b.slot, b]));
   const selectedItem = bySlot.get(selectedSlot);
@@ -57,7 +106,15 @@ export function TownHud({
   const staminaCur = character?.stamina.current ?? 100;
   const staminaMax = Math.max(1, character?.stamina.max ?? 100);
   const staminaPct = Math.max(0, Math.min(100, Math.round((staminaCur / staminaMax) * 100)));
-  const clockText = formatWorldClock(world);
+  const staminaTone = staminaPct <= 25 ? "is-low" : staminaPct <= 50 ? "is-mid" : "is-high";
+
+  const seasonLabel = world ? (SEASON_TH[world.season] ?? world.season) : "ใบไม้ผลิ";
+  const dayLabel = world ? `วันที่ ${world.dayInSeason}` : "วันที่ 1";
+  const yearLabel = world ? `ปีที่ ${world.year}` : "ปีที่ 1";
+  const todayWeatherCode = world?.weather?.[0]?.weather ?? "sunny";
+  const weatherLabel = WEATHER_TH[todayWeatherCode] ?? todayWeatherCode;
+  const zoneLabel = formatZoneLabel(zone);
+  const cashFormatted = (character?.cash ?? 0).toLocaleString("th-TH");
 
   return h(
     "div",
@@ -82,6 +139,8 @@ export function TownHud({
         ),
       ),
     ),
+
+    // Top row: Left (Zone Location + Map Button) · Right (Stardew-style Info Box + Hamburger Menu)
     h(
       "div",
       { className: "town-hud-top" },
@@ -89,46 +148,86 @@ export function TownHud({
         "div",
         { className: "town-hud-top__left" },
         h(
-          "div",
-          { className: "wood-plaque town-hud__badge" },
-          h("span", { className: "town-hud__name" }, name),
-          h("span", { className: "town-hud__sep", "aria-hidden": true }, "·"),
-          h("span", { className: "town-hud__zone" }, formatZoneLabel(zone)),
+          "button",
+          {
+            type: "button",
+            className: "town-icon-btn town-icon-btn--map",
+            onClick: () => {
+              setMenuOpen(false);
+              setMapOpen((prev) => !prev);
+            },
+            title: "แผนที่หมู่บ้าน (M)",
+            "aria-label": "เปิดแผนที่หมู่บ้าน (M)",
+            "aria-expanded": mapOpen,
+          },
         ),
-        clockText ? h("div", { className: "town-hud__clock" }, clockText) : null,
+        h(
+          "button",
+          {
+            type: "button",
+            className: "wood-plaque town-zone-plaque",
+            onClick: () => {
+              setMenuOpen(false);
+              setMapOpen(true);
+            },
+            title: "คลิกเพื่อดูตำแหน่งบนแผนที่ (M)",
+          },
+          h("span", { className: "town-zone-plaque__pin", "aria-hidden": true }),
+          h("span", { className: "town-zone-plaque__zone" }, zoneLabel),
+          h("span", { className: "town-zone-plaque__key" }, "M"),
+        ),
       ),
+
       h(
         "div",
         { className: "town-hud-top__right" },
         h(
-          "div",
-          { className: "town-hud__stats" },
-          h("span", { className: "town-hud__cash", title: "เหรียญ" }, `🪙 ${character?.cash ?? 0}`),
+          "aside",
+          { className: "town-info-box", "aria-label": "เวลา สภาพอากาศ และเงิน" },
           h(
             "div",
-            { className: "town-hud__stamina", title: `Stamina ${staminaCur}/${staminaMax}` },
-            h("span", { className: "town-hud__stamina-label" }, `⚡ ${staminaCur}/${staminaMax}`),
-            h(
-              "div",
-              { className: "town-hud__stamina-track" },
-              h("div", {
-                className: "town-hud__stamina-fill",
-                style: { width: `${staminaPct}%` },
-              }),
-            ),
+            { className: "town-info-box__row town-info-box__date" },
+            h("span", null, seasonLabel),
+            h("span", { className: "town-info-box__dot", "aria-hidden": true }, "·"),
+            h("span", null, dayLabel),
+          ),
+          h(
+            "div",
+            { className: "town-info-box__row town-info-box__clock" },
+            h("span", { className: "town-info-box__time" }, yearLabel),
+            h("span", { className: "town-info-box__weather" }, weatherLabel),
+          ),
+          h(
+            "div",
+            { className: "town-info-box__gold", title: "ยอดเงินของคุณ" },
+            h("img", {
+              src: "/game/sprites/ui/hud/coin-icon.png",
+              alt: "",
+              className: "town-info-box__coin",
+              width: 18,
+              height: 18,
+            }),
+            h("span", { className: "town-info-box__cash" }, `${cashFormatted} G`),
           ),
         ),
         h(
           "button",
           {
             type: "button",
-            className: "login-button login-button--quiet login-button--compact",
-            onClick: onLogout,
+            className: "town-icon-btn town-icon-btn--menu",
+            onClick: () => {
+              setMapOpen(false);
+              setMenuOpen((prev) => !prev);
+            },
+            title: "เมนูและตั้งค่า (Esc)",
+            "aria-label": "เปิดเมนูและตั้งค่า (Esc)",
+            "aria-expanded": menuOpen,
           },
-          "ออกจากระบบ",
         ),
       ),
     ),
+
+    // Center feedback toast
     toast
       ? h(
           "div",
@@ -140,16 +239,20 @@ export function TownHud({
           toast.text,
         )
       : null,
+
+    // Bottom row: Hotbar (center) + Vertical Stamina Meter (bottom-right)
     h(
       "div",
       { className: "town-hud-bottom" },
-      h(
-        "div",
-        { className: "town-hud__active-label" },
-        selectedInfo
-          ? `${selectedInfo.label} · กด Space / E หรือคลิกเพื่อใช้งาน`
-          : "WASD / ลูกศร เดิน · 1–0 เลือกช่อง · Space / E ใช้งาน",
-      ),
+      showControlsHint
+        ? h(
+            "div",
+            { className: "town-hud__active-label" },
+            selectedInfo
+              ? `${selectedInfo.label} · กด Space / E หรือคลิกเพื่อใช้งาน`
+              : "WASD เดิน · 1–0 เลือกช่อง · Space / E ใช้งาน · M แผนที่ · Esc เมนู",
+          )
+        : null,
       h(
         "div",
         { className: "town-hotbar", role: "radiogroup", "aria-label": "แถบเครื่องมือและไอเทม" },
@@ -188,5 +291,156 @@ export function TownHud({
         }),
       ),
     ),
+
+    // Vertical Stardew-style Stamina Meter (Bottom-Right)
+    h(
+      "div",
+      {
+        className: "town-stamina-widget",
+        title: `พลังกาย (Stamina) ${staminaCur}/${staminaMax}`,
+        "aria-label": `พลังกาย ${staminaCur} จาก ${staminaMax}`,
+      },
+      h(
+        "div",
+        { className: "town-stamina-meter" },
+        h(
+          "div",
+          { className: "town-stamina-meter__channel" },
+          h("div", {
+            className: `town-stamina-meter__fill ${staminaTone}`,
+            style: { height: `${staminaPct}%` },
+          }),
+        ),
+        h("img", {
+          src: "/game/sprites/ui/hud/stamina-frame.png",
+          alt: "",
+          className: "town-stamina-meter__frame",
+          width: 34,
+          height: 120,
+        }),
+      ),
+      h("span", { className: "town-stamina-widget__value" }, `${staminaCur}/${staminaMax}`),
+    ),
+
+    // Hamburger Game Menu Modal (Settings + Controls + Logout)
+    menuOpen
+      ? h(
+          "div",
+          {
+            className: "town-modal-backdrop",
+            onClick: (e: MouseEvent) => {
+              if (e.target === e.currentTarget) setMenuOpen(false);
+            },
+          },
+          h(
+            "section",
+            { className: "town-modal", role: "dialog", "aria-modal": true, "aria-label": "เมนูเกมและการตั้งค่า" },
+            h("span", { className: "wood-plaque town-modal__plaque" }, "เมนู & ตั้งค่า"),
+            h(
+              "div",
+              { className: "town-modal__profile" },
+              h("strong", null, name),
+              h("span", null, `โซนปัจจุบัน: ${zoneLabel}`),
+            ),
+            h(
+              "label",
+              { className: "town-modal__toggle" },
+              h("input", {
+                type: "checkbox",
+                checked: showControlsHint,
+                onChange: (e: Event) => setShowControlsHint((e.target as HTMLInputElement).checked),
+              }),
+              h("span", null, "แสดงแถบแนะนำปุ่มควบคุมเหนือ Hotbar"),
+            ),
+            h(
+              "div",
+              { className: "town-modal__keys" },
+              h("p", { className: "town-modal__section-title" }, "ปุ่มควบคุม"),
+              h("ul", null, [
+                h("li", { key: "move" }, "WASD / ลูกศร — เดิน"),
+                h("li", { key: "hotbar" }, "1–9, 0 — เลือกช่อง Hotbar"),
+                h("li", { key: "use" }, "Space / E / คลิกซ้าย — พรวน ปลูก รดน้ำ เก็บเกี่ยว"),
+                h("li", { key: "map" }, "M — เปิดแผนที่หมู่บ้าน"),
+                h("li", { key: "esc" }, "Esc — เปิด/ปิดเมนูนี้"),
+              ]),
+            ),
+            h(
+              "div",
+              { className: "town-modal__actions" },
+              h(
+                "button",
+                {
+                  type: "button",
+                  className: "login-button",
+                  onClick: () => setMenuOpen(false),
+                },
+                "กลับเข้าเกม",
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  className: "login-button login-button--quiet",
+                  onClick: () => {
+                    setMenuOpen(false);
+                    onLogout();
+                  },
+                },
+                "ออกจากระบบ",
+              ),
+            ),
+          ),
+        )
+      : null,
+
+    // World Map Modal (M)
+    mapOpen
+      ? h(
+          "div",
+          {
+            className: "town-modal-backdrop",
+            onClick: (e: MouseEvent) => {
+              if (e.target === e.currentTarget) setMapOpen(false);
+            },
+          },
+          h(
+            "section",
+            { className: "town-modal town-modal--map", role: "dialog", "aria-modal": true, "aria-label": "แผนที่หมู่บ้าน" },
+            h("span", { className: "wood-plaque town-modal__plaque" }, "แผนที่หมู่บ้าน"),
+            h("p", { className: "town-map__current" }, `ตำแหน่งปัจจุบัน: ${zoneLabel}`),
+            h(
+              "div",
+              { className: "town-map__grid" },
+              WORLD_MAP_NODES.map((node) => {
+                const isHere = zone === node.id;
+                return h(
+                  "div",
+                  {
+                    key: node.id,
+                    className: `town-map__node${isHere ? " is-here" : ""}`,
+                    style: { gridColumn: String(node.col), gridRow: String(node.row) },
+                  },
+                  isHere ? h("span", { className: "town-map__badge" }, "คุณอยู่ที่นี่") : null,
+                  h("strong", { className: "town-map__title" }, node.label),
+                  h("span", { className: "town-map__sub" }, node.sub),
+                );
+              }),
+            ),
+            h(
+              "div",
+              { className: "town-modal__actions" },
+              h(
+                "button",
+                {
+                  type: "button",
+                  className: "login-button",
+                  onClick: () => setMapOpen(false),
+                },
+                "ปิดแผนที่",
+              ),
+            ),
+          ),
+        )
+      : null,
   );
 }

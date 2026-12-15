@@ -8,6 +8,12 @@ import {
   parseAppearanceJson,
   type FacingDir,
 } from "../game/character-sprite-baker.js";
+import {
+  PROP_SPRITES,
+  allWorldSpritesheets,
+  resolveLotBuilding,
+  type BuildingsManifest,
+} from "../game/world-sprites.js";
 
 export type TownSceneData = {
   room: Room;
@@ -63,8 +69,50 @@ export function formatZoneLabel(zone: string): string {
   return zone;
 }
 
+type RemoteGroundItemState = {
+  zone: string;
+  tx: number;
+  ty: number;
+  itemId: string;
+  qty: number;
+  rotten?: boolean;
+  level?: number;
+};
+
+type GroundMarker = {
+  container: Phaser.GameObjects.Container;
+  badge: Phaser.GameObjects.Rectangle;
+  qtyText: Phaser.GameObjects.Text;
+};
+
+type TiledObject = {
+  name?: string;
+  type?: string;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  visible?: boolean;
+};
+
+type TiledLayer = {
+  name?: string;
+  type?: string;
+  visible?: boolean;
+  objects?: TiledObject[];
+};
+
 let cachedGroundTileset: Record<string, unknown> | null = null;
+let cachedBuildingsManifest: BuildingsManifest | null = null;
 const fetchedMaps = new Map<string, Record<string, unknown>>();
+
+async function loadBuildingsManifest(): Promise<BuildingsManifest> {
+  if (cachedBuildingsManifest) return cachedBuildingsManifest;
+  const res = await fetch("/game/maps/buildings.json");
+  if (!res.ok) throw new Error(`Failed to load buildings.json (${res.status})`);
+  cachedBuildingsManifest = (await res.json()) as BuildingsManifest;
+  return cachedBuildingsManifest;
+}
 
 async function loadHydratedMap(zone: string): Promise<Record<string, unknown>> {
   const existing = fetchedMaps.get(zone);
@@ -115,6 +163,8 @@ export class TownScene extends Phaser.Scene {
   private loadingZone = "";
   private currentMap?: Phaser.Tilemaps.Tilemap;
   private mapLayers: Phaser.Tilemaps.TilemapLayer[] = [];
+  private worldObjects: Phaser.GameObjects.GameObject[] = [];
+  private groundMarkers = new Map<string, GroundMarker>();
 
   private avatars = new Map<string, PlayerAvatar>();
   private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
@@ -144,6 +194,14 @@ export class TownScene extends Phaser.Scene {
   preload() {
     if (!this.textures.exists("tiles-ground")) {
       this.load.image("tiles-ground", "/game/tiles/ground.png");
+    }
+    for (const spec of allWorldSpritesheets()) {
+      if (!this.textures.exists(spec.key)) {
+        this.load.spritesheet(spec.key, spec.url, {
+          frameWidth: spec.frameWidth,
+          frameHeight: spec.frameHeight,
+        });
+      }
     }
   }
 
@@ -179,21 +237,62 @@ export class TownScene extends Phaser.Scene {
       av.label.destroy();
     }
     this.avatars.clear();
+    for (const gm of this.groundMarkers.values()) {
+      gm.container.destroy();
+    }
+    this.groundMarkers.clear();
     this.clearMap();
   }
 
   private clearMap() {
+    for (const obj of this.worldObjects) obj.destroy();
+    this.worldObjects = [];
     for (const layer of this.mapLayers) layer.destroy();
     this.mapLayers = [];
     this.currentMap?.destroy();
     this.currentMap = undefined;
   }
 
+  private populateZoneObjects(zone: string, mapData: Record<string, unknown>, manifest: BuildingsManifest) {
+    const layers = Array.isArray(mapData.layers) ? (mapData.layers as TiledLayer[]) : [];
+
+    // 1) Exterior buildings from Zones (`type === "lot"`) via buildings.json + farm-lane player houses
+    const zonesLayer = layers.find((l) => l.name === "Zones" && l.type === "objectgroup");
+    for (const obj of zonesLayer?.objects ?? []) {
+      if (obj.visible === false || obj.type !== "lot" || !obj.name) continue;
+      const spec = resolveLotBuilding(manifest, zone, obj.name);
+      if (!spec || !this.textures.exists(spec.key)) continue;
+      const footX = (obj.x ?? 0) + (obj.width ?? spec.frameWidth) / 2;
+      const footY = (obj.y ?? 0) + (obj.height ?? 96);
+      const img = this.add
+        .image(footX, footY, spec.key, spec.frame)
+        .setOrigin(0.5, 1)
+        .setDepth(10 + footY * 0.001);
+      this.worldObjects.push(img);
+    }
+
+    // 2) Exterior nature & town props from Props objectgroup (unmapped props like #266 fence/stall-empty skip cleanly)
+    const propsLayer = layers.find((l) => l.name === "Props" && l.type === "objectgroup");
+    for (const obj of propsLayer?.objects ?? []) {
+      if (obj.visible === false || !obj.name) continue;
+      const spec = PROP_SPRITES[obj.name];
+      if (!spec || !this.textures.exists(spec.key)) continue;
+      const footX = (obj.x ?? 0) + (obj.width || 32) / 2;
+      const footY = (obj.y ?? 0) + (obj.height || 32);
+      const depth = spec.flat ? 4 : 10 + footY * 0.001;
+      const img = this.add
+        .image(footX, footY, spec.key, spec.frame)
+        .setOrigin(0.5, 1)
+        .setDepth(depth);
+      this.worldObjects.push(img);
+    }
+  }
+
   private async switchZone(zone: string) {
     if (!zone || zone === this.activeZone || zone === this.loadingZone) return;
     this.loadingZone = zone;
     try {
-      const mapData = await loadHydratedMap(zone);
+      const [mapData, manifest] = await Promise.all([loadHydratedMap(zone), loadBuildingsManifest()]);
       if (!this.scene.isActive(TownScene.KEY) || this.loadingZone !== zone) return;
 
       this.clearMap();
@@ -218,6 +317,7 @@ export class TownScene extends Phaser.Scene {
         }
       }
       this.currentMap = map;
+      this.populateZoneObjects(zone, mapData, manifest);
       this.activeZone = zone;
       this.cameras.main.setBounds(0, 0, map.widthInPixels, map.heightInPixels);
       this.onZoneChange?.(zone);
@@ -379,6 +479,57 @@ export class TownScene extends Phaser.Scene {
         av.shadow.destroy();
         av.label.destroy();
         this.avatars.delete(sid);
+      }
+    }
+
+    // Sync dropped ground items in the current zone
+    this.syncGroundItems(viewZone);
+  }
+
+  private syncGroundItems(viewZone: string) {
+    const groundMap = (this.room.state as { ground?: Map<string, RemoteGroundItemState> }).ground;
+    const seenGround = new Set<string>();
+
+    if (groundMap && typeof groundMap.forEach === "function") {
+      groundMap.forEach((g, id) => {
+        if (viewZone && g.zone !== viewZone) return;
+        seenGround.add(id);
+        const gx = g.tx * 32 + 16;
+        const gy = g.ty * 32 + 20;
+        const depth = ((g.level ?? 0) >= 1 ? 30 : 10) + gy * 0.001 - 0.02;
+
+        let marker = this.groundMarkers.get(id);
+        if (!marker) {
+          const badge = this.add
+            .rectangle(0, 0, 14, 14, g.rotten ? 0x6f7d3a : 0xe5b85c)
+            .setStrokeStyle(2, 0x3b2314);
+          const qtyText = this.add
+            .text(0, -10, g.qty > 1 ? String(g.qty) : "", {
+              fontFamily: "system-ui, sans-serif",
+              fontSize: "9px",
+              fontStyle: "bold",
+              color: "#fff8e1",
+              stroke: "#2b1b12",
+              strokeThickness: 2,
+              resolution: 2,
+            })
+            .setOrigin(0.5, 1);
+          const container = this.add.container(gx, gy, [badge, qtyText]).setDepth(depth);
+          marker = { container, badge, qtyText };
+          this.groundMarkers.set(id, marker);
+        } else {
+          marker.container.setPosition(gx, gy).setDepth(depth);
+          marker.badge.setFillStyle(g.rotten ? 0x6f7d3a : 0xe5b85c);
+          const nextQty = g.qty > 1 ? String(g.qty) : "";
+          if (marker.qtyText.text !== nextQty) marker.qtyText.setText(nextQty);
+        }
+      });
+    }
+
+    for (const [id, marker] of this.groundMarkers) {
+      if (!seenGround.has(id)) {
+        marker.container.destroy();
+        this.groundMarkers.delete(id);
       }
     }
   }

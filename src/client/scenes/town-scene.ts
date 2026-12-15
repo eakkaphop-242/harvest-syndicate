@@ -1,0 +1,385 @@
+import Phaser from "phaser";
+import type { Room } from "@colyseus/sdk";
+import type { CharacterAppearance } from "../../shared/protocol.js";
+import {
+  animKey,
+  appearanceCacheKey,
+  ensureCharacterTexture,
+  parseAppearanceJson,
+  type FacingDir,
+} from "../game/character-sprite-baker.js";
+
+export type TownSceneData = {
+  room: Room;
+  localName: string;
+  localAppearance: CharacterAppearance;
+  onZoneChange?: (zone: string) => void;
+};
+
+type RemotePlayerState = {
+  name?: string;
+  appearance?: string;
+  zone: string;
+  x: number;
+  y: number;
+  level?: number;
+  facing?: string;
+  moving?: boolean;
+  away?: boolean;
+};
+
+type PlayerAvatar = {
+  sprite: Phaser.GameObjects.Sprite;
+  shadow: Phaser.GameObjects.Ellipse;
+  label: Phaser.GameObjects.Text;
+  textureKey: string;
+  appearanceKey: string;
+  baking: boolean;
+  lastAnim: string;
+};
+
+const LAYER_DEPTHS: Record<string, number> = {
+  Ground: 0,
+  Water: 1,
+  Snow: 2,
+  Walls: 3,
+  Bridge: 20,
+  Above: 50,
+};
+
+const ZONE_LABELS: Record<string, string> = {
+  "town-plaza": "จัตุรัสกลางเมือง",
+  "town-civic": "ย่านศาลากลาง",
+  "town-docks": "ท่าเรือ",
+  "farm-lane-1": "ซอยฟาร์ม 1",
+  beach: "ชายหาด",
+  mountain: "ภูเขา",
+};
+
+export function formatZoneLabel(zone: string): string {
+  if (!zone) return "กำลังเข้าสู่หมู่บ้าน...";
+  if (ZONE_LABELS[zone]) return ZONE_LABELS[zone]!;
+  if (zone.startsWith("interior-")) return `ภายในอาคาร (${zone.replace("interior-", "")})`;
+  return zone;
+}
+
+let cachedGroundTileset: Record<string, unknown> | null = null;
+const fetchedMaps = new Map<string, Record<string, unknown>>();
+
+async function loadHydratedMap(zone: string): Promise<Record<string, unknown>> {
+  const existing = fetchedMaps.get(zone);
+  if (existing) return existing;
+
+  if (!cachedGroundTileset) {
+    const tsRes = await fetch("/game/tiles/ground.tsj");
+    if (!tsRes.ok) throw new Error(`Failed to load ground.tsj (${tsRes.status})`);
+    cachedGroundTileset = (await tsRes.json()) as Record<string, unknown>;
+  }
+
+  const mapRes = await fetch(`/game/maps/${zone}.tmj`);
+  if (!mapRes.ok) throw new Error(`Failed to load map ${zone}.tmj (${mapRes.status})`);
+  const mapJson = (await mapRes.json()) as Record<string, unknown> & {
+    tilesets?: Array<Record<string, unknown>>;
+  };
+
+  if (Array.isArray(mapJson.tilesets)) {
+    mapJson.tilesets = mapJson.tilesets.map((ts) => {
+      if (typeof ts.source === "string" && ts.source.includes("ground.tsj")) {
+        return {
+          ...cachedGroundTileset,
+          firstgid: ts.firstgid ?? 1,
+        };
+      }
+      return ts;
+    });
+  }
+
+  fetchedMaps.set(zone, mapJson);
+  return mapJson;
+}
+
+function normalizeFacing(raw?: string): FacingDir {
+  if (raw === "up" || raw === "down" || raw === "left" || raw === "right") return raw;
+  return "down";
+}
+
+export class TownScene extends Phaser.Scene {
+  static readonly KEY = "TownScene";
+
+  private room!: Room;
+  private localName = "";
+  private localAppearance!: CharacterAppearance;
+  private onZoneChange?: (zone: string) => void;
+
+  private activeZone = "";
+  private loadingZone = "";
+  private currentMap?: Phaser.Tilemaps.Tilemap;
+  private mapLayers: Phaser.Tilemaps.TilemapLayer[] = [];
+
+  private avatars = new Map<string, PlayerAvatar>();
+  private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
+  private wasd?: {
+    W: Phaser.Input.Keyboard.Key;
+    A: Phaser.Input.Keyboard.Key;
+    S: Phaser.Input.Keyboard.Key;
+    D: Phaser.Input.Keyboard.Key;
+  };
+  private lastInput = { dx: 0, dy: 0 };
+  private blurHandler = () => this.sendMove(0, 0);
+
+  constructor() {
+    super(TownScene.KEY);
+  }
+
+  init(data: TownSceneData) {
+    this.room = data.room;
+    this.localName = data.localName;
+    this.localAppearance = data.localAppearance;
+    this.onZoneChange = data.onZoneChange;
+    this.activeZone = "";
+    this.loadingZone = "";
+    this.lastInput = { dx: 0, dy: 0 };
+  }
+
+  preload() {
+    if (!this.textures.exists("tiles-ground")) {
+      this.load.image("tiles-ground", "/game/tiles/ground.png");
+    }
+  }
+
+  create() {
+    this.cameras.main.setBackgroundColor("#6a9453");
+    this.cameras.main.setZoom(2);
+    this.cameras.main.setRoundPixels(true);
+
+    if (this.input.keyboard) {
+      this.cursors = this.input.keyboard.createCursorKeys();
+      this.wasd = {
+        W: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.W),
+        A: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.A),
+        S: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.S),
+        D: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D),
+      };
+    }
+
+    window.addEventListener("blur", this.blurHandler);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
+    this.events.once(Phaser.Scenes.Events.DESTROY, () => this.cleanup());
+
+    // Pre-bake local player's customized 4×6 character sheet immediately
+    void ensureCharacterTexture(this, this.localAppearance);
+  }
+
+  private cleanup() {
+    window.removeEventListener("blur", this.blurHandler);
+    this.sendMove(0, 0);
+    for (const av of this.avatars.values()) {
+      av.sprite.destroy();
+      av.shadow.destroy();
+      av.label.destroy();
+    }
+    this.avatars.clear();
+    this.clearMap();
+  }
+
+  private clearMap() {
+    for (const layer of this.mapLayers) layer.destroy();
+    this.mapLayers = [];
+    this.currentMap?.destroy();
+    this.currentMap = undefined;
+  }
+
+  private async switchZone(zone: string) {
+    if (!zone || zone === this.activeZone || zone === this.loadingZone) return;
+    this.loadingZone = zone;
+    try {
+      const mapData = await loadHydratedMap(zone);
+      if (!this.scene.isActive(TownScene.KEY) || this.loadingZone !== zone) return;
+
+      this.clearMap();
+      const cacheKey = `tmj:${zone}`;
+      if (!this.cache.tilemap.exists(cacheKey)) {
+        this.cache.tilemap.add(cacheKey, {
+          format: Phaser.Tilemaps.Formats.TILED_JSON,
+          data: mapData,
+        });
+      }
+
+      const map = this.make.tilemap({ key: cacheKey });
+      const tileset = map.addTilesetImage("ground", "tiles-ground");
+      if (tileset) {
+        for (const layerData of map.layers) {
+          if (!layerData.visible) continue;
+          const layer = map.createLayer(layerData.name, tileset, 0, 0);
+          if (layer) {
+            layer.setDepth(LAYER_DEPTHS[layerData.name] ?? 5);
+            this.mapLayers.push(layer);
+          }
+        }
+      }
+      this.currentMap = map;
+      this.activeZone = zone;
+      this.cameras.main.setBounds(0, 0, map.widthInPixels, map.heightInPixels);
+      this.onZoneChange?.(zone);
+    } catch (err) {
+      console.error(`Failed to render zone "${zone}":`, err);
+    } finally {
+      if (this.loadingZone === zone) this.loadingZone = "";
+    }
+  }
+
+  private sendMove(dx: -1 | 0 | 1, dy: -1 | 0 | 1) {
+    if (dx === this.lastInput.dx && dy === this.lastInput.dy) return;
+    this.lastInput = { dx, dy };
+    try {
+      this.room?.send("movement.move", { dx, dy });
+    } catch {
+      // Ignore if room already closed during transition
+    }
+  }
+
+  private pollMovementInput() {
+    // Do not hijack keys if the user is typing in an input element
+    const activeTag = document.activeElement?.tagName;
+    if (activeTag === "INPUT" || activeTag === "TEXTAREA") {
+      this.sendMove(0, 0);
+      return;
+    }
+
+    let dx: -1 | 0 | 1 = 0;
+    let dy: -1 | 0 | 1 = 0;
+    const left = this.cursors?.left.isDown || this.wasd?.A.isDown;
+    const right = this.cursors?.right.isDown || this.wasd?.D.isDown;
+    const up = this.cursors?.up.isDown || this.wasd?.W.isDown;
+    const down = this.cursors?.down.isDown || this.wasd?.S.isDown;
+
+    if (left && !right) dx = -1;
+    else if (right && !left) dx = 1;
+    if (up && !down) dy = -1;
+    else if (down && !up) dy = 1;
+
+    this.sendMove(dx, dy);
+  }
+
+  private ensureAvatar(sessionId: string, state: RemotePlayerState, isLocal: boolean) {
+    const appearance = isLocal
+      ? this.localAppearance
+      : parseAppearanceJson(state.appearance);
+    const appKey = appearanceCacheKey(appearance);
+    const displayName = (state.name && state.name.trim()) || (isLocal ? this.localName : "ชาวบ้าน");
+
+    let av = this.avatars.get(sessionId);
+    if (!av) {
+      const shadow = this.add.ellipse(state.x, state.y - 2, 22, 9, 0x201812, 0.32).setOrigin(0.5);
+      // Anchor sprite feet (bottom-center of 64×64 cell) right onto server's (x, y) foot point
+      const sprite = this.add.sprite(state.x, state.y, "tiles-ground", 0).setOrigin(0.5, 0.95);
+      sprite.setVisible(false);
+
+      const label = this.add
+        .text(state.x, state.y - 54, displayName, {
+          fontFamily: "system-ui, -apple-system, sans-serif",
+          fontSize: "11px",
+          fontStyle: "bold",
+          color: isLocal ? "#fff9e6" : "#f2e8d5",
+          stroke: "#2b1b12",
+          strokeThickness: 3,
+          resolution: 2,
+        })
+        .setOrigin(0.5, 1);
+
+      av = {
+        sprite,
+        shadow,
+        label,
+        textureKey: "",
+        appearanceKey: appKey,
+        baking: false,
+        lastAnim: "",
+      };
+      this.avatars.set(sessionId, av);
+
+      if (isLocal) {
+        this.cameras.main.startFollow(sprite, true, 0.16, 0.16);
+      }
+    }
+
+    if (av.label.text !== displayName) {
+      av.label.setText(displayName);
+    }
+
+    if (av.textureKey !== appKey && !av.baking) {
+      av.appearanceKey = appKey;
+      av.baking = true;
+      void ensureCharacterTexture(this, appearance).then((texKey) => {
+        const current = this.avatars.get(sessionId);
+        if (!current || !this.scene.isActive(TownScene.KEY)) return;
+        current.baking = false;
+        current.textureKey = texKey;
+        current.sprite.setTexture(texKey, 0);
+        current.sprite.setVisible(true);
+        current.lastAnim = "";
+      });
+    }
+
+    return av;
+  }
+
+  update(_time: number, delta: number) {
+    if (!this.room?.state) return;
+
+    this.pollMovementInput();
+
+    const playersMap = (this.room.state as { players?: Map<string, RemotePlayerState> }).players;
+    if (!playersMap || typeof playersMap.forEach !== "function") return;
+
+    const mySessionId = this.room.sessionId;
+    const myPlayer = playersMap.get(mySessionId);
+    if (myPlayer?.zone && myPlayer.zone !== this.activeZone) {
+      void this.switchZone(myPlayer.zone);
+    }
+    const viewZone = this.activeZone || myPlayer?.zone || "";
+    const lerpAlpha = Math.min(1, (delta / 1000) * 16);
+    const seen = new Set<string>();
+
+    playersMap.forEach((p, sid) => {
+      if (viewZone && p.zone !== viewZone) return;
+      seen.add(sid);
+
+      const isLocal = sid === mySessionId;
+      const av = this.ensureAvatar(sid, p, isLocal);
+
+      // Snap if far (zone transition / spawn), smooth-lerp during normal walking
+      const distSq = (av.sprite.x - p.x) ** 2 + (av.sprite.y - p.y) ** 2;
+      if (distSq > 96 * 96) {
+        av.sprite.setPosition(p.x, p.y);
+      } else {
+        av.sprite.x += (p.x - av.sprite.x) * lerpAlpha;
+        av.sprite.y += (p.y - av.sprite.y) * lerpAlpha;
+      }
+
+      const baseDepth = (p.level ?? 0) >= 1 ? 30 : 10;
+      const depth = baseDepth + av.sprite.y * 0.001;
+      av.shadow.setPosition(av.sprite.x, av.sprite.y - 2).setDepth(depth - 0.05);
+      av.sprite.setDepth(depth).setAlpha(p.away ? 0.55 : 1);
+      av.label.setPosition(av.sprite.x, av.sprite.y - 54).setDepth(depth + 0.1).setAlpha(p.away ? 0.65 : 1);
+
+      if (av.textureKey) {
+        const nextAnim = animKey(av.textureKey, Boolean(p.moving) && !p.away, normalizeFacing(p.facing));
+        if (av.lastAnim !== nextAnim && this.anims.exists(nextAnim)) {
+          av.sprite.play(nextAnim, true);
+          av.lastAnim = nextAnim;
+        }
+      }
+    });
+
+    // Remove avatars that left the room or switched to another zone
+    for (const [sid, av] of this.avatars) {
+      if (!seen.has(sid)) {
+        av.sprite.destroy();
+        av.shadow.destroy();
+        av.label.destroy();
+        this.avatars.delete(sid);
+      }
+    }
+  }
+}

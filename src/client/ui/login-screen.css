@@ -300,6 +300,50 @@
   text-shadow: 1px 1px 0 var(--ink);
 }
 
+/* Minimal in-game HUD while walking inside TownScene */
+.town-hud {
+  position: fixed;
+  inset: 12px 16px auto 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.town-hud__badge,
+.town-hud__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+.town-hud__name {
+  font-weight: 800;
+  color: var(--ivory);
+}
+
+.town-hud__sep {
+  opacity: 0.65;
+}
+
+.town-hud__zone {
+  font-size: 0.88rem;
+  color: #f6e7c6;
+}
+
+.town-hud__hint {
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: rgb(43 27 18 / 72%);
+  color: var(--ivory);
+  font-size: 0.78rem;
+  font-weight: 700;
+  border: 1px solid rgb(232 203 145 / 35%);
+}
+
 .login-spinner {
   display: inline-block;
   width: 16px;

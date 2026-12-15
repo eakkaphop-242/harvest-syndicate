@@ -14,6 +14,10 @@ export class LoginScene extends Phaser.Scene {
   private bushes: Array<{ image: Phaser.GameObjects.Image; x: number; y: number; scale: number }> = [];
   private pines: Array<{ image: Phaser.GameObjects.Image; x: number; y: number; scale: number }> = [];
 
+  constructor() {
+    super("LoginScene");
+  }
+
   preload() {
     this.load.spritesheet("login-house", "/game/sprites/buildings/player-house.png", { frameWidth: 160, frameHeight: 160 });
     this.load.spritesheet("login-seed-shop", "/game/sprites/buildings/seed-shop.png", { frameWidth: 160, frameHeight: 160 });

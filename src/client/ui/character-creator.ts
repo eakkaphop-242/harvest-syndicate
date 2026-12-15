@@ -346,11 +346,6 @@ export function CharacterCreator({
           { className: "character-creator__preview-meta" },
           h("strong", { className: "character-creator__preview-name" }, name.trim() || "ชาวสวนหน้าใหม่"),
           h(
-            "p",
-            { className: "character-creator__art-status" },
-            "Base body 4×6 (#243) + 6 สีผิว × 6 สีตา (#244) + ผม 8 × 8 สี (#246) + หมวก 5 · แว่น 3 (#245) + เสื้อผ้า/รองเท้าครบทุกหมวด (#247/#248)",
-          ),
-          h(
             "button",
             {
               type: "button",

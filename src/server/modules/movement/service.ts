@@ -1,5 +1,5 @@
 import { blocked, boatBlocked, boxOf, crossEdge, doorAt, OUTSIDE, step, type Facing, type GameMap, type Level, type MoveIntent, type MoveParams } from "../../../shared/tilemap.js";
-import type { PlayerState } from "../../../shared/state.js";
+import type { BoatFacing, PlayerState } from "../../../shared/state.js";
 import { lotFront, placeBuilding, type BuildingKind } from "../../../shared/town.js";
 
 /**
@@ -7,7 +7,7 @@ import { lotFront, placeBuilding, type BuildingKind } from "../../../shared/town
  * client ส่งแค่ทิศ → เก็บเป็นเจตนา → ทุก tick (20 Hz) server ขยับ/ชน/เข้าประตูเอง
  * ไม่ผูก Colyseus (รับ PlayerState ที่เป็นแค่ object มี x,y,zone) — ทดสอบได้
  */
-type Mover = Pick<PlayerState, "zone" | "x" | "y" | "facing" | "moving" | "away"> & { level?: Level; boating?: boolean };
+type Mover = Pick<PlayerState, "zone" | "x" | "y" | "facing" | "moving" | "away"> & { level?: Level; boating?: boolean; boatFacing?: BoatFacing };
 
 export function createMovement(maps: Map<string, GameMap>, params: MoveParams, start: { zone: string; spawn: string }) {
   const startMap = maps.get(start.zone);
@@ -19,11 +19,22 @@ export function createMovement(maps: Map<string, GameMap>, params: MoveParams, s
   /** ช้าลงชั่วคราว (โดนหวด D3) — id → ตัวคูณความเร็ว ถึงเวลา */
   const slows = new Map<string, { mult: number; until: number }>();
   const DIR: Record<Facing, MoveIntent> = { up: { dx: 0, dy: -1 }, down: { dx: 0, dy: 1 }, left: { dx: -1, dy: 0 }, right: { dx: 1, dy: 0 } };
+  const boatFacingOf = (i: MoveIntent): BoatFacing => {
+    if (i.dx > 0 && i.dy < 0) return "up-right";
+    if (i.dx > 0 && i.dy > 0) return "down-right";
+    if (i.dx < 0 && i.dy < 0) return "up-left";
+    if (i.dx < 0 && i.dy > 0) return "down-left";
+    if (i.dx > 0) return "right";
+    if (i.dx < 0) return "left";
+    if (i.dy > 0) return "down";
+    return "up";
+  };
 
   const placeAt = (p: Mover, zone: string, spawn: string) => {
     const pos = maps.get(zone)!.spawns.get(spawn)!;
     p.zone = zone; p.x = pos.x; p.y = pos.y; p.level = pos.level ?? 0;
     p.boating = false;
+    p.boatFacing = "down";
   };
   const boatStep = (map: GameMap, p: Mover, i: MoveIntent, dtMs: number, pp: MoveParams): Mover => {
     if (!i.dx && !i.dy) return p;
@@ -95,6 +106,7 @@ export function createMovement(maps: Map<string, GameMap>, params: MoveParams, s
       if (!p || !map) return false;
       if (!map.boatDocks.some((d) => (d.level ?? 0) === (p.level ?? 0) && p.x >= d.x && p.x < d.x + d.w && p.y - params.hitbox.h / 2 >= d.y && p.y - params.hitbox.h / 2 < d.y + d.h)) return false;
       p.boating = true;
+      p.boatFacing = "down";
       p.moving = false;
       intents.delete(id);
       return true;
@@ -163,6 +175,7 @@ export function createMovement(maps: Map<string, GameMap>, params: MoveParams, s
         p.moving = !!(i.dx || i.dy);
         if (!p.moving) continue;
         p.facing = i.dx ? (i.dx > 0 ? "right" : "left") : i.dy > 0 ? "down" : "up";
+        if (p.boating) p.boatFacing = boatFacingOf(i);
         const map = maps.get(p.zone);
         if (!map) continue;
         const sl = slows.get(id);

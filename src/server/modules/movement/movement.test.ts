@@ -287,6 +287,47 @@ describe("movement (แมป dev)", () => {
     expect([...m.boats()].map(([id]) => id).sort()).toEqual(["a", "b"]);
   });
 
+  it("#212 เรือรองรับทิศ 8 ทิศสำหรับ sprite sheet", () => {
+    const water = Array(8 * 8).fill(0);
+    for (let x = 2; x <= 5; x++) water[3 * 8 + x] = 1;
+    const map = parseTiledMap("boat-directions", {
+      width: 8,
+      height: 8,
+      tilewidth: 32,
+      tileheight: 32,
+      infinite: false,
+      layers: [
+        { name: "Ground", type: "tilelayer", width: 8, height: 8, data: Array(64).fill(1) },
+        { name: "Water", type: "tilelayer", width: 8, height: 8, data: water },
+        { name: "Collision", type: "tilelayer", width: 8, height: 8, data: Array(64).fill(0) },
+        { name: "Zones", type: "objectgroup", objects: [
+          { id: 1, name: "start", type: "spawn", x: 96, y: 112 },
+          { id: 2, name: "dock", type: "boatDock", x: 64, y: 96, width: 128, height: 32 },
+        ] },
+      ],
+    });
+    const m = createMovement(new Map([["boat-directions", map]]), P, { zone: "boat-directions", spawn: "start" });
+    const p = mk();
+    m.spawn(p, "a");
+    m.enterBoat("a");
+    const cases = [
+      [{ dx: 0, dy: -1 }, "up"],
+      [{ dx: 1, dy: -1 }, "up-right"],
+      [{ dx: 1, dy: 0 }, "right"],
+      [{ dx: 1, dy: 1 }, "down-right"],
+      [{ dx: 0, dy: 1 }, "down"],
+      [{ dx: -1, dy: 1 }, "down-left"],
+      [{ dx: -1, dy: 0 }, "left"],
+      [{ dx: -1, dy: -1 }, "up-left"],
+    ] as const;
+    for (const [intent, facing] of cases) {
+      m.setIntent("a", intent);
+      m.tick([["a", p]], 50);
+      const boat = [...m.boats()].find(([id]) => id === "a")?.[1];
+      expect((boat as typeof boat & { boatFacing?: string })?.boatFacing).toBe(facing);
+    }
+  });
+
   it("โดนหวด: กระเด็น 1 ช่อง · ชนรั้วหยุดชิดรั้ว · ปลายทางเป็นประตู = ไม่กระเด็น · ช้าลงถึงเวลาที่กำหนด", () => {
     const m = createMovement(maps, P, { zone: "dev-sandbox", spawn: "start" });
     const p = mk();

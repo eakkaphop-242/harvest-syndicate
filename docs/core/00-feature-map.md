@@ -130,7 +130,7 @@
 
 | ID | ฟีเจอร์ | สถานะ | หมายเหตุ |
 | :--- | :--- | :--- | :--- |
-| I1 | ระบบตกปลา (มินิเกม + เหยื่อ/ทุ่น + ปลาตามฤดู/เวลา/อากาศ) | `ชัดระดับแนวคิด` | ⏭️ หลัง MVP · server vertical slice #212: zone nearshore/offshore/reef + boat guard สำหรับ offshore/reef, pool roster proposal และ rarity/เวลา/อากาศผ่าน shared/fishing, catch เข้า backpack ใน Tx; มินิเกมแรงสาย, อุปกรณ์, ดาว 1–5, C1 และ art 4 ทิศยังรอแยกงาน; ดู [`08-fishing-and-foraging.md`](../game-design/08-fishing-and-foraging.md) §1.1 |
+| I1 | ระบบตกปลา (มินิเกม + เหยื่อ/ทุ่น + ปลาตามฤดู/เวลา/อากาศ) | `ชัดระดับแนวคิด` | ⏭️ หลัง MVP · server vertical slice #212: zone nearshore/offshore/reef + boat guard สำหรับ offshore/reef, pool roster proposal และ rarity/เวลา/อากาศผ่าน shared/fishing, catch เข้า backpack ใน Tx; มินิเกมแรงสาย, อุปกรณ์, ดาว 1–5, C1 และ art เรือ 8 ทิศจาก issue #260 ยังรอวาดจริงแยกงาน; ดู [`08-fishing-and-foraging.md`](../game-design/08-fishing-and-foraging.md) §1.1 |
 | I2 | ลอบดักปลา, ร่อนแร่ริมน้ำ & บ่อเลี้ยงปลา (Crab Pot, Panning & Fish Pond) | `ชัดระดับแนวคิด` | ⏭️ หลัง MVP · ปิด `Q6` แล้ว: เอาครบทุกชิ้น — ลอบดักในแม่น้ำสาธารณะแอบขโมยของข้างในได้ (ร่ายช้าทิ้งร่องรอย) แต่ขโมย/ทำลายตัวลอบไม่ได้ |
 | I3 | ระบบหาของป่ารายวัน & สภาพอากาศพิเศษ (Casual Foraging, Mushroom Log & Green Rain) | `ชัดระดับแนวคิด` | ⏭️ หลัง MVP · ปิด `Q6` แล้ว: เอาครบทุกชิ้น — เก็บของป่ารอบเมืองหาทุน + สมุนไพรทำยาโรคสัตว์/พืช/คน (`E5`) + วันฝนเขียว |
 | I4 | การถนอมอาหารทะเล & ของป่า (Fish Smoker & Dehydrator) | `ชัดระดับแนวคิด` | ⏭️ หลัง MVP · ปิด `Q6` แล้ว: เอาครบทุกชิ้น — รมควันปลา/อบแห้งของป่าเพื่อเพิ่มมูลค่าและยืดอายุกันเน่าเสีย (`B4`) |

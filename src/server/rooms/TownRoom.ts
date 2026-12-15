@@ -129,7 +129,8 @@ export class TownRoom extends Room<{ state: TownState }> {
         activeBoats.add(id);
         let b = this.state.boats.get(id);
         if (!b) { b = new BoatState(); this.state.boats.set(id, b); }
-        Object.assign(b, { zone: boat.zone, x: boat.x, y: boat.y, level: boat.level ?? 0, facing: boat.facing, moving: boat.moving, pilotSessionId: id });
+        const boatFacing = (boat as typeof boat & { boatFacing?: import("../../shared/state.js").BoatFacing }).boatFacing ?? "down";
+        Object.assign(b, { zone: boat.zone, x: boat.x, y: boat.y, level: boat.level ?? 0, facing: boatFacing, moving: boat.moving, pilotSessionId: id });
       }
       for (const id of [...this.state.boats.keys()]) if (!activeBoats.has(id)) this.state.boats.delete(id);
       for (const job of theft.tick(Date.now(), locate)) {

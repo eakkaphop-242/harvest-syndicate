@@ -26,12 +26,13 @@ export class PlayerState extends Schema {
 }
 
 /** เรือพายชั่วคราว — หนึ่งเรือต่อผู้เล่น บังคับโดย server (#212) */
+export type BoatFacing = "up" | "up-right" | "right" | "down-right" | "down" | "down-left" | "left" | "up-left";
 export class BoatState extends Schema {
   @type("string") zone = "";
   @type("number") x = 0;
   @type("number") y = 0;
   @type("uint8") level: 0 | 1 = 0;
-  @type("string") facing: "up" | "down" | "left" | "right" = "down";
+  @type("string") facing: BoatFacing = "down";
   @type("boolean") moving = false;
   @type("string") pilotSessionId = "";
 }

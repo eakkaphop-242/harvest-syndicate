@@ -22,11 +22,18 @@ export const onSessionRevoked = (fn: (playerId: number) => void) => void (sessio
 let rosterHook: (() => void) | null = null;
 export const onRosterChanged = (fn: () => void) => void (rosterHook = fn);
 
-/** ชุดเริ่มต้น (#78): ฤดูจากนาฬิกาโลก · แปลงในแมปเริ่มต้น */
+/** ชุดเริ่มต้น (#78): ฤดูจากนาฬิกาโลก · แปลงในแมปที่มีแปลงฟาร์ม (farm-lane-1 หรือแมปเริ่มต้น) */
+const starterPlotZone = () => {
+  const m = getMovement();
+  const startMap = m.maps.get(m.startZone);
+  if (startMap && startMap.plots.size > 0) return m.startZone;
+  return m.maps.has("farm-lane-1") ? "farm-lane-1" : m.startZone;
+};
+
 const starterDeps = (): StarterDeps => ({
   seasonAt: (t) => calendar(t, runtime().world.epoch).season,
   assignPlot: (tx, playerId, zone) => getFarm().assignPlotTx(tx, playerId, zone),
-  zone: getMovement().startZone,
+  zone: starterPlotZone(),
 });
 
 let accounts: Accounts | null = null;

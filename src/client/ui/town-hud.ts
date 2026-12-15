@@ -238,7 +238,7 @@ export function TownHud({
       ),
     ),
 
-    // Center feedback toast
+    // Center feedback toast (cozy wooden & parchment banner)
     toast
       ? h(
           "div",
@@ -247,7 +247,8 @@ export function TownHud({
             role: "status",
             "aria-live": "polite",
           },
-          toast.text,
+          h("span", { className: "town-hud__toast-badge", "aria-hidden": true }, toast.isError ? "!" : "✓"),
+          h("span", { className: "town-hud__toast-text" }, toast.text),
         )
       : null,
 

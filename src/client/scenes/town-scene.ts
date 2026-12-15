@@ -687,14 +687,14 @@ export class TownScene extends Phaser.Scene {
       sprite.setVisible(false);
 
       const label = this.add
-        .text(state.x, state.y - 54, displayName, {
-          fontFamily: "system-ui, -apple-system, sans-serif",
-          fontSize: "11px",
+        .text(state.x, state.y - 50, displayName, {
+          fontFamily: "var(--font-ui), system-ui, -apple-system, sans-serif",
+          fontSize: "8px",
           fontStyle: "bold",
           color: isLocal ? "#fff9e6" : "#f2e8d5",
           stroke: "#2b1b12",
-          strokeThickness: 3,
-          resolution: 2,
+          strokeThickness: 2,
+          resolution: 4,
         })
         .setOrigin(0.5, 1);
 
@@ -795,7 +795,7 @@ export class TownScene extends Phaser.Scene {
       const depth = baseDepth + av.sprite.y * 0.001;
       av.shadow.setPosition(av.sprite.x, av.sprite.y - 2).setDepth(depth - 0.05);
       av.sprite.setDepth(depth).setAlpha(p.away ? 0.55 : 1);
-      av.label.setPosition(av.sprite.x, av.sprite.y - 54).setDepth(depth + 0.1).setAlpha(p.away ? 0.65 : 1);
+      av.label.setPosition(av.sprite.x, av.sprite.y - 50).setDepth(depth + 0.1).setAlpha(p.away ? 0.65 : 1);
 
       if (av.textureKey) {
         const nextAnim = animKey(av.textureKey, Boolean(p.moving) && !p.away, normalizeFacing(p.facing));

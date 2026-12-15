@@ -242,23 +242,59 @@
   color: #5a3412;
 }
 
-/* Action Toast */
+/* Action Toast (cozy wooden & parchment ribbon) */
+@keyframes town-toast-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .town-hud__toast {
   align-self: center;
-  padding: 6px 14px;
-  border-radius: 6px;
-  background: rgb(38 62 27 / 92%);
-  border: 2px solid #96cf6e;
-  color: #f7fce9;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 10px;
+  border: 9px solid transparent;
+  border-image-source: url("/game/sprites/ui/hud/hotbar-slot.png");
+  border-image-slice: 10 fill;
+  border-image-width: 9px;
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
+  color: #2c5b22;
   font-size: 0.84rem;
-  font-weight: 700;
-  box-shadow: 0 4px 12px rgb(0 0 0 / 35%);
+  font-weight: 800;
+  filter: drop-shadow(0 4px 10px rgb(20 12 6 / 45%));
+  animation: town-toast-pop 160ms ease-out;
+}
+
+.town-hud__toast-badge {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #468a34;
+  border: 2px solid #2b591f;
+  color: #fffdf4;
+  font-size: 0.72rem;
+  font-weight: 900;
+  line-height: 1;
+  flex-shrink: 0;
 }
 
 .town-hud__toast.is-error {
-  background: rgb(118 32 24 / 92%);
-  border-color: #f29a8a;
-  color: #fff4f0;
+  color: #7c2219;
+}
+
+.town-hud__toast.is-error .town-hud__toast-badge {
+  background: #c84232;
+  border-color: #6b1d14;
 }
 
 /* Bottom Hotbar */
@@ -270,15 +306,14 @@
 }
 
 .town-hud__active-label {
-  padding: 3px 12px;
-  border-radius: 6px;
-  background: rgb(43 27 18 / 84%);
-  border: 2px solid #8b5a2b;
+  padding: 2px 10px;
+  border-radius: 4px;
+  background: rgb(43 27 18 / 74%);
   color: #fff3d6;
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   font-weight: 700;
   text-shadow: 1px 1px 0 #26160d;
-  box-shadow: 0 3px 8px rgb(0 0 0 / 35%);
+  backdrop-filter: blur(2px);
 }
 
 .town-hotbar {
@@ -323,11 +358,11 @@
 
 .town-hotbar__key {
   position: absolute;
-  top: 4px;
-  left: 5px;
-  font-size: 0.6rem;
+  top: 6px;
+  left: 7px;
+  font-size: 0.58rem;
   font-weight: 800;
-  color: #5e3c23;
+  color: #6b472b;
   line-height: 1;
 }
 

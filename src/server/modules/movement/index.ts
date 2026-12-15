@@ -11,7 +11,7 @@ export function getMovement(): Movement {
   if (movement) return movement;
   const dev = process.env.NODE_ENV !== "production";
   const maps = loadMaps(undefined, { includeDev: dev });
-  const zone = config.START_ZONE ?? (dev ? "dev-sandbox" : undefined);
+  const zone = config.START_ZONE ?? (dev ? (maps.has("town-plaza") ? "town-plaza" : "dev-sandbox") : undefined);
   if (!zone) throw new Error("ตั้ง START_ZONE (แมปเริ่มต้น) ก่อนเปิด production");
   movement = createMovement(maps, {
     speedTilesPerSec: config.MOVE_SPEED_TILES_PER_SEC,

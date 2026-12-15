@@ -105,7 +105,7 @@ export function describeItem(itemId: string): ItemDisplay {
 
 export function frontTileOf(x: number, y: number, facing: FacingDir): { tileX: number; tileY: number } {
   const tx = Math.floor(x / 32);
-  const ty = Math.floor(y / 32);
+  const ty = Math.floor((y - 1e-3) / 32);
   switch (facing) {
     case "up":
       return { tileX: tx, tileY: ty - 1 };

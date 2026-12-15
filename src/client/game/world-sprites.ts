@@ -64,7 +64,7 @@ export const PROP_SPRITES: Record<string, WorldSpriteSpec> = {
   fountain: { key: "town:fountain", url: "/game/sprites/town/fountain.png", frameWidth: 160, frameHeight: 128, frame: 0 },
   mail: { key: "town:mailbox", url: "/game/sprites/town/mailbox.png", frameWidth: 32, frameHeight: 64, frame: 0 },
   pillar: { key: "town:gate-pillar", url: "/game/sprites/town/gate-pillar.png", frameWidth: 64, frameHeight: 96, frame: 0 },
-  sign: { key: "town:signpost", url: "/game/sprites/town/signpost.png", frameWidth: 32, frameHeight: 64, frame: 0 },
+  sign: { key: "town:signpost", url: "/game/sprites/town/signpost.png", frameWidth: 64, frameHeight: 64, frame: 0 },
   "stall-empty": { key: "town:stall-empty", url: "/game/sprites/town/stall-empty.png", frameWidth: 96, frameHeight: 96, frame: 0 },
   // Farm buildings placed inside Props layer
   "shipping-bin": BUILDING_SPRITES["shipping-bin"]!,

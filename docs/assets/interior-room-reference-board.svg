@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="1200" viewBox="0 0 1120 1200"><rect width="100%" height="100%" fill="#f5f0e6"/>
+<style>text{font-family:"Noto Sans Thai","Noto Sans",system-ui,sans-serif;fill:#342b25}.title{font-size:28px;font-weight:700}.sub{font-size:14px}.section{font-size:21px;font-weight:700}.cardtitle{font-size:16px;font-weight:700}.note{font-size:12px}.legend{font-size:13px}</style>
+<text x="48" y="44" class="title">Interior Room Reference Board · #210</text><text x="48" y="70" class="sub">ภาพร่าง composition สำหรับเลือกจุดโฟกัสและการกระจายพร็อพ · ไม่ใช่ขนาดช่อง, collision หรือผัง Tiled (.tmj)</text>
+<rect x="48" y="86" width="16" height="12" rx="2" fill="#9a6745"/><text x="70" y="97" class="legend">จุดนำสายตา</text><rect x="176" y="86" width="16" height="12" rx="2" fill="#82a18a"/><text x="198" y="97" class="legend">พร็อพเฉพาะ/ชีวิต</text><rect x="350" y="86" width="16" height="12" rx="2" fill="#d2aa58"/><text x="372" y="97" class="legend">บริการ/interaction</text><path d="M520 92h36" stroke="#816f60" stroke-width="3" stroke-dasharray="5 4"/><text x="566" y="97" class="legend">แนวทางเดินต้องโล่ง</text>
+<text x="48" y="128" class="section">บ้านผู้เล่น · เพิ่มห้องตามระดับ ไม่ยัดทุก archetype ใน Cabin</text>
+<g><rect x="48" y="142" width="320" height="132" rx="9" fill="#fffdf8" stroke="#c8baaa" stroke-width="1.5"/><text x="60" y="164" class="cardtitle">Cabin · นอน/นั่งเล่น</text><rect x="60" y="173" width="296" height="48" rx="4" fill="#eadfce" stroke="#9c8877"/><path d="M148 44V9" transform="translate(60 173)" stroke="#fffdf8" stroke-width="8" stroke-dasharray="3 3" fill="none"/>
+<rect x="77" y="182" width="92" height="29" rx="3" fill="#9a6745"/>
+<rect x="250" y="186" width="64" height="21" rx="3" fill="#82a18a"/>
+<circle cx="338" cy="187" r="7" fill="#d2aa58" stroke="#775b28"/>
+<text x="60" y="240" class="note">FOCUS · เตียง + พรม</text><text x="60" y="259" class="note">SIGNATURE · ต้นกล้าริมหน้าต่าง</text></g>
+<g><rect x="388" y="142" width="320" height="132" rx="9" fill="#fffdf8" stroke="#c8baaa" stroke-width="1.5"/><text x="400" y="164" class="cardtitle">House · ครัว/น้ำ</text><rect x="400" y="173" width="296" height="48" rx="4" fill="#eadfce" stroke="#9c8877"/><path d="M107 44V9" transform="translate(400 173)" stroke="#fffdf8" stroke-width="8" stroke-dasharray="3 3" fill="none"/>
+<rect x="418" y="186" width="58" height="21" rx="3" fill="#82a18a"/>
+<rect x="564" y="182" width="92" height="29" rx="3" fill="#9a6745"/>
+<rect x="426" y="210" width="20" height="7" rx="2" fill="#d2aa58"/>
+<text x="400" y="240" class="note">FOCUS · ครัวชิดผนัง</text><text x="400" y="259" class="note">SIGNATURE · อ่าง/ผ้าเช็ดตัว</text></g>
+<g><rect x="728" y="142" width="320" height="132" rx="9" fill="#fffdf8" stroke="#c8baaa" stroke-width="1.5"/><text x="740" y="164" class="cardtitle">Mansion · ทำงาน</text><rect x="740" y="173" width="296" height="48" rx="4" fill="#eadfce" stroke="#9c8877"/><path d="M12 25H284" transform="translate(740 173)" stroke="#fffdf8" stroke-width="8" stroke-dasharray="3 3" fill="none"/>
+<rect x="764" y="180" width="76" height="17" rx="3" fill="#9a6745"/>
+<rect x="915" y="180" width="65" height="17" rx="3" fill="#82a18a"/>
+<rect x="823" y="206" width="94" height="10" rx="3" fill="#9a6745"/>
+<circle cx="1018" cy="187" r="7" fill="#d2aa58" stroke="#775b28"/>
+<text x="740" y="240" class="note">FOCUS · โต๊ะทำงาน</text><text x="740" y="259" class="note">SIGNATURE · ของสะสม/ภาพแขวน</text></g>
+<text x="48" y="302" class="section">บ้าน NPC · 2 ครอบครัว + 3 บ้านเดี่ยวใน MVP; ญาติที่แยกบ้านใช้ของฝากเล่าความสัมพันธ์</text>
+<g><rect x="48" y="316" width="320" height="132" rx="9" fill="#fffdf8" stroke="#c8baaa" stroke-width="1.5"/><text x="60" y="338" class="cardtitle">มิ้นท์ + โมจิ</text><rect x="60" y="347" width="296" height="48" rx="4" fill="#eadfce" stroke="#9c8877"/><path d="M148 44V9" transform="translate(60 347)" stroke="#fffdf8" stroke-width="8" stroke-dasharray="3 3" fill="none"/>
+<rect x="80" y="355" width="48" height="34" rx="3" fill="#9a6745"/>
+<rect x="151" y="360" width="68" height="21" rx="3" fill="#82a18a"/>
+<rect x="259" y="358" width="48" height="27" rx="2" fill="#d2aa58"/>
+<text x="60" y="414" class="note">FOCUS · มุมเด็ก/ต้นกล้า</text><text x="60" y="433" class="note">SIGNATURE · ผ้าพันคอหมาจร/บ้านกบ</text></g>
+<g><rect x="388" y="316" width="320" height="132" rx="9" fill="#fffdf8" stroke="#c8baaa" stroke-width="1.5"/><text x="400" y="338" class="cardtitle">จูน + ฟ้า</text><rect x="400" y="347" width="296" height="48" rx="4" fill="#eadfce" stroke="#9c8877"/><path d="M215 44V9" transform="translate(400 347)" stroke="#fffdf8" stroke-width="8" stroke-dasharray="3 3" fill="none"/>
+<rect x="420" y="356" width="87" height="16" rx="3" fill="#9a6745"/>
+<rect x="420" y="381" width="54" height="10" rx="3" fill="#82a18a"/>
+<rect x="527" y="359" width="75" height="25" rx="3" fill="#82a18a"/>
+<circle cx="678" cy="361" r="7" fill="#d2aa58" stroke="#775b28"/>
+<text x="400" y="414" class="note">FOCUS · ของดูแลสัตว์</text><text x="400" y="433" class="note">SIGNATURE · แมว/ผ้าตัวอย่าง</text></g>
+<g><rect x="728" y="316" width="320" height="132" rx="9" fill="#fffdf8" stroke="#c8baaa" stroke-width="1.5"/><text x="740" y="338" class="cardtitle">แบงค์ + เต้ย</text><rect x="740" y="347" width="296" height="48" rx="4" fill="#eadfce" stroke="#9c8877"/><path d="M148 44V9" transform="translate(740 347)" stroke="#fffdf8" stroke-width="8" stroke-dasharray="3 3" fill="none"/>
+<rect x="759" y="356" width="70" height="15" rx="3" fill="#9a6745"/>
+<rect x="759" y="377" width="70" height="11" rx="3" fill="#9a6745"/>
+<rect x="921" y="358" width="68" height="27" rx="3" fill="#82a18a"/>
+<circle cx="1018" cy="361" r="7" fill="#d2aa58" stroke="#775b28"/>
+<text x="740" y="414" class="note">FOCUS · โลหะ ↔ งานไม้</text><text x="740" y="433" class="note">SIGNATURE · โต๊ะกินข้าวร่วม</text></g>
+<g><rect x="48" y="458" width="320" height="132" rx="9" fill="#fffdf8" stroke="#c8baaa" stroke-width="1.5"/><text x="60" y="480" class="cardtitle">เมย์</text><rect x="60" y="489" width="296" height="48" rx="4" fill="#eadfce" stroke="#9c8877"/><path d="M12 25H284" transform="translate(60 489)" stroke="#fffdf8" stroke-width="8" stroke-dasharray="3 3" fill="none"/>
+<rect x="78" y="498" width="38" height="14" rx="3" fill="#82a18a"/>
+<rect x="122" y="498" width="38" height="14" rx="3" fill="#82a18a"/>
+<rect x="78" y="518" width="82" height="13" rx="3" fill="#82a18a"/>
+<rect x="254" y="498" width="70" height="29" rx="3" fill="#9a6745"/>
+<text x="60" y="556" class="note">FOCUS · ครัว + โต๊ะกินข้าว</text><text x="60" y="575" class="note">SIGNATURE · กล่องอาหารให้คนอื่น</text></g>
+<g><rect x="388" y="458" width="320" height="132" rx="9" fill="#fffdf8" stroke="#c8baaa" stroke-width="1.5"/><text x="400" y="480" class="cardtitle">เลโอ</text><rect x="400" y="489" width="296" height="48" rx="4" fill="#eadfce" stroke="#9c8877"/><path d="M148 44V9" transform="translate(400 489)" stroke="#fffdf8" stroke-width="8" stroke-dasharray="3 3" fill="none"/>
+<rect x="418" y="496" width="264" height="10" rx="3" fill="#9a6745"/>
+<rect x="489" y="516" width="106" height="15" rx="3" fill="#82a18a"/>
+<rect x="423" y="518" width="42" height="11" rx="2" fill="#d2aa58"/>
+<circle cx="678" cy="503" r="7" fill="#d2aa58" stroke="#775b28"/>
+<text x="400" y="556" class="note">FOCUS · โต๊ะทำงานเล็ก</text><text x="400" y="575" class="note">SIGNATURE · ถ้วย/ดอกไม้จากเมย์</text></g>
+<g><rect x="728" y="458" width="320" height="132" rx="9" fill="#fffdf8" stroke="#c8baaa" stroke-width="1.5"/><text x="740" y="480" class="cardtitle">ไอซ์</text><rect x="740" y="489" width="296" height="48" rx="4" fill="#eadfce" stroke="#9c8877"/><path d="M148 44V9" transform="translate(740 489)" stroke="#fffdf8" stroke-width="8" stroke-dasharray="3 3" fill="none"/>
+<rect x="757" y="498" width="92" height="29" rx="3" fill="#9a6745"/>
+<rect x="930" y="502" width="64" height="21" rx="3" fill="#82a18a"/>
+<circle cx="1018" cy="503" r="7" fill="#d2aa58" stroke="#775b28"/>
+<text x="740" y="556" class="note">FOCUS · มุมพักหลังลาดตระเวน</text><text x="740" y="575" class="note">SIGNATURE · กาแฟ/อาหารฝาก</text></g>
+<text x="48" y="620" class="section">ร้าน/อาคาร · จุดบริการเห็นจากทางเข้า; ประเภทของร้านไม่ใช้ผังเดียวกันเปลี่ยนสี</text>
+<g><rect x="48" y="634" width="320" height="132" rx="9" fill="#fffdf8" stroke="#c8baaa" stroke-width="1.5"/><text x="60" y="656" class="cardtitle">ร้านเมล็ด · Demo</text><rect x="60" y="665" width="296" height="48" rx="4" fill="#eadfce" stroke="#9c8877"/><path d="M107 44V9" transform="translate(60 665)" stroke="#fffdf8" stroke-width="8" stroke-dasharray="3 3" fill="none"/>
+<rect x="78" y="678" width="58" height="21" rx="3" fill="#82a18a"/>
+<rect x="224" y="674" width="92" height="29" rx="3" fill="#9a6745"/>
+<rect x="86" y="702" width="20" height="7" rx="2" fill="#d2aa58"/>
+<text x="60" y="732" class="note">FOCUS · ชั้นเมล็ดตามฤดู</text><text x="60" y="751" class="note">SIGNATURE · กระบะต้นกล้า</text></g>
+<g><rect x="388" y="634" width="320" height="132" rx="9" fill="#fffdf8" stroke="#c8baaa" stroke-width="1.5"/><text x="400" y="656" class="cardtitle">ช่างตีเหล็ก</text><rect x="400" y="665" width="296" height="48" rx="4" fill="#eadfce" stroke="#9c8877"/><path d="M12 25H284" transform="translate(400 665)" stroke="#fffdf8" stroke-width="8" stroke-dasharray="3 3" fill="none"/>
+<rect x="424" y="672" width="76" height="17" rx="3" fill="#9a6745"/>
+<rect x="575" y="672" width="65" height="17" rx="3" fill="#82a18a"/>
+<rect x="483" y="698" width="94" height="10" rx="3" fill="#9a6745"/>
+<circle cx="678" cy="679" r="7" fill="#d2aa58" stroke="#775b28"/>
+<text x="400" y="732" class="note">FOCUS · เตาหลอมด้านหลัง</text><text x="400" y="751" class="note">SIGNATURE · ทั่ง/เครื่องมือ</text></g>
+<g><rect x="728" y="634" width="320" height="132" rx="9" fill="#fffdf8" stroke="#c8baaa" stroke-width="1.5"/><text x="740" y="656" class="cardtitle">ช่างไม้</text><rect x="740" y="665" width="296" height="48" rx="4" fill="#eadfce" stroke="#9c8877"/><path d="M148 44V9" transform="translate(740 665)" stroke="#fffdf8" stroke-width="8" stroke-dasharray="3 3" fill="none"/>
+<rect x="760" y="673" width="48" height="34" rx="3" fill="#9a6745"/>
+<rect x="831" y="678" width="68" height="21" rx="3" fill="#82a18a"/>
+<rect x="939" y="676" width="48" height="27" rx="2" fill="#d2aa58"/>
+<text x="740" y="732" class="note">FOCUS · โต๊ะช่างด้านข้าง</text><text x="740" y="751" class="note">SIGNATURE · ตัวอย่างไม้</text></g>
+<g><rect x="48" y="776" width="320" height="132" rx="9" fill="#fffdf8" stroke="#c8baaa" stroke-width="1.5"/><text x="60" y="798" class="cardtitle">ร้านปศุสัตว์/อุปกรณ์น้ำ</text><rect x="60" y="807" width="296" height="48" rx="4" fill="#eadfce" stroke="#9c8877"/><path d="M215 44V9" transform="translate(60 807)" stroke="#fffdf8" stroke-width="8" stroke-dasharray="3 3" fill="none"/>
+<rect x="80" y="816" width="87" height="16" rx="3" fill="#9a6745"/>
+<rect x="80" y="841" width="54" height="10" rx="3" fill="#82a18a"/>
+<rect x="187" y="819" width="75" height="25" rx="3" fill="#82a18a"/>
+<circle cx="338" cy="821" r="7" fill="#d2aa58" stroke="#775b28"/>
+<text x="60" y="874" class="note">FOCUS · อาหารสัตว์ฝั่งหนึ่ง</text><text x="60" y="893" class="note">SIGNATURE · เบ็ด/ตู้ยาอีกฝั่ง</text></g>
+<g><rect x="388" y="776" width="320" height="132" rx="9" fill="#fffdf8" stroke="#c8baaa" stroke-width="1.5"/><text x="400" y="798" class="cardtitle">ศาลากลาง</text><rect x="400" y="807" width="296" height="48" rx="4" fill="#eadfce" stroke="#9c8877"/><path d="M148 44V9" transform="translate(400 807)" stroke="#fffdf8" stroke-width="8" stroke-dasharray="3 3" fill="none"/>
+<rect x="419" y="816" width="70" height="15" rx="3" fill="#9a6745"/>
+<rect x="419" y="837" width="70" height="11" rx="3" fill="#9a6745"/>
+<rect x="581" y="818" width="68" height="27" rx="3" fill="#82a18a"/>
+<circle cx="678" cy="821" r="7" fill="#d2aa58" stroke="#775b28"/>
+<text x="400" y="874" class="note">FOCUS · โต๊ะประชุมกลาง</text><text x="400" y="893" class="note">SIGNATURE · กระดานเมือง/ธง</text></g>
+<g><rect x="728" y="776" width="320" height="132" rx="9" fill="#fffdf8" stroke="#c8baaa" stroke-width="1.5"/><text x="740" y="798" class="cardtitle">สัตว์เลี้ยง/แฟชั่น</text><rect x="740" y="807" width="296" height="48" rx="4" fill="#eadfce" stroke="#9c8877"/><path d="M12 25H284" transform="translate(740 807)" stroke="#fffdf8" stroke-width="8" stroke-dasharray="3 3" fill="none"/>
+<rect x="758" y="816" width="38" height="14" rx="3" fill="#82a18a"/>
+<rect x="802" y="816" width="38" height="14" rx="3" fill="#82a18a"/>
+<rect x="758" y="836" width="82" height="13" rx="3" fill="#82a18a"/>
+<rect x="934" y="816" width="70" height="29" rx="3" fill="#9a6745"/>
+<text x="740" y="874" class="note">FOCUS · ราวเสื้อ + กระจก</text><text x="740" y="893" class="note">SIGNATURE · ที่นอน/ชามตัวอย่าง</text></g>
+<g><rect x="48" y="918" width="320" height="132" rx="9" fill="#fffdf8" stroke="#c8baaa" stroke-width="1.5"/><text x="60" y="940" class="cardtitle">สถานีตำรวจ</text><rect x="60" y="949" width="296" height="48" rx="4" fill="#eadfce" stroke="#9c8877"/><path d="M148 44V9" transform="translate(60 949)" stroke="#fffdf8" stroke-width="8" stroke-dasharray="3 3" fill="none"/>
+<rect x="78" y="956" width="264" height="10" rx="3" fill="#9a6745"/>
+<rect x="149" y="976" width="106" height="15" rx="3" fill="#82a18a"/>
+<rect x="83" y="978" width="42" height="11" rx="2" fill="#d2aa58"/>
+<circle cx="338" cy="963" r="7" fill="#d2aa58" stroke="#775b28"/>
+<text x="60" y="1016" class="note">FOCUS · โต๊ะรับแจ้งหน้า</text><text x="60" y="1035" class="note">SIGNATURE · กระดานคดี/ของกลาง</text></g>
+<rect x="48" y="1078" width="1024" height="95" rx="9" fill="#eee5d8" stroke="#c8baaa"/>
+<text x="66" y="1105" class="note">ของร่วมที่ตั้งใจใช้ซ้ำ: ประตู/หน้าต่าง/โต๊ะ/เก้าอี้/ชั้นพื้นฐาน/โคมไม้ · ความต่างมาจากจุดโฟกัส วัสดุ และร่องรอยชีวิต</text>
+<text x="66" y="1128" class="note">ประตู: ภาพเปิด+ปิดใช้กรอบเดียวกัน; ล็อกใช้ภาพปิดและ UI · แสง: โคมตั้งพื้น (#163), โคมตั้งโต๊ะ, โคมแขวน; ไม่มีภาพ on/off เพิ่มในชุดแรก</text>
+<text x="66" y="1151" class="note">แผงข้าวแกงเมย์ไม่มีห้องภายใน · คลินิก/ร้านตัดเสื้ออยู่หลัง MVP จึงไม่รวมใน board รอบนี้</text>
+</svg>

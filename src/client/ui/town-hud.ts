@@ -1,6 +1,7 @@
 import { h } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { formatZoneLabel } from "../scenes/town-scene.js";
+import { formatZoneLabel, type AdminInspectorState } from "../scenes/town-scene.js";
+import type { MinimapSnapshot } from "../game/minimap-builder.js";
 import {
   describeItem,
   type CharacterHudSnapshot,
@@ -17,6 +18,9 @@ type TownHudProps = {
   world: WorldClockSnapshot | null;
   selectedSlot: number;
   toast: TownHudToast | null;
+  minimap?: MinimapSnapshot | null;
+  adminState?: AdminInspectorState | null;
+  onAdminAction?: (action: { kind: "zone"; zone: string } | { kind: "zoom"; zoom: number } | { kind: "overlay"; show: boolean } | { kind: "exit" }) => void;
   worldReady?: boolean;
   onSelectSlot: (slot: number) => void;
   onLogout: () => void;
@@ -64,6 +68,9 @@ export function TownHud({
   world,
   selectedSlot,
   toast,
+  minimap = null,
+  adminState = null,
+  onAdminAction,
   worldReady = true,
   onSelectSlot,
   onLogout,
@@ -71,6 +78,7 @@ export function TownHud({
   const [menuOpen, setMenuOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
   const [showControlsHint, setShowControlsHint] = useState(true);
+  const [showMinimap, setShowMinimap] = useState(true);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -142,43 +150,139 @@ export function TownHud({
       ),
     ),
 
-    // Top row: Left (Zone Location + Map Button) · Right (Stardew-style Info Box + Hamburger Menu)
+    // Top row: Left (Zone Location + Live Mini-Map) · Center (Admin Dev Toolbar when F9 active) · Right (Info Box + Hamburger Menu)
     h(
       "div",
       { className: "town-hud-top" },
       h(
         "div",
-        { className: "town-hud-top__left" },
+        { className: "town-hud-top__left-col" },
         h(
-          "button",
-          {
-            type: "button",
-            className: "town-icon-btn town-icon-btn--map",
-            onClick: () => {
-              setMenuOpen(false);
-              setMapOpen((prev) => !prev);
+          "div",
+          { className: "town-hud-top__left" },
+          h(
+            "button",
+            {
+              type: "button",
+              className: "town-icon-btn town-icon-btn--map",
+              onClick: () => {
+                setMenuOpen(false);
+                setMapOpen((prev) => !prev);
+              },
+              title: "แผนที่หมู่บ้าน (M)",
+              "aria-label": "เปิดแผนที่หมู่บ้าน (M)",
+              "aria-expanded": mapOpen,
             },
-            title: "แผนที่หมู่บ้าน (M)",
-            "aria-label": "เปิดแผนที่หมู่บ้าน (M)",
-            "aria-expanded": mapOpen,
-          },
-        ),
-        h(
-          "button",
-          {
-            type: "button",
-            className: "wood-plaque town-zone-plaque",
-            onClick: () => {
-              setMenuOpen(false);
-              setMapOpen(true);
+          ),
+          h(
+            "button",
+            {
+              type: "button",
+              className: "wood-plaque town-zone-plaque",
+              onClick: () => {
+                setMenuOpen(false);
+                setMapOpen(true);
+              },
+              title: "คลิกเพื่อดูตำแหน่งบนแผนที่ (M)",
             },
-            title: "คลิกเพื่อดูตำแหน่งบนแผนที่ (M)",
-          },
-          h("span", { className: "town-zone-plaque__pin", "aria-hidden": true }),
-          h("span", { className: "town-zone-plaque__zone" }, zoneLabel),
-          h("span", { className: "town-zone-plaque__key" }, "M"),
+            h("span", { className: "town-zone-plaque__pin", "aria-hidden": true }),
+            h("span", { className: "town-zone-plaque__zone" }, zoneLabel),
+            h("span", { className: "town-zone-plaque__key" }, "M"),
+          ),
         ),
+        showMinimap && minimap?.imageUrl
+          ? h(
+              "button",
+              {
+                type: "button",
+                className: "town-minimap",
+                onClick: () => {
+                  setMenuOpen(false);
+                  setMapOpen(true);
+                },
+                title: "มินิแมพโซนปัจจุบัน · คลิกเพื่อเปิดแผนที่ใหญ่ (M)",
+                "aria-label": `มินิแมพ ${zoneLabel}`,
+              },
+              h(
+                "div",
+                { className: "town-minimap__viewport" },
+                h("img", {
+                  src: minimap.imageUrl,
+                  alt: "",
+                  className: "town-minimap__img",
+                }),
+                minimap.playerX >= 0 && minimap.mapWidthPx > 0 && minimap.mapHeightPx > 0
+                  ? h("span", {
+                      className: "town-minimap__dot",
+                      style: {
+                        left: `${Math.max(4, Math.min(96, (minimap.playerX / minimap.mapWidthPx) * 100))}%`,
+                        top: `${Math.max(4, Math.min(96, (minimap.playerY / minimap.mapHeightPx) * 100))}%`,
+                      },
+                    })
+                  : null,
+                h("span", { className: "town-minimap__compass", "aria-hidden": true }, "N"),
+              ),
+            )
+          : null,
       ),
+
+      adminState?.active
+        ? h(
+            "div",
+            { className: "town-admin-bar", role: "toolbar", "aria-label": "Admin Map Inspector" },
+            h("span", { className: "town-admin-bar__title" }, `ADMIN · ${adminState.zone} (${adminState.zoom}×)`),
+            h(
+              "div",
+              { className: "town-admin-bar__row" },
+              WORLD_MAP_NODES.map((n) =>
+                h(
+                  "button",
+                  {
+                    key: n.id,
+                    type: "button",
+                    className: `town-admin-btn${adminState.zone === n.id ? " is-active" : ""}`,
+                    onClick: () => onAdminAction?.({ kind: "zone", zone: n.id }),
+                  },
+                  n.label,
+                ),
+              ),
+            ),
+            h(
+              "div",
+              { className: "town-admin-bar__row" },
+              [0.4, 0.7, 1, 2].map((z) =>
+                h(
+                  "button",
+                  {
+                    key: z,
+                    type: "button",
+                    className: "town-admin-btn",
+                    onClick: () => onAdminAction?.({ kind: "zoom", zoom: z }),
+                  },
+                  `${z}×`,
+                ),
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  className: `town-admin-btn${adminState.showOverlay ? " is-active" : ""}`,
+                  onClick: () => onAdminAction?.({ kind: "overlay", show: !adminState.showOverlay }),
+                },
+                adminState.showOverlay ? "ซ่อน Collision" : "แสดง Collision",
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  className: "town-admin-btn is-danger",
+                  onClick: () => onAdminAction?.({ kind: "exit" }),
+                },
+                "ปิด (F9)",
+              ),
+            ),
+          )
+        : null,
 
       h(
         "div",
@@ -361,6 +465,16 @@ export function TownHud({
               { className: "town-modal__profile" },
               h("strong", null, name),
               h("span", null, `โซนปัจจุบัน: ${zoneLabel}`),
+            ),
+            h(
+              "label",
+              { className: "town-modal__toggle" },
+              h("input", {
+                type: "checkbox",
+                checked: showMinimap,
+                onChange: (e: Event) => setShowMinimap((e.target as HTMLInputElement).checked),
+              }),
+              h("span", null, "แสดงมินิแมพมุมซ้ายบน"),
             ),
             h(
               "label",

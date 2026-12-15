@@ -19,7 +19,8 @@ import {
   type RoomRecovery,
 } from "./account.js";
 import { LoginScene } from "./scenes/login-scene.js";
-import { TownScene } from "./scenes/town-scene.js";
+import { TownScene, type AdminInspectorState } from "./scenes/town-scene.js";
+import type { MinimapSnapshot } from "./game/minimap-builder.js";
 import { LoginScreen, type LoginState } from "./ui/login-screen.js";
 import "./styles/theme.css";
 import "./styles/base.css";
@@ -35,6 +36,8 @@ let hudCharacter: CharacterHudSnapshot | null = null;
 let hudWorld: WorldClockSnapshot | null = null;
 let hudZone = "";
 let hudToast: TownHudToast | null = null;
+let hudMinimap: MinimapSnapshot | null = null;
+let hudAdminState: AdminInspectorState | null = null;
 let hudWorldReady = false;
 let worldReadyFallbackTimer: number | undefined;
 let toastTimer: number | undefined;
@@ -51,6 +54,8 @@ function renderConnectedHud(name: string, appearance: CharacterAppearance) {
     world: hudWorld,
     selectedSlot: selectedHotbarSlot,
     toast: hudToast,
+    minimap: hudMinimap,
+    adminState: hudAdminState,
     worldReady: hudWorldReady,
   });
 }
@@ -131,6 +136,14 @@ function renderScreen(state: LoginState) {
         if (currentState.kind === "connected") {
           renderConnectedHud(currentState.name, currentState.appearance);
         }
+      },
+      onAdminAction: (action) => {
+        const town = game.scene.getScene(TownScene.KEY) as TownScene | undefined;
+        if (!town) return;
+        if (action.kind === "zone") void town.adminInspectZone(action.zone);
+        else if (action.kind === "zoom") town.setAdminZoom(action.zoom);
+        else if (action.kind === "overlay") town.setAdminOverlay(action.show);
+        else if (action.kind === "exit") town.setAdminMode(false);
       },
       onLogout: () => void beginLogout(),
     }),
@@ -394,6 +407,18 @@ function enterTownScene(
     onStaminaTick: () => {
       if (activeRoom === room && currentState.kind === "connected") {
         void refreshHudSnapshots(name, appearance);
+      }
+    },
+    onMinimapUpdate: (snap: MinimapSnapshot) => {
+      if (activeRoom === room && currentState.kind === "connected") {
+        hudMinimap = snap;
+        renderConnectedHud(name, appearance);
+      }
+    },
+    onAdminStateChange: (state: AdminInspectorState) => {
+      if (activeRoom === room && currentState.kind === "connected") {
+        hudAdminState = state;
+        renderConnectedHud(name, appearance);
       }
     },
     onAck: (ack: Ack) => {

@@ -74,6 +74,7 @@ function drawPaletteSwappedFrame(
   sy: number,
   fromRamp: readonly `#${string}`[],
   toRamp: readonly `#${string}`[],
+  clipTopY = 0,
 ) {
   const scratch = document.createElement("canvas");
   scratch.width = CELL_SIZE;
@@ -82,6 +83,9 @@ function drawPaletteSwappedFrame(
   if (!sctx) return;
   sctx.imageSmoothingEnabled = false;
   sctx.drawImage(img, sx, sy, CELL_SIZE, CELL_SIZE, 0, 0, CELL_SIZE, CELL_SIZE);
+  if (clipTopY > 0) {
+    sctx.clearRect(0, 0, CELL_SIZE, clipTopY);
+  }
   const frameData = sctx.getImageData(0, 0, CELL_SIZE, CELL_SIZE);
   swapRgbaPalette(frameData.data, fromRamp, toRamp);
   sctx.putImageData(frameData, 0, 0);
@@ -147,8 +151,13 @@ export function CharacterBaseWipPreview({
         drawPaletteSwappedFrame(ctx, bottomImg!, sx, sy, MASTER_FABRIC_RAMP, CLOTHING_COLOR_LUTS[bottomColor]);
         drawPaletteSwappedFrame(ctx, topImg!, sx, sy, MASTER_FABRIC_RAMP, CLOTHING_COLOR_LUTS[topColor]);
 
-        // 4) Hair (#246) palette-swapped to selected hairColor
-        drawPaletteSwappedFrame(ctx, hairImg!, sx, sy, MASTER_HAIR_RAMP, HAIR_COLOR_LUTS[hairColor]);
+        // 4) Hair (#246) palette-swapped to selected hairColor.
+        //    When wearing a full-crown hat, clip the upper hair crown so fluffy/spiky styles never poke above the hat.
+        const hairClipTopY =
+          headwear === "none" || headwear === "flowerCrown"
+            ? 0
+            : (headwear === "bonnet" ? 12 : 11) + (frame === 1 ? 1 : 0);
+        drawPaletteSwappedFrame(ctx, hairImg!, sx, sy, MASTER_HAIR_RAMP, HAIR_COLOR_LUTS[hairColor], hairClipTopY);
 
         // 5) Optional glasses & headwear (#245) drawn directly in fixed natural colors
         for (const accImg of accImgs) {

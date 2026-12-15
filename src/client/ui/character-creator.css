@@ -590,9 +590,10 @@
 .character-creator__name:focus-visible,
 .character-creator__tab:focus-visible,
 .character-creator__submit:focus-visible,
-.creator-choice:focus-within {
-  outline: 3px solid var(--leaf);
+.creator-choice:has(:focus-visible) {
+  outline: 2px solid var(--harvest);
   outline-offset: 2px;
+  border-radius: 6px;
 }
 
 .wood-mini-button:disabled,

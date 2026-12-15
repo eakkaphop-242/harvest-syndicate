@@ -1,0 +1,38 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#game,
+#ui {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  background: var(--sky);
+  color: var(--ink);
+}
+
+#game,
+#ui {
+  position: fixed;
+  inset: 0;
+}
+
+#game {
+  z-index: 0;
+}
+
+#game canvas {
+  display: block;
+  image-rendering: pixelated;
+}
+
+#ui {
+  z-index: 1;
+  pointer-events: none;
+}

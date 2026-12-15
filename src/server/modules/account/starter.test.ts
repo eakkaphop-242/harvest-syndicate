@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import express from "express";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { BALANCE } from "../../../shared/balance-config.js";
+import { DEFAULT_CHARACTER_APPEARANCE } from "../../../shared/protocol.js";
 import type { Season } from "../../../shared/items.js";
 import { withTx } from "../../db/tx.js";
 import { createMemoryDb } from "../../db/memory-db.js";
@@ -50,7 +51,7 @@ const call = async (t: string, method: string, path: string, body?: object) =>
   (await (await fetch(`${base}${path}`, { method, headers: { authorization: `Bearer ${t}`, ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined })).json()) as any;
 const newChar = async (devId: string, name: string) => {
   const t = await login(devId);
-  const r = await call(t, "POST", "/character", { name });
+  const r = await call(t, "POST", "/character", { name, appearance: DEFAULT_CHARACTER_APPEARANCE });
   return { t, playerId: r.playerId as number, ok: r.ok as boolean, code: r.code as string | undefined };
 };
 const bag = (id: number) => db.select().from(inventoryItems).where(eq(inventoryItems.playerId, id)).orderBy(inventoryItems.slot);
@@ -117,7 +118,7 @@ describe("ชุดเริ่มต้น (#78)", () => {
     const t = await login("a");
     expect((await call(t, "DELETE", "/character")).ok).toBe(true);
     expect(await db.select().from(farmPlots).where(eq(farmPlots.plot, "1"))).toEqual([]);
-    const r = await call(t, "POST", "/character", { name: "ชาวนาเอสอง" });
+    const r = await call(t, "POST", "/character", { name: "ชาวนาเอสอง", appearance: DEFAULT_CHARACTER_APPEARANCE });
     expect(await plotOf(r.playerId)).toBe("1");
     expect((await db.select().from(players).where(eq(players.id, r.playerId)))[0]!.cash).toBe(50);
     expect(await bag(r.playerId)).toHaveLength(6);
@@ -126,7 +127,11 @@ describe("ชุดเริ่มต้น (#78)", () => {
   it("แจกของพัง → ไม่สร้างตัวละครเลย (Tx เดียวกัน)", async () => {
     failHook = true;
     const t = await login("d");
-    const r = await fetch(`${base}/character`, { method: "POST", headers: { authorization: `Bearer ${t}`, "content-type": "application/json" }, body: JSON.stringify({ name: "ชาวนาดี" }) });
+    const r = await fetch(`${base}/character`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${t}`, "content-type": "application/json" },
+      body: JSON.stringify({ name: "ชาวนาดี", appearance: DEFAULT_CHARACTER_APPEARANCE }),
+    });
     failHook = false;
     expect(r.status).toBe(500);
     expect(await db.select().from(players).where(eq(players.name, "ชาวนาดี"))).toEqual([]);

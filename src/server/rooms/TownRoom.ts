@@ -10,7 +10,7 @@ import { runtime } from "../core/runtime.js";
 import type { MessageContext } from "../core/module.js";
 import { RateLimiter } from "../core/rate-limit.js";
 import { allMessages } from "../core/registry.js";
-import { getAccounts, onCharacterDeleted, onRosterChanged } from "../modules/account/index.js";
+import { getAccounts, onCharacterDeleted, onRosterChanged, onSessionReplaced, onSessionRevoked } from "../modules/account/index.js";
 import { getMovement } from "../modules/movement/index.js";
 import { createRefresher, readPlotOwners, syncPlots } from "../modules/farm/plot-board.js";
 import { getTheft, setCrimeRoom } from "../modules/crime/index.js";
@@ -58,13 +58,17 @@ export class TownRoom extends Room<{ state: TownState }> {
     client.leave(code);
   }
 
+  private evictPlayer(playerId: number, code: number) {
+    const waiting = this.waiting.get(playerId);
+    if (waiting) return void waiting.reject(false);
+    const c = this.byPlayer.get(playerId);
+    if (c) this.kick(c, code);
+  }
+
   onCreate() {
-    onCharacterDeleted((playerId) => {
-      const waiting = this.waiting.get(playerId);
-      if (waiting) return void waiting.reject(false);
-      const c = this.byPlayer.get(playerId);
-      if (c) this.kick(c, CloseCode.characterDeleted);
-    });
+    onCharacterDeleted((playerId) => this.evictPlayer(playerId, CloseCode.characterDeleted));
+    onSessionReplaced((playerId) => this.evictPlayer(playerId, CloseCode.replaced));
+    onSessionRevoked((playerId) => this.evictPlayer(playerId, JoinErrorCode.unauthenticated));
     const movement = getMovement();
     const theft = getTheft();
     // กระดานย่าน: อ่านตอนเปิดห้อง และทุกครั้งที่มีตัวละครเกิด/ถูกลบ · งาน Archive (B6) ที่คืนแปลงต้องเรียกตัวเดียวกันนี้
@@ -125,7 +129,10 @@ export class TownRoom extends Room<{ state: TownState }> {
 
     // message ของโมดูลทั้งหมด (และชื่อที่ไม่รู้จัก รวม "move" แบบเก่าที่ส่งตำแหน่ง) เข้าทางเดียวกัน → ตอบ ack เสมอ
     this.onMessage("*", async (client, type, raw) => {
-      const ack: Ack = await dispatcher().dispatch(String(type), this.ctx(client), raw);
+      const ctx = this.ctx(client);
+      // กันคำสั่งค้างจาก socket ที่ถูกเตะหรือถูกแท็บ/เบราว์เซอร์ใหม่แทนที่ไปแล้ว
+      if (this.kicked.has(client.sessionId) || (ctx.playerId != null && this.byPlayer.get(ctx.playerId) !== client)) return;
+      const ack: Ack = await dispatcher().dispatch(String(type), ctx, raw);
       client.send(ServerMessages.ack, ack);
     });
   }

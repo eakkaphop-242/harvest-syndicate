@@ -1,15 +1,17 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
+import { billingRules } from "../../../shared/billing.js";
 import { BALANCE } from "../../../shared/balance-config.js";
+import { recover, sellQuote } from "../../../shared/market.js";
 import { createScheduler } from "../../core/scheduler.js";
 import { absenceSummary } from "../../db/events.js";
 import { withTx } from "../../db/tx.js";
 import { changeCash } from "../../db/ledger.js";
 import { createMemoryDb } from "../../db/memory-db.js";
-import { bills, economyLedger, inventoryItems, jobRuns, players, theftEvents } from "../../db/schema/index.js";
+import { bills, economyLedger, inventoryItems, jobRuns, marketItems, players, theftEvents } from "../../db/schema/index.js";
 import type { Database } from "../../db/types.js";
 import { BIN_PERIOD_MS, GAME_DAY_MS, REAL_DAY_MS } from "../world/clock.js";
-import { billingJob, issueBill, pendingBillingRules, runBilling, siloValue, type BillingRules } from "./billing.js";
+import { billingJob, issueBill, runBilling, siloValue } from "./billing.js";
 import { cutShippingBin, shippingBinJob } from "./shipping-bin.js";
 
 const EPOCH = Date.parse("2026-12-10T21:00:00Z"); // 04:00 ไทย
@@ -21,6 +23,7 @@ let pid: number;
 beforeAll(async () => ({ db, close } = await createMemoryDb()), 30_000);
 afterAll(() => close());
 beforeEach(async () => {
+  await db.delete(marketItems);
   await db.delete(players);
   await db.delete(jobRuns);
   [{ id: pid }] = await db.insert(players).values({ name: "p" }).returning({ id: players.id });
@@ -39,7 +42,7 @@ describe("Shipping Bin", () => {
     await put({ itemId: "crop.spring.fast", star: 3, qty: 10, movedAt: new Date(cutoff.getTime() - GAME_DAY_MS) });
     await put({ itemId: "crop.spring.fast", star: 1, qty: 5, movedAt: new Date(cutoff.getTime() - GAME_DAY_MS + 1) });
     const [r] = await withTx(db, (tx) => cutShippingBin(tx, 1, cutoff, { seasonAt: spring }));
-    const gross = Math.floor(BALANCE.crops.slots.fast.sellPrice * BALANCE.crops.starPriceMultiplier[2]! * 10); // 390
+    const gross = sellQuote(BALANCE.crops.slots.fast.sellPrice * BALANCE.crops.starPriceMultiplier[2]!, 0, 10, "cropAndLivestock").total;
     expect(r).toEqual({ playerId: pid, gross, fee: Math.ceil(gross * BALANCE.shippingBin.feeRatio), net: gross - Math.ceil(gross * 0.1) });
     expect(await cash()).toBe(r!.net);
     const left = await db.select().from(inventoryItems);
@@ -52,7 +55,7 @@ describe("Shipping Bin", () => {
     await put({ itemId: "crop.winter.long", qty: 1, rotten: true, movedAt: old });
     await put({ itemId: "rock", qty: 1, movedAt: old });
     const [r] = await withTx(db, (tx) => cutShippingBin(tx, 1, cutoff, { seasonAt: () => "winter" }));
-    expect(r!.gross).toBe(Math.floor(BALANCE.crops.slots.long.sellPrice * BALANCE.crops.winterSellMultiplier));
+    expect(r!.gross).toBe(sellQuote(BALANCE.crops.slots.long.sellPrice * BALANCE.crops.winterSellMultiplier, 0, 1, "cropAndLivestock").total);
     expect((await db.select().from(inventoryItems)).length).toBe(2);
   });
 
@@ -64,8 +67,14 @@ describe("Shipping Bin", () => {
     await aged(1, DROP); //      → 1★ ราคาเต็ม
     await aged(5, ROT); //       เน่า
     const [r] = await withTx(db, (tx) => cutShippingBin(tx, 1, cutoff, { seasonAt: spring }));
-    const price = (star: number) => Math.floor(BALANCE.crops.slots.fast.sellPrice * BALANCE.crops.starPriceMultiplier[star - 1]! * 10);
-    expect(r!.gross).toBe(price(4) + price(3) + price(1));
+    let supplyS = 0;
+    let expectedGross = 0;
+    for (const star of [4, 3, 1]) {
+      const quote = sellQuote(BALANCE.crops.slots.fast.sellPrice * BALANCE.crops.starPriceMultiplier[star - 1]!, supplyS, 10, "cropAndLivestock");
+      expectedGross += quote.total;
+      supplyS = quote.newSupplyS;
+    }
+    expect(r!.gross).toBe(expectedGross);
     expect((await db.select().from(inventoryItems)).map((x) => x.star)).toEqual([5]);
   });
 
@@ -76,35 +85,33 @@ describe("Shipping Bin", () => {
     expect(await cash()).toBe(0);
     await s().tick(EPOCH + 2 * BIN_PERIOD_MS + 1); // ปิดไปข้าม 2 งวด → ทำงวด 1, 2
     const after = await cash();
-    expect(after).toBe(300 - 30);
+    const gross = sellQuote(BALANCE.crops.slots.medium.sellPrice, 0, 2, "cropAndLivestock").total;
+    expect(after).toBe(gross - Math.ceil(gross * BALANCE.shippingBin.feeRatio));
     await s().tick(EPOCH + 2 * BIN_PERIOD_MS + 2);
     expect(await cash()).toBe(after);
     expect((await db.select().from(economyLedger).where(eq(economyLedger.playerId, pid))).length).toBe(1);
   });
+
+  it("persists global supply S from sales and recovers it by completed game-day steps", async () => {
+    const firstCutoff = new Date(EPOCH + BIN_PERIOD_MS);
+    await put({ itemId: "crop.spring.fast", qty: 10, movedAt: new Date(EPOCH) });
+    const firstQuote = sellQuote(BALANCE.crops.slots.fast.sellPrice, 0, 10, "cropAndLivestock");
+    await withTx(db, (tx) => cutShippingBin(tx, 1, firstCutoff, { seasonAt: spring }));
+    const [firstState] = await db.select().from(marketItems);
+    expect(firstState).toMatchObject({ itemId: "crop.spring.fast", supplyS: firstQuote.newSupplyS, updatedAt: firstCutoff });
+
+    const secondCutoff = new Date(firstCutoff.getTime() + BIN_PERIOD_MS);
+    await put({ itemId: "crop.spring.fast", qty: 1, movedAt: firstCutoff });
+    const recoveredS = recover(firstState!.supplyS, BIN_PERIOD_MS / GAME_DAY_MS);
+    const secondQuote = sellQuote(BALANCE.crops.slots.fast.sellPrice, recoveredS, 1, "cropAndLivestock");
+    const [sale] = await withTx(db, (tx) => cutShippingBin(tx, 2, secondCutoff, { seasonAt: spring }));
+    const [secondState] = await db.select().from(marketItems);
+    expect(sale!.gross).toBe(secondQuote.total);
+    expect(secondState).toMatchObject({ supplyS: secondQuote.newSupplyS, updatedAt: secondCutoff });
+  });
 });
 
-// กติกาทดสอบตามสัญญา #80 (ตัวเลขทดสอบเท่านั้น — กติกาจริงอยู่ใน #80)
-const fakeRules: BillingRules = {
-  billStatus(b, now) {
-    const h = (now - b.issuedAtMs) / H;
-    const grace = BALANCE.absentPlayer.graceRealHours;
-    if (h < grace) return { phase: "grace", lateFee: 0, graceLeftHours: grace - h, warn: grace - h <= BALANCE.absentPlayer.warnWhenGraceLeftHours };
-    return { phase: "late", lateFee: Math.floor(b.amount * 0.05), graceLeftHours: 0, warn: false };
-  },
-  autoPay(cash, due) {
-    const paid = [];
-    for (const b of due) if (b.amount <= cash) { cash -= b.amount; paid.push(b); }
-    return { paid, cashLeft: cash };
-  },
-  planSeizure(debt, a) {
-    const c = Math.min(debt, a.cash);
-    let rest = debt - c;
-    const silo = [];
-    for (const s of a.silo) { if (rest <= 0) break; const v = Math.floor(s.marketValue * s.freshnessRatio * 0.75); silo.push({ id: s.id, value: v }); rest -= v; }
-    return { take: { cash: c, silo, livestock: [], extraPlots: [] }, remainingDebt: Math.max(0, rest) };
-  },
-};
-const deps = { rules: fakeRules, siloValue: () => ({ marketValue: 100, freshnessRatio: 1 }) };
+const deps = { rules: billingRules, siloValue: () => ({ marketValue: 100, freshnessRatio: 1 }) };
 const bill = (amount: number, issuedAt: number, key = `t:${amount}:${issuedAt}`) =>
   withTx(db, (tx) => issueBill(tx, { playerId: pid, kind: "upkeep", amount, issuedAt: new Date(issuedAt), idempotencyKey: key }));
 
@@ -132,7 +139,7 @@ describe("บิล", () => {
     expect(await cash()).toBe(10);
   });
 
-  it("เลยผ่อนผัน → ค่าปรับ + ยึดเงินสดก่อนแล้ว Silo เท่ายอดค้าง · บิลปิด", async () => {
+  it("เลยผ่อนผัน → ค่าปรับ + ยึดเงินสดก่อนแล้ว Silo; คืนส่วนเกินจากชิ้นสุดท้าย · บิลปิด", async () => {
     await grant(10);
     await db.insert(inventoryItems).values([
       { playerId: pid, container: "silo", itemId: "crop.spring.fast", qty: 1 },
@@ -141,9 +148,9 @@ describe("บิล", () => {
     ]);
     await bill(100, EPOCH);
     const [r] = await withTx(db, (tx) => runBilling(tx, 3, new Date(EPOCH + 3 * REAL_DAY_MS), deps));
-    // ค้าง 100 + ปรับ 5 = 105 → เงินสด 10 + Silo 75 + 75 (ชิ้นที่ 3 ไม่แตะ)
-    expect(r).toMatchObject({ lateFee: 5, seized: 160 });
-    expect(await cash()).toBe(0);
+    // ค้าง 100 + ปรับ 5 = 105 → เงินสด 10 + Silo 75 + Silo 75, คืนส่วนเกิน 55
+    expect(r).toMatchObject({ lateFee: 5, seized: 105 });
+    expect(await cash()).toBe(55);
     expect((await db.select().from(inventoryItems)).length).toBe(1);
     expect((await db.select().from(bills))[0]!.paidAt).not.toBeNull();
   });
@@ -167,10 +174,10 @@ describe("บิล", () => {
     expect(await cash()).toBe(40);
   });
 
-  it("ยังไม่มีกติกา #80: ไม่มีบิล = ไม่พัง · มีบิล = พังพร้อมบอกเหตุ", async () => {
-    await expect(withTx(db, (tx) => runBilling(tx, 1, new Date(EPOCH), { ...deps, rules: pendingBillingRules }))).resolves.toEqual([]);
+  it("ใช้กติกา #80 จริงใน job ได้ทั้งกรณีไม่มีบิลและบิลอยู่ในช่วงผ่อนผัน", async () => {
+    await expect(withTx(db, (tx) => runBilling(tx, 1, new Date(EPOCH), deps))).resolves.toEqual([]);
     await bill(1, EPOCH);
-    await expect(withTx(db, (tx) => runBilling(tx, 1, new Date(EPOCH), { ...deps, rules: pendingBillingRules }))).rejects.toThrow(/#80/);
+    await expect(withTx(db, (tx) => runBilling(tx, 1, new Date(EPOCH + REAL_DAY_MS), deps))).resolves.toMatchObject([{ paid: [], lateFee: 0, seized: 0, warn: false }]);
   });
 });
 
@@ -188,7 +195,9 @@ describe("Absence Summary", () => {
       { thiefId: thief, victimId: pid, target: "crop", outcome: "interrupted", qty: 0, createdAt: new Date(EPOCH + H) },
     ]);
     const s = await absenceSummary(db, pid, since);
-    expect(s).toMatchObject({ binIncome: 27, binSales: 1, billsPaid: 60, billsPaidCount: 1, lateFees: 0, seizedValue: 0, warning: null });
+    const gross = sellQuote(BALANCE.crops.slots.fast.sellPrice, 0, 1, "cropAndLivestock").total;
+    const net = gross - Math.ceil(gross * BALANCE.shippingBin.feeRatio);
+    expect(s).toMatchObject({ binIncome: net, binSales: 1, billsPaid: 60, billsPaidCount: 1, lateFees: 0, seizedValue: 0, warning: null });
     expect(s.theft.crop).toEqual({ times: 1, qty: 2, value: 60 });
     expect(s.theft.shippingBin.times).toBe(0);
   });

@@ -38,9 +38,12 @@
 | 22 | [`22-ai-art-prompt-guide.md`](references/22-ai-art-prompt-guide.md) | บรีฟ AI ทำภาพ concept/mood เท่านั้น (ห้ามเป็น asset ในเกม, ห้ามใส่ชื่อเกมอื่นใน prompt) |
 | 23 | [`23-gemini-asset-brief-pack.md`](references/23-gemini-asset-brief-pack.md) | กติกาภาพที่ล็อกแล้ว (✅ มติ / 🟡 รอ UX) + ให้ Gemini ช่วยทำบรีฟ + ภาพอ้างอิงทีละชิ้น → ทีมวาดเองทุกชิ้น + checklist ตรวจ (Issue template "Art Asset") |
 | 27 | [`27-crop-time-and-price-references.md`](references/27-crop-time-and-price-references.md) | ข้อมูลเวลาโต/ราคา/คุณภาพ/การเน่าของพืชจาก Heartopia, Harvest Moon, Coral Island, Stardew ฯลฯ แปลงเข้าสเกลเรา + ผลการเคาะ (มติอยู่ใน `14` ข้อ 1.1) |
+| 30 | [`30-character-creator-and-thai-font.md`](references/30-character-creator-and-thai-font.md) | วิจัยตัวสร้างตัวละครจาก Palia, Sun Haven, Animal Crossing และเปรียบเทียบฟอนต์ไทย |
 | **`proposals/`** | | **ข้อเสนอที่รอเจ้าของงานเคาะ (ไม่ใช่มติ — ห้ามใส่ `balance-config.ts` จนกว่าจะเคาะ)** |
 | — | [`proposals/README.md`](proposals/README.md) | สารบัญข้อเสนอ + สถานะ (🟡 รอเคาะ / ✅ เคาะแล้ว / ❌ ไม่เอา) |
 | — | [`proposals/issue-121-pending-numbers.md`](proposals/issue-121-pending-numbers.md) | ข้อเสนอ 3 ค่าที่ยังไม่เคาะของ #121 ข้อ ก (K ตลาด NPC · โอกาส 2★/5★ · `μ_stale`) พร้อมอ้างอิง ≥3 เกม + ป้ายความน่าเชื่อถือ |
+| — | [`proposals/interior-room-matrix.md`](proposals/interior-room-matrix.md) | Room matrix และพร็อพเฉพาะบ้าน/ร้าน พร้อม reference board สำหรับ #210 ก่อนทำแผนที่ `.tmj` ใน #141 |
+| — | [`assets/interior-room-reference-board.svg`](assets/interior-room-reference-board.svg) | Thumbnail board ของบ้านผู้เล่น บ้าน NPC และร้าน/อาคารใน MVP (schematic; ไม่ใช่ tilemap) |
 | **งานภาพ (ทีม UX ดูแล)** | | |
 | 05 | [`05-art-controls-ui-spec.md`](05-art-controls-ui-spec.md) | สเปกภาพ การควบคุม UI |
 | — | [`art-direction/index.html`](art-direction/index.html) | Art Direction Board 8 แนวภาพ |
@@ -65,7 +68,7 @@ harvest-syndicate/
 │   ├── game-design/                # สเปกระบบเกม: 03, 04, 06, 08, 09, 10, 11, 15, 16, 17, 18, 29
 │   ├── benchmarks/                 # เทียบเกมอ้างอิง: 02 Hay Day, 07 Stardew Valley
 │   ├── tech/                       # สถาปัตยกรรม: 12 Tech Stack & Art Pipeline, 19 Tech Foundation (+ มติโครงสร้าง), 26 Architecture Review
-│   ├── references/                 # ไฟล์อ้างอิง: 22 AI Art Prompt Guide (ภาพ AI ใช้เป็น concept/mood เท่านั้น), 23 Gemini Asset Brief Pack (กติกาภาพที่ล็อกแล้ว + บรีฟ/ref ทีละชิ้น → วาดเอง + checklist), 27 ข้อมูลเวลาโต/ราคาพืชจากเกมอื่น
+│   ├── references/                 # ไฟล์อ้างอิง: 22 AI Art Prompt Guide, 23 Gemini Asset Brief Pack, 27 ข้อมูลพืช, 30 วิจัยตัวละครและฟอนต์ไทย
 │   ├── proposals/                # ข้อเสนอที่รอเจ้าของงานเคาะ (ไม่ใช่มติ) ทำตาม reference-research — สารบัญ + สถานะที่ proposals/README.md
 │   ├── assets/                     # ภาพใน README/Wiki: keyart-ai-concept.jpg (AI concept) + cover-concept.svg (แบบร่าง pixel 32px Hi-bit จาก scripts/make-cover.py)
 │   ├── 05-art-controls-ui-spec.md  # สเปกภาพ/การควบคุม/UI (ทีม UX ดูแล)

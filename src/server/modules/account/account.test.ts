@@ -5,6 +5,7 @@ import express from "express";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { assertSafeConfig } from "../../core/config.js";
 import { createMemoryDb } from "../../db/memory-db.js";
+import { DEFAULT_CHARACTER_APPEARANCE, type CharacterAppearance } from "../../../shared/protocol.js";
 import { accounts, bills, characterArchive, economyLedger, players, sessions } from "../../db/schema/index.js";
 import type { Database } from "../../db/types.js";
 import { checkIdToken, type FetchLike } from "./google.js";
@@ -35,6 +36,8 @@ let googleAud = CLIENT.clientId;
 let tokenCalls: string[] = [];
 let jailed = false;
 const deleted: number[] = [];
+const replaced: number[] = [];
+const revoked: number[] = [];
 
 const fakeFetch: FetchLike = async (_url, init) => {
   tokenCalls.push(init.body);
@@ -48,7 +51,16 @@ const guards: DeleteGuards = {
 
 beforeAll(async () => {
   ({ db, close } = await createMemoryDb());
-  const acc = createAccounts({ db: () => db, config: cfg, fetch: fakeFetch, now: () => now, guards, onCharacterDeleted: (id) => deleted.push(id) });
+  const acc = createAccounts({
+    db: () => db,
+    config: cfg,
+    fetch: fakeFetch,
+    now: () => now,
+    guards,
+    onCharacterDeleted: (id) => deleted.push(id),
+    onSessionReplaced: (id) => replaced.push(id),
+    onSessionRevoked: (id) => revoked.push(id),
+  });
   const app = express();
   const api = express.Router();
   acc.routes(api);
@@ -58,12 +70,18 @@ beforeAll(async () => {
   base = `http://localhost:${(server.address() as AddressInfo).port}`;
 });
 afterAll(async () => { server.close(); await close(); });
-beforeEach(() => { jailed = false; googleAud = CLIENT.clientId; tokenCalls = []; });
+beforeEach(() => { jailed = false; googleAud = CLIENT.clientId; tokenCalls = []; replaced.length = 0; revoked.length = 0; });
 
 /** ส่งโดยแกล้งว่าเข้ามาทางที่อยู่ localhost:5173 (เหมือนผ่าน proxy) */
 const req = (path: string, init: RequestInit & { host?: string } = {}) =>
   fetch(`${base}${path}`, { redirect: "manual", ...init, headers: { "x-forwarded-host": init.host ?? "localhost:5173", "x-forwarded-proto": "http", ...(init.headers as object) } });
-const body = async (r: Response) => (await r.json()) as { ok: boolean; code?: string; token?: string; character?: { name: string } | null; playerId?: number };
+const body = async (r: Response) => (await r.json()) as {
+  ok: boolean;
+  code?: string;
+  token?: string;
+  character?: { name: string; appearance: CharacterAppearance } | null;
+  playerId?: number;
+};
 
 /** ล็อกอินครบวง: เริ่ม → (Google) → callback โดยเบราว์เซอร์เดิมแนบ cookie state กลับมา */
 async function googleLogin(o: { stateCookie?: string | null } = {}): Promise<{ cookie: string; location: string; status: number; code?: string }> {
@@ -98,16 +116,18 @@ describe("Google Login", () => {
     expect([r.status, (await body(r)).code]).toEqual([400, "account.bad_origin"]);
   });
 
-  it("callback สำเร็จ → ตั้ง cookie HttpOnly แล้วกลับหน้าเกม · ล็อกอินซ้ำได้บัญชีเดิม", async () => {
+  it("callback สำเร็จ → ตั้ง cookie HttpOnly แล้วกลับหน้าเกม · ล็อกอินซ้ำจากเบราว์เซอร์ใหม่เพิกถอน session เก่า", async () => {
     googleSub = "g-login";
     const a = await googleLogin();
     expect(a.location).toBe("http://localhost:5173/");
     expect(a.cookie).toMatch(/^hs_session=/);
     expect(tokenCalls[0]).toContain("code_verifier=");
-    await googleLogin();
+    const b = await googleLogin();
     expect((await db.select().from(accounts).where(eq(accounts.googleSub, "g-login"))).length).toBe(1);
-    const me = await body(await req("/api/auth/me", { headers: { cookie: a.cookie } }));
-    expect(me).toEqual({ ok: true, character: null });
+    const oldMe = await body(await req("/api/auth/me", { headers: { cookie: a.cookie } }));
+    expect(oldMe).toEqual({ ok: false, code: "account.unauthenticated" });
+    const newMe = await body(await req("/api/auth/me", { headers: { cookie: b.cookie } }));
+    expect(newMe).toEqual({ ok: true, character: null });
   });
 
   it("callback จากเบราว์เซอร์อื่น (ไม่มี/ไม่ตรง cookie state) → account.google_failed ไม่สร้าง session", async () => {
@@ -157,6 +177,18 @@ describe("Google Login", () => {
     s.close();
     expect([r.status, (await body(r)).code]).toEqual([503, "account.google_not_configured"]);
   });
+
+  it("browser without Google config returns to the game with an in-app error", async () => {
+    const acc = createAccounts({ db: () => db, config: { ...cfg, google: undefined } });
+    const app = express(); const api = express.Router(); acc.routes(api); app.use("/api", api);
+    const s = createServer(app); await new Promise<void>((r) => s.listen(0, r));
+    const r = await fetch(`http://localhost:${(s.address() as AddressInfo).port}/api/auth/google`, {
+      redirect: "manual",
+      headers: { accept: "text/html", "x-forwarded-host": "localhost:5173", "x-forwarded-proto": "http" },
+    });
+    s.close();
+    expect([r.status, r.headers.get("location")]).toEqual([302, "http://localhost:5173/?login_error=account.google_not_configured"]);
+  });
 });
 
 describe("session + กัน CSRF", () => {
@@ -167,10 +199,20 @@ describe("session + กัน CSRF", () => {
   it("POST ด้วย cookie ต้องมี Origin ที่อนุญาต · Bearer ไม่ต้อง", async () => {
     googleSub = "g-csrf";
     const { cookie } = await googleLogin();
-    const post = (headers: Record<string, string>) => req("/api/character", { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify({ name: "กันซีเซิร์ฟ" }) });
+    const post = (headers: Record<string, string>) => req("/api/character", {
+      method: "POST",
+      headers: { "content-type": "application/json", ...headers },
+      body: JSON.stringify({ name: "กันซีเซิร์ฟ", appearance: DEFAULT_CHARACTER_APPEARANCE }),
+    });
+    const patch = (headers: Record<string, string>) => req("/api/character/appearance", {
+      method: "PATCH",
+      headers: { "content-type": "application/json", ...headers },
+      body: JSON.stringify(DEFAULT_CHARACTER_APPEARANCE),
+    });
     expect((await body(await post({ cookie }))).code).toBe("account.bad_origin");
     expect((await body(await post({ cookie, origin: "https://evil.example" }))).code).toBe("account.bad_origin");
     expect((await body(await post({ cookie, origin: "http://localhost:5173" }))).ok).toBe(true);
+    expect((await body(await patch({ cookie }))).code).toBe("account.bad_origin");
   });
 
   it("session หมดอายุ / ออกจากระบบแล้ว ใช้ไม่ได้", async () => {
@@ -183,6 +225,23 @@ describe("session + กัน CSRF", () => {
     expect((await body(await req("/api/auth/me", { headers: bearer(t2) }))).code).toBe("account.unauthenticated");
   });
 
+  it("ล็อกอินจากเบราว์เซอร์ที่ 2 และออกจากระบบแจ้งเตะห้องเกม + เพิกถอน session เก่า", async () => {
+    const t1 = await devLogin("two-browsers");
+    const created = await body(await req("/api/character", {
+      method: "POST",
+      headers: { "content-type": "application/json", ...bearer(t1) },
+      body: JSON.stringify({ name: "สองจอ", appearance: DEFAULT_CHARACTER_APPEARANCE }),
+    }));
+    expect(created.ok).toBe(true);
+    const t2 = await devLogin("two-browsers");
+    expect(replaced).toEqual([created.playerId]);
+    expect((await body(await req("/api/auth/me", { headers: bearer(t1) }))).code).toBe("account.unauthenticated");
+    expect((await body(await req("/api/auth/me", { headers: bearer(t2) }))).ok).toBe(true);
+    expect((await body(await req("/api/auth/logout", { method: "POST", headers: bearer(t2) }))).ok).toBe(true);
+    expect(revoked).toEqual([created.playerId]);
+    expect((await body(await req("/api/auth/me", { headers: bearer(t2) }))).code).toBe("account.unauthenticated");
+  });
+
   it("เก็บแค่ hash ของ token ใน DB", async () => {
     const t = await devLogin("hash");
     const rows = await db.select().from(sessions);
@@ -192,7 +251,11 @@ describe("session + กัน CSRF", () => {
 });
 
 describe("ตัวละคร: 1 บัญชี = 1 ตัว · ลบ", () => {
-  const create = (t: string, name: string) => req("/api/character", { method: "POST", headers: { "content-type": "application/json", ...bearer(t) }, body: JSON.stringify({ name }) }).then(body);
+  const create = (t: string, name: string, appearance: CharacterAppearance = DEFAULT_CHARACTER_APPEARANCE) => req("/api/character", {
+    method: "POST",
+    headers: { "content-type": "application/json", ...bearer(t) },
+    body: JSON.stringify({ name, appearance }),
+  }).then(body);
   const del = (t: string) => req("/api/character", { method: "DELETE", headers: bearer(t) }).then(body);
 
   it("สร้างได้ 1 ตัว · ชื่อผิดรูปแบบ/ซ้ำ ถูกปฏิเสธ · ชื่อไทยได้", async () => {
@@ -202,7 +265,38 @@ describe("ตัวละคร: 1 บัญชี = 1 ตัว · ลบ", () 
     expect((await create(a, "ชาวนา ขยัน")).ok).toBe(true);
     expect((await create(a, "อีกตัว")).code).toBe("account.has_character");
     expect((await create(b, "ชาวนา  ขยัน")).code).toBe("account.name_taken"); // เว้นวรรคซ้อนถูกรวม
-    expect((await body(await req("/api/auth/me", { headers: bearer(a) }))).character?.name).toBe("ชาวนา ขยัน");
+    expect((await body(await req("/api/auth/me", { headers: bearer(a) }))).character).toEqual({
+      id: expect.any(Number),
+      name: "ชาวนา ขยัน",
+      appearance: DEFAULT_CHARACTER_APPEARANCE,
+    });
+  });
+
+  it("persists detailed appearance, allows free edits, and rejects unknown values", async () => {
+    const t = await devLogin("appearance");
+    const invalid = await req("/api/character", {
+      method: "POST",
+      headers: { "content-type": "application/json", ...bearer(t) },
+      body: JSON.stringify({ name: "ผู้เลือกชุด", appearance: { ...DEFAULT_CHARACTER_APPEARANCE, gender: "unknown" } }),
+    });
+    expect([invalid.status, (await body(invalid)).code]).toEqual([400, "invalid_payload"]);
+    const appearance: CharacterAppearance = { ...DEFAULT_CHARACTER_APPEARANCE, gender: "female", hairStyle: "braid", headwear: "strawHat", bottomStyle: "skirt", shoeStyle: "sandals" };
+    expect((await create(t, "ผู้เลือกชุด", appearance)).ok).toBe(true);
+    expect((await body(await req("/api/auth/me", { headers: bearer(t) }))).character).toMatchObject({
+      name: "ผู้เลือกชุด",
+      appearance,
+    });
+    expect((await body(await req("/api/character", { headers: bearer(t) }))).character).toMatchObject({
+      appearance,
+    });
+    const edited = { ...appearance, hairColor: "silver" as const, glasses: "round" as const };
+    const update = await req("/api/character/appearance", {
+      method: "PATCH",
+      headers: { "content-type": "application/json", ...bearer(t) },
+      body: JSON.stringify(edited),
+    });
+    expect([update.status, (await body(update)).ok]).toEqual([200, true]);
+    expect((await body(await req("/api/auth/me", { headers: bearer(t) }))).character).toMatchObject({ appearance: edited });
   });
 
   it("ลบไม่ได้ถ้ามีบิลค้าง / ติดคุก", async () => {

@@ -5,7 +5,7 @@
  * กรณีลบไม่ได้เพราะมีหนี้/ติดคุก/ลบซ้ำเร็วเกิน อยู่ในเทสต์ `src/server/modules/account/account.test.ts`
  */
 import { Client, type Room } from "@colyseus/sdk";
-import { CloseCode, JoinErrorCode, type Ack } from "../src/shared/protocol.js";
+import { CloseCode, DEFAULT_CHARACTER_APPEARANCE, JoinErrorCode, type Ack } from "../src/shared/protocol.js";
 import { api, devLogin, WS } from "./lib/dev-login.js";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -23,11 +23,11 @@ const name = `ลองล็อกอิน${run}`;
 check("1) ไม่ล็อกอิน → เข้าห้องไม่ได้", await joinCode(new Client(WS)), JoinErrorCode.unauthenticated);
 const token = await devLogin(`try-auth-${run}`);
 check("2) ล็อกอินแล้วแต่ยังไม่มีตัวละคร → เข้าไม่ได้", await joinCode(withToken(token)), JoinErrorCode.noCharacter);
-check("3) ชื่อสั้นเกิน → ปฏิเสธ", (await api(token, "POST", "/character", { name: "ก" })).code, "account.invalid_name");
-check("4) สร้างตัวละคร", (await api(token, "POST", "/character", { name })).ok, true);
+check("3) ชื่อสั้นเกิน → ปฏิเสธ", (await api(token, "POST", "/character", { name: "ก", appearance: DEFAULT_CHARACTER_APPEARANCE })).code, "account.invalid_name");
+check("4) สร้างตัวละคร", (await api(token, "POST", "/character", { name, appearance: DEFAULT_CHARACTER_APPEARANCE })).ok, true);
 const kit = (await api(token, "GET", "/character")).character as { cash: number; backpack: unknown[] };
 check("4.1) ตัวละครใหม่ได้ชุดเริ่มต้น (#78)", [kit.cash, kit.backpack.length], [50, 6]);
-check("5) สร้างตัวที่ 2 ในบัญชีเดียว → ไม่ได้", (await api(token, "POST", "/character", { name: `${name}2` })).code, "account.has_character");
+check("5) สร้างตัวที่ 2 ในบัญชีเดียว → ไม่ได้", (await api(token, "POST", "/character", { name: `${name}2`, appearance: DEFAULT_CHARACTER_APPEARANCE })).code, "account.has_character");
 check("6) /api/auth/me เห็นชื่อตัวละคร", ((await api(token, "GET", "/auth/me")).character as { name: string }).name, name);
 
 // เข้าห้อง แท็บที่ 1
@@ -68,7 +68,7 @@ check("12) ลบตัวละคร", (await api(token, "DELETE", "/character
 await sleep(300);
 check("13) ลบแล้วถูกตัดออกจากห้อง", tab3Closed, CloseCode.characterDeleted);
 check("14) ลบแล้วเข้าห้องไม่ได้ (ไม่มีตัวละคร)", await joinCode(withToken(token)), JoinErrorCode.noCharacter);
-check("15) สร้างใหม่ด้วยชื่อเดิมได้", (await api(token, "POST", "/character", { name })).ok, true);
+check("15) สร้างใหม่ด้วยชื่อเดิมได้", (await api(token, "POST", "/character", { name, appearance: DEFAULT_CHARACTER_APPEARANCE })).ok, true);
 await api(token, "DELETE", "/character"); // เก็บกวาด (ถ้าตั้ง CHARACTER_DELETE_COOLDOWN_HOURS ไว้ ข้อนี้จะโดนกันลบซ้ำ — ไม่นับผล)
 
 check("16) ออกจากระบบ → token ใช้ไม่ได้", [(await api(token, "POST", "/auth/logout")).ok, (await api(token, "GET", "/auth/me")).code], [true, "account.unauthenticated"]);

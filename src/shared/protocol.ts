@@ -89,7 +89,80 @@ export const AccountCode = z.enum([
 ]);
 export type AccountCode = z.infer<typeof AccountCode>;
 
-export const CharacterCreate = z.object({ name: z.string() }).strict();
+export const CharacterGender = z.enum(["male", "female", "unspecified"]);
+export type CharacterGender = z.infer<typeof CharacterGender>;
+
+export const SkinTone = z.enum(["porcelain", "fair", "warm", "tan", "brown", "deep"]);
+export type SkinTone = z.infer<typeof SkinTone>;
+
+export const EyeColor = z.enum(["brown", "hazel", "green", "blue", "gray", "violet"]);
+export type EyeColor = z.infer<typeof EyeColor>;
+
+export const HairStyle = z.enum(["short", "bob", "long", "curly", "ponytail", "braid"]);
+export type HairStyle = z.infer<typeof HairStyle>;
+
+export const HairColor = z.enum(["black", "darkBrown", "brown", "auburn", "blonde", "silver", "blue", "pink"]);
+export type HairColor = z.infer<typeof HairColor>;
+
+export const Headwear = z.enum(["none", "strawHat", "beret", "bonnet", "beanie", "flowerCrown"]);
+export type Headwear = z.infer<typeof Headwear>;
+
+export const Glasses = z.enum(["none", "round", "square", "thin"]);
+export type Glasses = z.infer<typeof Glasses>;
+
+export const TopStyle = z.enum(["workShirt", "blouse", "tunic", "overalls", "vest", "sweater"]);
+export type TopStyle = z.infer<typeof TopStyle>;
+
+export const ClothingColor = z.enum(["cream", "brown", "red", "orange", "yellow", "green", "blue", "purple", "rose"]);
+export type ClothingColor = z.infer<typeof ClothingColor>;
+
+export const BottomStyle = z.enum(["trousers", "shorts", "skirt"]);
+export type BottomStyle = z.infer<typeof BottomStyle>;
+
+export const ShoeStyle = z.enum(["boots", "shoes", "sandals", "sneakers"]);
+export type ShoeStyle = z.infer<typeof ShoeStyle>;
+
+export const ShoeColor = z.enum(["brown", "black", "cream", "red", "green", "blue"]);
+export type ShoeColor = z.infer<typeof ShoeColor>;
+
+export const CharacterAppearance = z.object({
+  gender: CharacterGender,
+  skinTone: SkinTone,
+  eyeColor: EyeColor,
+  hairStyle: HairStyle,
+  hairColor: HairColor,
+  headwear: Headwear,
+  glasses: Glasses,
+  topStyle: TopStyle,
+  topColor: ClothingColor,
+  bottomStyle: BottomStyle,
+  bottomColor: ClothingColor,
+  shoeStyle: ShoeStyle,
+  shoeColor: ShoeColor,
+}).strict();
+export type CharacterAppearance = z.infer<typeof CharacterAppearance>;
+
+export const DEFAULT_CHARACTER_APPEARANCE: CharacterAppearance = {
+  gender: "unspecified",
+  skinTone: "warm",
+  eyeColor: "brown",
+  hairStyle: "short",
+  hairColor: "darkBrown",
+  headwear: "none",
+  glasses: "none",
+  topStyle: "workShirt",
+  topColor: "green",
+  bottomStyle: "trousers",
+  bottomColor: "brown",
+  shoeStyle: "boots",
+  shoeColor: "brown",
+};
+
+export const CharacterCreate = z.object({
+  name: z.string(),
+  appearance: CharacterAppearance,
+}).strict();
+export type CharacterCreateInput = z.infer<typeof CharacterCreate>;
 
 /**
  * close code ตอน server ตัดการเชื่อมต่อห้อง (WebSocket 4000–4999)

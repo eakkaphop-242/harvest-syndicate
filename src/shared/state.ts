@@ -19,6 +19,8 @@ export class PlayerState extends Schema {
   /** ทิศที่หัน (ไว้เล่นอนิเมชัน) */
   @type("string") facing: "up" | "down" | "left" | "right" = "down";
   @type("boolean") moving = false;
+  /** กำลังวิ่งเร็ว (กด Shift + มี Stamina พอ) */
+  @type("boolean") sprinting = false;
   /** หลุดการเชื่อมต่อ รอกลับมา (allowReconnection) */
   @type("boolean") away = false;
 }

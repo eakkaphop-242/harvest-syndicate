@@ -60,7 +60,13 @@ export class LoginScene extends Phaser.Scene {
       { image: this.add.image(0, 0, "login-pine", 0).setOrigin(0.5, 1).setDepth(3.6), x: 0.52, y: 0.73, scale: 0.6 },
       { image: this.add.image(0, 0, "login-pine", 0).setOrigin(0.5, 1).setDepth(3.6), x: 0.31, y: 0.77, scale: 0.7 },
     ];
-    this.scale.on("resize", (size: Phaser.Structs.Size) => this.layout(size.width, size.height));
+    const onResize = (size: Phaser.Structs.Size) => {
+      if (!this.scene.isActive("LoginScene")) return;
+      this.layout(size.width, size.height);
+    };
+    this.scale.on("resize", onResize);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off("resize", onResize));
+    this.events.once(Phaser.Scenes.Events.DESTROY, () => this.scale.off("resize", onResize));
     this.layout(this.scale.width, this.scale.height);
   }
 

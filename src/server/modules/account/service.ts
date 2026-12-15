@@ -2,7 +2,9 @@ import { createHash } from "node:crypto";
 import express, { type Request, type Response, type Router } from "express";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { listStores } from "../inventory/storage.js";
+import { BALANCE } from "../../../shared/balance-config.js";
 import { freshView } from "../../../shared/spoilage.js";
+import { staminaNow } from "../../../shared/stamina.js";
 import { AccountCode, CharacterAppearance, CharacterCreate, type CharacterCreateInput, type CharacterAppearance as CharacterAppearanceInput } from "../../../shared/protocol.js";
 import { log } from "../../core/log.js";
 import { accounts, bills, characterArchive, farmPlots, inventoryItems, players, sessions } from "../../db/schema/index.js";
@@ -286,16 +288,34 @@ export function createAccounts(deps: AccountDeps) {
         name: players.name,
         cash: players.cash,
         appearance: players.appearance,
+        stamina: players.stamina,
+        staminaAt: players.staminaAt,
       }).from(players).where(eq(players.id, a.playerId));
       const plots = await db.select({ zone: farmPlots.zone, plot: farmPlots.plot }).from(farmPlots).where(eq(farmPlots.ownerId, a.playerId));
       const now = Date.now();
+      const maxStamina = BALANCE.stamina.max;
+      const currentStamina =
+        p?.stamina == null || p?.staminaAt == null
+          ? maxStamina
+          : Math.round(staminaNow({ value: p.stamina, updatedAtMs: p.staminaAt.getTime() }, now));
       const rows = await db.select().from(inventoryItems).where(and(eq(inventoryItems.playerId, a.playerId), eq(inventoryItems.container, "backpack"))).orderBy(inventoryItems.slot);
       // ดาว/ความสด ณ ตอนนี้ (#53) — client นับต่อเองได้จาก agedHours ด้วย shared/spoilage.ts
       const backpack = rows.map((i) => {
         const v = freshView(i, "backpack", now);
         return { slot: i.slot, itemId: i.itemId, qty: i.qty, star: v.star, freshness: v.stage, agedHours: v.agedHours };
       });
-      res.json({ ok: true, character: { ...p, plots, backpack, stores: await listStores(db, a.playerId, now) } });
+      res.json({
+        ok: true,
+        character: {
+          name: p?.name,
+          cash: p?.cash,
+          appearance: p?.appearance,
+          stamina: { current: currentStamina, max: maxStamina },
+          plots,
+          backpack,
+          stores: await listStores(db, a.playerId, now),
+        },
+      });
     });
 
     r.post("/character", json, async (req, res) => {

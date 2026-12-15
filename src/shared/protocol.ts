@@ -232,8 +232,12 @@ const Tile = { tileX: uint(MAP_MAX_TILES), tileY: uint(MAP_MAX_TILES) };
  * ตัวอย่าง: `"farming.till": z.object({ tx: uint(MAP_MAX), ty: uint(MAP_MAX) })`
  */
 export const ClientMessages = {
-  /** เดิน: ส่งแค่ทิศ (-1/0/1) ตอนทิศเปลี่ยน — server ขยับเองทุก tick 20 Hz (docs/tech/19 ข้อ 0.7) */
-  "movement.move": z.object({ dx: z.union([z.literal(-1), z.literal(0), z.literal(1)]), dy: z.union([z.literal(-1), z.literal(0), z.literal(1)]) }).strict(),
+  /** เดิน: ส่งแค่ทิศ (-1/0/1) และสถานะวิ่ง (sprint) ตอนเปลี่ยน — server ขยับเองทุก tick 20 Hz (docs/tech/19 ข้อ 0.7) */
+  "movement.move": z.object({
+    dx: z.union([z.literal(-1), z.literal(0), z.literal(1)]),
+    dy: z.union([z.literal(-1), z.literal(0), z.literal(1)]),
+    sprint: z.boolean().optional(),
+  }).strict(),
   /** ทำฟาร์ม (#76): ส่งช่องเป้าหมาย — server ตรวจว่าเป็นช่องตรงหน้าจริง (รดน้ำ: หรือช่องที่ยืน) */
   "farm.till": z.object(Tile).strict(),
   "farm.water": z.object(Tile).strict(),

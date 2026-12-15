@@ -2,7 +2,8 @@ import { h, type ComponentChildren } from "preact";
 import type { CharacterAppearance, CharacterCreateInput } from "../../shared/protocol.js";
 import { CharacterCreator } from "./character-creator.js";
 import { CharacterBaseWipPreview } from "./character-base-wip-preview.js";
-import { formatZoneLabel } from "../scenes/town-scene.js";
+import { TownHud, type TownHudToast } from "./town-hud.js";
+import type { CharacterHudSnapshot, WorldClockSnapshot } from "../game/game-hud-model.js";
 import "./login-screen.css";
 
 export type LoginState =
@@ -11,7 +12,17 @@ export type LoginState =
   | { kind: "session-error"; error: string; notice?: string }
   | { kind: "needs-character"; error?: string; notice?: string; submitting?: boolean }
   | { kind: "connecting"; name: string; appearance: CharacterAppearance }
-  | { kind: "connected"; name: string; appearance: CharacterAppearance; zone?: string }
+  | {
+      kind: "connected";
+      name: string;
+      appearance: CharacterAppearance;
+      zone?: string;
+      character?: CharacterHudSnapshot | null;
+      world?: WorldClockSnapshot | null;
+      selectedSlot?: number;
+      toast?: TownHudToast | null;
+      worldReady?: boolean;
+    }
   | {
       kind: "connection-error";
       name: string;
@@ -29,6 +40,7 @@ type LoginScreenProps = {
   onCreateCharacter: (input: CharacterCreateInput) => void;
   onRetrySession: () => void;
   onRetryConnection: (name: string, appearance: CharacterAppearance) => void;
+  onSelectHotbarSlot?: (slot: number) => void;
   onLogout: () => void;
 };
 
@@ -55,6 +67,7 @@ export function LoginScreen({
   onCreateCharacter,
   onRetrySession,
   onRetryConnection,
+  onSelectHotbarSlot,
   onLogout,
 }: LoginScreenProps) {
   const error = "error" in state ? state.error : undefined;
@@ -74,6 +87,24 @@ export function LoginScreen({
       },
       "ออกจากระบบ",
     );
+
+  if (state.kind === "checking") {
+    return h(
+      "div",
+      { className: "town-loading-curtain", role: "status", "aria-live": "polite" },
+      h(
+        "div",
+        { className: "town-loading-card" },
+        h("span", { className: "wood-plaque town-loading-card__plaque" }, "Harvest Syndicate"),
+        h(
+          "p",
+          { className: "town-loading-card__text" },
+          h("span", { className: "login-spinner", "aria-hidden": true }),
+          ` ${state.label ?? "กำลังตรวจสอบบัญชี..."}`,
+        ),
+      ),
+    );
+  }
 
   let title = "กลับสู่หมู่บ้าน";
   let intro = "เข้าสู่ระบบเพื่อกลับไปยังบ้านและเรื่องราวของคุณ";
@@ -102,7 +133,7 @@ export function LoginScreen({
         )
       : null,
   ];
-  let statusText = state.kind === "checking" ? (state.label ?? "กำลังตรวจสอบบัญชี...") : "";
+  let statusText = "";
 
   if (state.kind === "session-error") {
     title = "ประตูหมู่บ้านติดขัด";
@@ -125,23 +156,17 @@ export function LoginScreen({
     statusText = "กำลังเชื่อมต่อเซิร์ฟเวอร์...";
     content = h(CharacterArrival, { name: state.name, appearance: state.appearance });
   } else if (state.kind === "connected") {
-    return h(
-      "div",
-      { className: "town-hud", role: "region", "aria-label": "แถบสถานะหมู่บ้าน" },
-      h(
-        "div",
-        { className: "wood-plaque town-hud__badge" },
-        h("span", { className: "town-hud__name" }, state.name),
-        h("span", { className: "town-hud__sep", "aria-hidden": true }, "·"),
-        h("span", { className: "town-hud__zone" }, formatZoneLabel(state.zone ?? "")),
-      ),
-      h(
-        "div",
-        { className: "town-hud__actions" },
-        h("span", { className: "town-hud__hint" }, "WASD / ลูกศร เดิน"),
-        logoutButton("login-button login-button--quiet login-button--compact"),
-      ),
-    );
+    return h(TownHud, {
+      name: state.name,
+      zone: state.zone ?? "",
+      character: state.character ?? null,
+      world: state.world ?? null,
+      selectedSlot: state.selectedSlot ?? 0,
+      toast: state.toast ?? null,
+      worldReady: state.worldReady ?? true,
+      onSelectSlot: (slot) => onSelectHotbarSlot?.(slot),
+      onLogout,
+    });
   } else if (state.kind === "connection-error") {
     title = state.replaced ? "มีการเข้าสู่ระบบจากที่อื่น" : "ยังเข้าเมืองไม่ได้";
     intro = state.replaced
@@ -180,10 +205,10 @@ export function LoginScreen({
           role: statusIsError ? "alert" : "status",
           "aria-live": "polite",
         },
-        state.kind === "checking" || state.kind === "connecting"
+        state.kind === "connecting"
           ? h("span", { className: "login-spinner", "aria-hidden": true })
           : null,
-        state.kind === "checking" || state.kind === "connecting" ? " " : null,
+        state.kind === "connecting" ? " " : null,
         statusText,
       )
     : null;

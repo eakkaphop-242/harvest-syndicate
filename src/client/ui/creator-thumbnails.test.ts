@@ -80,34 +80,41 @@ describe("creator option thumbnails (#249)", () => {
     expect(info.height).toBe(480);
 
     // Every pixel must have hard binary alpha (0 or 255 — no anti-aliased semi-alpha)
+    let semiAlpha = 0;
     for (let i = 3; i < data.length; i += 4) {
-      expect(data[i] === 0 || data[i] === 255).toBe(true);
+      if (data[i] !== 0 && data[i] !== 255) semiAlpha++;
     }
+    expect(semiAlpha).toBe(0);
 
     // Populated cells must have pixels strictly inside the 38px view window
     for (const cell of manifest.cells) {
       let count = 0;
+      let outOfWindow = 0;
       for (let y = 0; y < 48; y++) {
         for (let x = 0; x < 32; x++) {
           const alpha = data[((cell.row * 48 + y) * 96 + (cell.col * 32 + x)) * 4 + 3];
           if (alpha === 255) {
             count++;
-            expect(y).toBeGreaterThanOrEqual(CREATOR_THUMBNAIL_VIEW_Y_OFFSET);
-            expect(y).toBeLessThan(CREATOR_THUMBNAIL_VIEW_Y_OFFSET + 38);
+            if (y < CREATOR_THUMBNAIL_VIEW_Y_OFFSET || y >= CREATOR_THUMBNAIL_VIEW_Y_OFFSET + 38) {
+              outOfWindow++;
+            }
           }
         }
       }
       expect(count).toBeGreaterThan(50);
+      expect(outOfWindow).toBe(0);
     }
 
     // Blank cells must be 100% transparent
     for (const blank of manifest.blankCells) {
+      let nonTransparent = 0;
       for (let y = 0; y < 48; y++) {
         for (let x = 0; x < 32; x++) {
           const alpha = data[((blank.row * 48 + y) * 96 + (blank.col * 32 + x)) * 4 + 3];
-          expect(alpha).toBe(0);
+          if (alpha !== 0) nonTransparent++;
         }
       }
+      expect(nonTransparent).toBe(0);
     }
   });
 });

@@ -24,14 +24,17 @@ describe("starter farmer outfit layers (#241)", () => {
       expect(info.width).toBe(192);
       expect(info.height).toBe(256);
 
+      let semiAlpha = 0;
+      let magentaPixels = 0;
       for (let i = 0; i < data.length; i += 4) {
         const r = data[i]!, g = data[i + 1]!, b = data[i + 2]!, a = data[i + 3]!;
-        expect(a === 0 || a === 255).toBe(true);
-        if (a === 255) {
-          const isMagenta = r > 170 && b > 170 && g < 100 && r - g > 80 && b - g > 80;
-          expect(isMagenta).toBe(false);
+        if (a !== 0 && a !== 255) semiAlpha++;
+        if (a === 255 && r > 170 && b > 170 && g < 100 && r - g > 80 && b - g > 80) {
+          magentaPixels++;
         }
       }
+      expect(semiAlpha, `${file} semi-alpha`).toBe(0);
+      expect(magentaPixels, `${file} magenta`).toBe(0);
 
       // All 4 directions × 3 poses must have opaque garment pixels inside their 64×64 cell
       for (let row = 0; row < 4; row++) {

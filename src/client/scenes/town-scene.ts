@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import type { Room } from "@colyseus/sdk";
-import type { CharacterAppearance } from "../../shared/protocol.js";
+import { CROPS } from "../../shared/crops.js";
+import { ServerMessages, type Ack, type CharacterAppearance } from "../../shared/protocol.js";
 import {
   animKey,
   appearanceCacheKey,
@@ -8,6 +9,12 @@ import {
   parseAppearanceJson,
   type FacingDir,
 } from "../game/character-sprite-baker.js";
+import {
+  cropSlugFromId,
+  frontTileOf,
+  resolvePrimaryAction,
+  type FarmTileView,
+} from "../game/game-hud-model.js";
 import {
   PROP_SPRITES,
   allWorldSpritesheets,
@@ -19,7 +26,9 @@ export type TownSceneData = {
   room: Room;
   localName: string;
   localAppearance: CharacterAppearance;
+  getSelectedItemId?: () => string | null;
   onZoneChange?: (zone: string) => void;
+  onAck?: (ack: Ack) => void;
 };
 
 type RemotePlayerState = {
@@ -157,7 +166,9 @@ export class TownScene extends Phaser.Scene {
   private room!: Room;
   private localName = "";
   private localAppearance!: CharacterAppearance;
+  private getSelectedItemId?: () => string | null;
   private onZoneChange?: (zone: string) => void;
+  private onAck?: (ack: Ack) => void;
 
   private activeZone = "";
   private loadingZone = "";
@@ -165,6 +176,11 @@ export class TownScene extends Phaser.Scene {
   private mapLayers: Phaser.Tilemaps.TilemapLayer[] = [];
   private worldObjects: Phaser.GameObjects.GameObject[] = [];
   private groundMarkers = new Map<string, GroundMarker>();
+  private farmTiles = new Map<string, FarmTileView>();
+  private farmVisuals = new Map<string, { soil: Phaser.GameObjects.Rectangle; crop?: Phaser.GameObjects.Image }>();
+  private targetCursor?: Phaser.GameObjects.Rectangle;
+  private farmPollTimer?: Phaser.Time.TimerEvent;
+  private reqSeq = 0;
 
   private avatars = new Map<string, PlayerAvatar>();
   private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
@@ -173,6 +189,8 @@ export class TownScene extends Phaser.Scene {
     A: Phaser.Input.Keyboard.Key;
     S: Phaser.Input.Keyboard.Key;
     D: Phaser.Input.Keyboard.Key;
+    E: Phaser.Input.Keyboard.Key;
+    SPACE: Phaser.Input.Keyboard.Key;
   };
   private lastInput = { dx: 0, dy: 0 };
   private blurHandler = () => this.sendMove(0, 0);
@@ -185,7 +203,9 @@ export class TownScene extends Phaser.Scene {
     this.room = data.room;
     this.localName = data.localName;
     this.localAppearance = data.localAppearance;
+    this.getSelectedItemId = data.getSelectedItemId;
     this.onZoneChange = data.onZoneChange;
+    this.onAck = data.onAck;
     this.activeZone = "";
     this.loadingZone = "";
     this.lastInput = { dx: 0, dy: 0 };
@@ -203,12 +223,28 @@ export class TownScene extends Phaser.Scene {
         });
       }
     }
+    for (const crop of CROPS) {
+      const slug = crop.nameEn.toLowerCase().replace(/\s+/g, "-");
+      const key = `crop-stage:${slug}`;
+      if (!this.textures.exists(key)) {
+        this.load.spritesheet(key, `/game/sprites/crops/${slug}-stages.png`, {
+          frameWidth: 32,
+          frameHeight: crop.tall ? 64 : 32,
+        });
+      }
+    }
   }
 
   create() {
     this.cameras.main.setBackgroundColor("#6a9453");
     this.cameras.main.setZoom(2);
     this.cameras.main.setRoundPixels(true);
+
+    this.targetCursor = this.add
+      .rectangle(0, 0, 30, 30, 0xfff3c4, 0.14)
+      .setStrokeStyle(1.5, 0xffdf7a, 0.85)
+      .setDepth(6)
+      .setVisible(false);
 
     if (this.input.keyboard) {
       this.cursors = this.input.keyboard.createCursorKeys();
@@ -217,8 +253,30 @@ export class TownScene extends Phaser.Scene {
         A: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.A),
         S: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.S),
         D: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D),
+        E: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.E),
+        SPACE: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE),
       };
     }
+
+    this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
+      if (pointer.leftButtonDown()) this.triggerPrimaryAction();
+    });
+
+    this.room.onMessage(ServerMessages.ack, (ack: Ack) => {
+      if (!this.scene.isActive(TownScene.KEY)) return;
+      this.onAck?.(ack);
+      if (ack.ok && ack.name.startsWith("farm.") && this.activeZone) {
+        void this.refreshFarmTiles(this.activeZone);
+      }
+    });
+
+    this.farmPollTimer = this.time.addEvent({
+      delay: 5_000,
+      loop: true,
+      callback: () => {
+        if (this.activeZone) void this.refreshFarmTiles(this.activeZone);
+      },
+    });
 
     window.addEventListener("blur", this.blurHandler);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
@@ -230,6 +288,10 @@ export class TownScene extends Phaser.Scene {
 
   private cleanup() {
     window.removeEventListener("blur", this.blurHandler);
+    this.farmPollTimer?.remove(false);
+    this.farmPollTimer = undefined;
+    this.targetCursor?.destroy();
+    this.targetCursor = undefined;
     this.sendMove(0, 0);
     for (const av of this.avatars.values()) {
       av.sprite.destroy();
@@ -241,7 +303,106 @@ export class TownScene extends Phaser.Scene {
       gm.container.destroy();
     }
     this.groundMarkers.clear();
+    this.clearFarmVisuals();
     this.clearMap();
+  }
+
+  private clearFarmVisuals() {
+    for (const v of this.farmVisuals.values()) {
+      v.soil.destroy();
+      v.crop?.destroy();
+    }
+    this.farmVisuals.clear();
+    this.farmTiles.clear();
+  }
+
+  private async refreshFarmTiles(zone: string) {
+    try {
+      const res = await fetch(`/api/farm/tiles?zone=${encodeURIComponent(zone)}`, { credentials: "same-origin" });
+      if (!res.ok) return;
+      const body = (await res.json()) as { ok?: boolean; tiles?: FarmTileView[] };
+      if (!body.ok || !Array.isArray(body.tiles) || !this.scene.isActive(TownScene.KEY) || this.activeZone !== zone) return;
+
+      const seen = new Set<string>();
+      for (const t of body.tiles) {
+        const key = `${t.tx},${t.ty}`;
+        seen.add(key);
+        this.farmTiles.set(key, t);
+
+        const cx = t.tx * 32 + 16;
+        const cy = t.ty * 32 + 16;
+        const soilColor = t.watered ? 0x5c3921 : 0x8d5f3c;
+        const borderColor = t.watered ? 0x3b2213 : 0x694226;
+
+        let vis = this.farmVisuals.get(key);
+        if (!vis) {
+          const soil = this.add.rectangle(cx, cy, 28, 28, soilColor).setStrokeStyle(1, borderColor).setDepth(3.2);
+          vis = { soil };
+          this.farmVisuals.set(key, vis);
+        } else {
+          vis.soil.setFillStyle(soilColor).setStrokeStyle(1, borderColor);
+        }
+
+        if (t.cropId) {
+          const slug = cropSlugFromId(t.cropId);
+          const texKey = slug ? `crop-stage:${slug}` : "";
+          if (texKey && this.textures.exists(texKey)) {
+            const totalFrames = Math.max(1, this.textures.get(texKey).frameTotal - 1);
+            const frame = t.ready ? totalFrames - 1 : Math.min(totalFrames - 1, Math.floor(t.progress * totalFrames));
+            const footY = t.ty * 32 + 30;
+            if (!vis.crop) {
+              vis.crop = this.add
+                .image(cx, footY, texKey, frame)
+                .setOrigin(0.5, 1)
+                .setDepth(10 + footY * 0.001);
+            } else {
+              vis.crop.setTexture(texKey, frame).setPosition(cx, footY).setDepth(10 + footY * 0.001);
+            }
+            vis.crop.setTint(t.withered ? 0x7a6a52 : 0xffffff);
+          }
+        } else if (vis.crop) {
+          vis.crop.destroy();
+          vis.crop = undefined;
+        }
+      }
+
+      for (const [key, vis] of this.farmVisuals) {
+        if (!seen.has(key)) {
+          vis.soil.destroy();
+          vis.crop?.destroy();
+          this.farmVisuals.delete(key);
+          this.farmTiles.delete(key);
+        }
+      }
+    } catch {
+      // Non-fatal: next poll or action ack will refresh tiles
+    }
+  }
+
+  private triggerPrimaryAction() {
+    const activeTag = document.activeElement?.tagName;
+    if (activeTag === "INPUT" || activeTag === "TEXTAREA") return;
+    const playersMap = (this.room?.state as { players?: Map<string, RemotePlayerState> } | undefined)?.players;
+    const me = playersMap?.get(this.room.sessionId);
+    if (!me) return;
+
+    const target = frontTileOf(me.x, me.y, normalizeFacing(me.facing));
+    const tile = this.farmTiles.get(`${target.tileX},${target.tileY}`) ?? null;
+    const groundMap = (this.room.state as { ground?: Map<string, RemoteGroundItemState> }).ground;
+    let hasGround = false;
+    groundMap?.forEach((g) => {
+      if (g.zone === this.activeZone && g.tx === target.tileX && g.ty === target.tileY) hasGround = true;
+    });
+
+    const selectedItemId = this.getSelectedItemId?.() ?? null;
+    const planned = resolvePrimaryAction(selectedItemId, target, tile, hasGround);
+    if (!planned) return;
+    const reqId = ++this.reqSeq;
+    try {
+      this.room.send(planned.type, { reqId, data: planned.payload });
+    } catch {
+      // Ignore if socket closed
+    }
   }
 
   private clearMap() {
@@ -317,10 +478,12 @@ export class TownScene extends Phaser.Scene {
         }
       }
       this.currentMap = map;
+      this.clearFarmVisuals();
       this.populateZoneObjects(zone, mapData, manifest);
       this.activeZone = zone;
       this.cameras.main.setBounds(0, 0, map.widthInPixels, map.heightInPixels);
       this.onZoneChange?.(zone);
+      void this.refreshFarmTiles(zone);
     } catch (err) {
       console.error(`Failed to render zone "${zone}":`, err);
     } finally {
@@ -332,7 +495,7 @@ export class TownScene extends Phaser.Scene {
     if (dx === this.lastInput.dx && dy === this.lastInput.dy) return;
     this.lastInput = { dx, dy };
     try {
-      this.room?.send("movement.move", { dx, dy });
+      this.room?.send("movement.move", { reqId: ++this.reqSeq, data: { dx, dy } });
     } catch {
       // Ignore if room already closed during transition
     }
@@ -432,10 +595,18 @@ export class TownScene extends Phaser.Scene {
     const playersMap = (this.room.state as { players?: Map<string, RemotePlayerState> }).players;
     if (!playersMap || typeof playersMap.forEach !== "function") return;
 
+    if (this.wasd && (Phaser.Input.Keyboard.JustDown(this.wasd.SPACE) || Phaser.Input.Keyboard.JustDown(this.wasd.E))) {
+      this.triggerPrimaryAction();
+    }
+
     const mySessionId = this.room.sessionId;
     const myPlayer = playersMap.get(mySessionId);
     if (myPlayer?.zone && myPlayer.zone !== this.activeZone) {
       void this.switchZone(myPlayer.zone);
+    }
+    if (myPlayer && this.targetCursor) {
+      const target = frontTileOf(myPlayer.x, myPlayer.y, normalizeFacing(myPlayer.facing));
+      this.targetCursor.setPosition(target.tileX * 32 + 16, target.tileY * 32 + 16).setVisible(true);
     }
     const viewZone = this.activeZone || myPlayer?.zone || "";
     const lerpAlpha = Math.min(1, (delta / 1000) * 16);

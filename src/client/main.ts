@@ -1,7 +1,13 @@
 import Phaser from "phaser";
 import { Client } from "@colyseus/sdk";
 import { render, h } from "preact";
-import { AccountCode, type CharacterAppearance, type CharacterCreateInput } from "../shared/protocol.js";
+import { AccountCode, type Ack, type CharacterAppearance, type CharacterCreateInput } from "../shared/protocol.js";
+import {
+  formatAckToast,
+  type CharacterHudSnapshot,
+  type WorldClockSnapshot,
+} from "./game/game-hud-model.js";
+import type { TownHudToast } from "./ui/town-hud.js";
 import {
   accountErrorMessage,
   classifyRoomError,
@@ -24,7 +30,56 @@ const client = new Client(`${wsProto}://${host}`);
 
 let activeRoom: Awaited<ReturnType<typeof client.joinOrCreate>> | undefined;
 let currentState: LoginState = { kind: "checking" };
+let selectedHotbarSlot = 0;
+let hudCharacter: CharacterHudSnapshot | null = null;
+let hudWorld: WorldClockSnapshot | null = null;
+let hudZone = "";
+let hudToast: TownHudToast | null = null;
+let toastTimer: number | undefined;
 const authChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("hs_auth") : undefined;
+
+function renderConnectedHud(name: string, appearance: CharacterAppearance) {
+  if (currentState.kind !== "connected") return;
+  renderScreen({
+    kind: "connected",
+    name,
+    appearance,
+    zone: hudZone,
+    character: hudCharacter,
+    world: hudWorld,
+    selectedSlot: selectedHotbarSlot,
+    toast: hudToast,
+  });
+}
+
+function showHudToast(toast: TownHudToast, name: string, appearance: CharacterAppearance) {
+  hudToast = toast;
+  if (toastTimer !== undefined) window.clearTimeout(toastTimer);
+  renderConnectedHud(name, appearance);
+  toastTimer = window.setTimeout(() => {
+    hudToast = null;
+    renderConnectedHud(name, appearance);
+  }, 2400);
+}
+
+async function refreshHudSnapshots(name: string, appearance: CharacterAppearance) {
+  try {
+    const [charRes, worldRes] = await Promise.all([
+      fetch("/api/character", { credentials: "same-origin" }),
+      fetch("/api/world", { credentials: "same-origin" }),
+    ]);
+    if (charRes.ok) {
+      const body = (await charRes.json()) as { ok?: boolean; character?: CharacterHudSnapshot };
+      if (body.ok && body.character) hudCharacter = body.character;
+    }
+    if (worldRes.ok) {
+      hudWorld = (await worldRes.json()) as WorldClockSnapshot;
+    }
+    renderConnectedHud(name, appearance);
+  } catch {
+    // Non-fatal: HUD will retry on next action
+  }
+}
 
 function consumeLoginNotice() {
   const url = new URL(location.href);
@@ -68,6 +123,12 @@ function renderScreen(state: LoginState) {
       onCreateCharacter: (input) => void beginCharacterCreation(input),
       onRetrySession: () => void loadSession(),
       onRetryConnection: (name, appearance) => void connectToTown(name, appearance),
+      onSelectHotbarSlot: (slot) => {
+        selectedHotbarSlot = slot;
+        if (currentState.kind === "connected") {
+          renderConnectedHud(currentState.name, currentState.appearance);
+        }
+      },
       onLogout: () => void beginLogout(),
     }),
     uiRoot,
@@ -206,8 +267,20 @@ async function connectToTown(name: string, appearance: CharacterAppearance) {
       console.error("Town room error.", { code, message });
       applyRoomRecovery(classifyRoomError({ code, message }), name, appearance);
     });
+    hudZone = "";
+    hudToast = null;
     enterTownScene(room, name, appearance);
-    renderScreen({ kind: "connected", name, appearance });
+    renderScreen({
+      kind: "connected",
+      name,
+      appearance,
+      zone: hudZone,
+      character: hudCharacter,
+      world: hudWorld,
+      selectedSlot: selectedHotbarSlot,
+      toast: null,
+    });
+    void refreshHudSnapshots(name, appearance);
   } catch (error) {
     activeRoom = undefined;
     returnToLoginScene();
@@ -241,9 +314,22 @@ function enterTownScene(
     room,
     localName: name,
     localAppearance: appearance,
+    getSelectedItemId: () => {
+      const slotEntry = hudCharacter?.backpack.find((b) => b.slot === selectedHotbarSlot);
+      return slotEntry?.itemId ?? null;
+    },
     onZoneChange: (zone: string) => {
       if (activeRoom === room && currentState.kind === "connected") {
-        renderScreen({ kind: "connected", name, appearance, zone });
+        hudZone = zone;
+        renderConnectedHud(name, appearance);
+      }
+    },
+    onAck: (ack: Ack) => {
+      if (activeRoom !== room || currentState.kind !== "connected") return;
+      const toast = formatAckToast(ack);
+      if (toast) showHudToast(toast, name, appearance);
+      if (ack.ok && ack.name !== "movement.move") {
+        void refreshHudSnapshots(name, appearance);
       }
     },
   });

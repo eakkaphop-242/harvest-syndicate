@@ -1,0 +1,186 @@
+.town-hud-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12px 16px 16px;
+}
+
+.town-hud-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.town-hud-top__left,
+.town-hud-top__right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  pointer-events: auto;
+}
+
+.town-hud__clock,
+.town-hud__stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: rgb(43 27 18 / 82%);
+  border: 2px solid #8b5a2b;
+  color: var(--ivory);
+  font-size: 0.82rem;
+  font-weight: 700;
+  box-shadow: 0 3px 8px rgb(20 12 6 / 35%);
+}
+
+.town-hud__cash {
+  color: #ffe28a;
+  font-weight: 800;
+}
+
+.town-hud__stamina {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 96px;
+}
+
+.town-hud__stamina-label {
+  font-size: 0.72rem;
+  color: #d9f2b4;
+  line-height: 1.1;
+}
+
+.town-hud__stamina-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 16%);
+  overflow: hidden;
+}
+
+.town-hud__stamina-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #6cb84d, #a5de65);
+  transition: width 160ms ease;
+}
+
+.town-hud__toast {
+  align-self: center;
+  padding: 7px 14px;
+  border-radius: 8px;
+  background: rgb(38 62 27 / 90%);
+  border: 2px solid #96cf6e;
+  color: #f7fce9;
+  font-size: 0.84rem;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 35%);
+}
+
+.town-hud__toast.is-error {
+  background: rgb(118 32 24 / 92%);
+  border-color: #f29a8a;
+  color: #fff4f0;
+}
+
+.town-hud-bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.town-hud__active-label {
+  padding: 4px 12px;
+  border-radius: 6px;
+  background: rgb(43 27 18 / 78%);
+  border: 1px solid rgb(232 203 145 / 35%);
+  color: #f7ebd0;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.town-hotbar {
+  display: flex;
+  gap: 6px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: rgb(56 35 22 / 90%);
+  border: 3px solid #9e6b3c;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 45%);
+  pointer-events: auto;
+}
+
+.town-hotbar__slot {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  border: 2px solid #724927;
+  background: #ebd8b4;
+  cursor: pointer;
+  transition: transform 80ms ease, border-color 80ms ease;
+}
+
+.town-hotbar__slot:hover {
+  border-color: #d6a456;
+  transform: translateY(-1px);
+}
+
+.town-hotbar__slot.is-selected {
+  border-color: #ffe072;
+  background: #fff4d6;
+  box-shadow: 0 0 0 2px #477531;
+  transform: translateY(-2px);
+}
+
+.town-hotbar__key {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-size: 0.65rem;
+  font-weight: 800;
+  color: #5e3c23;
+  line-height: 1;
+}
+
+.town-hotbar__emoji {
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.town-hotbar__sprite {
+  width: 32px;
+  height: 32px;
+  background-repeat: no-repeat;
+  background-position: 0 0;
+  image-rendering: pixelated;
+}
+
+.town-hotbar__sprite.is-seed {
+  background-position: -32px 0;
+}
+
+.town-hotbar__qty {
+  position: absolute;
+  right: 3px;
+  bottom: 1px;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: rgb(43 27 18 / 85%);
+  color: #fff6de;
+  font-size: 0.66rem;
+  font-weight: 800;
+  line-height: 1.2;
+}

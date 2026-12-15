@@ -421,6 +421,12 @@ function enterTownScene(
         renderConnectedHud(name, appearance);
       }
     },
+    onHotbarWheel: (delta: -1 | 1) => {
+      if (activeRoom === room && currentState.kind === "connected") {
+        selectedHotbarSlot = (selectedHotbarSlot + delta + 10) % 10;
+        renderConnectedHud(name, appearance);
+      }
+    },
     onAck: (ack: Ack) => {
       if (activeRoom !== room || currentState.kind !== "connected") return;
       const toast = formatAckToast(ack);

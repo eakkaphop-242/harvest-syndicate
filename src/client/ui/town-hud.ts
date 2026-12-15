@@ -365,8 +365,8 @@ export function TownHud({
             "div",
             { className: "town-hud__active-label" },
             selectedInfo
-              ? `${selectedInfo.label} · กด Space / E หรือคลิกเพื่อใช้งาน`
-              : "WASD เดิน · 1–0 เลือกช่อง · Space / E ใช้งาน · M แผนที่ · Esc เมนู",
+              ? `${selectedInfo.label} · Space / คลิกซ้าย ใช้งาน · คลิกขวา / F เก็บเกี่ยว`
+              : "WASD หรือคลิกพื้นเพื่อเดิน · ลูกกลิ้งเมาส์/1–0 เลือกช่อง · Shift วิ่ง · M แผนที่",
           )
         : null,
       h(
@@ -491,9 +491,10 @@ export function TownHud({
               { className: "town-modal__keys" },
               h("p", { className: "town-modal__section-title" }, "ปุ่มควบคุม"),
               h("ul", null, [
-                h("li", { key: "move" }, "WASD / ลูกศร — เดิน (กด Shift ค้างเพื่อวิ่งเร็ว)"),
-                h("li", { key: "hotbar" }, "1–9, 0 — เลือกช่อง Hotbar"),
-                h("li", { key: "use" }, "Space / E / คลิกซ้าย — พรวน ปลูก รดน้ำ เก็บเกี่ยว"),
+                h("li", { key: "move" }, "WASD / ลูกศร / คลิกพื้น — เดิน (Shift ค้างเพื่อวิ่งเร็ว)"),
+                h("li", { key: "hotbar" }, "1–9, 0 / ลูกกลิ้งเมาส์ — เลือกช่อง Hotbar"),
+                h("li", { key: "use" }, "Space / คลิกซ้ายใกล้ตัว — ใช้เครื่องมือ / หว่านเมล็ด"),
+                h("li", { key: "interact" }, "คลิกขวา / F — เก็บเกี่ยว / เก็บของ / โต้ตอบ"),
                 h("li", { key: "map" }, "M — เปิดแผนที่หมู่บ้าน"),
                 h("li", { key: "esc" }, "Esc — เปิด/ปิดเมนูนี้"),
               ]),

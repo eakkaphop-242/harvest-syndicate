@@ -5,6 +5,7 @@ import type { Database } from "../../db/types.js";
 import { withTx } from "../../db/tx.js";
 import type { Farm } from "../farm/service.js";
 import type { Movement } from "../movement/service.js";
+import { telemetryEvents } from "../../db/schema/index.js";
 import { calendar, realDayIndex } from "../world/clock.js";
 import { ensureWeather } from "../world/service.js";
 
@@ -60,6 +61,12 @@ export function createFishing(deps: {
         count: 1,
         agedHours: 0,
       }, now);
+      await tx.insert(telemetryEvents).values({
+        type: "fishing.catch",
+        playerId: input.playerId,
+        payload: { itemId: fish.itemId, rarity: fish.rarity, zone },
+        createdAt: new Date(now),
+      });
     });
     cooldowns.set(input.playerId, now + cooldownMs);
     deps.farm.markAction(input.playerId, now);

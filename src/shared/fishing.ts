@@ -15,18 +15,18 @@ export interface FishSpecies {
 }
 
 export const FISH_ROSTER: readonly FishSpecies[] = [
-  { itemId: "fish.white-silver-barb", name: "ปลาตะเพียนขาว", rarity: "common", seasons: ["spring", "summer", "autumn", "winter"], zones: ["nearshore"], preferredTime: "day", preferredWeather: ["sunny", "rain", "storm", "snow"] },
+  { itemId: "fish.silver-barb", name: "ปลาตะเพียนขาว", rarity: "common", seasons: ["spring", "summer", "autumn", "winter"], zones: ["nearshore"], preferredTime: "day", preferredWeather: ["sunny", "rain", "storm", "snow"] },
   { itemId: "fish.nile-tilapia", name: "ปลานิล", rarity: "uncommon", seasons: ["spring", "summer", "autumn", "winter"], zones: ["nearshore"], preferredTime: "day", preferredWeather: ["sunny"] },
   { itemId: "fish.mullet", name: "ปลากระบอก", rarity: "common", seasons: ["spring", "summer", "autumn", "winter"], zones: ["nearshore"], preferredTime: "day", preferredWeather: ["sunny", "rain", "storm", "snow"] },
   { itemId: "fish.sailfish", name: "ปลาอินทรี", rarity: "uncommon", seasons: ["spring", "summer", "autumn", "winter"], zones: ["offshore"], preferredTime: "night", preferredWeather: ["rain", "storm"] },
   { itemId: "fish.climbing-perch", name: "ปลากระดี่", rarity: "common", seasons: ["spring"], zones: ["nearshore"], preferredTime: "day", preferredWeather: ["sunny", "rain", "storm", "snow"] },
   { itemId: "fish.fourfinger-threadfin", name: "ปลาจาระเม็ด", rarity: "uncommon", seasons: ["spring"], zones: ["offshore"], preferredTime: "night", preferredWeather: ["rain", "storm"] },
   { itemId: "fish.hampala-barb", name: "ปลากราย", rarity: "rare", seasons: ["spring"], zones: ["offshore", "reef"], preferredTime: "day", preferredWeather: ["rain", "storm"] },
-  { itemId: "fish.white-grouper", name: "ปลากะพงขาว", rarity: "common", seasons: ["summer"], zones: ["nearshore"], preferredTime: "day", preferredWeather: ["sunny", "rain", "storm", "snow"] },
+  { itemId: "fish.pomfret", name: "ปลากะพงขาว", rarity: "common", seasons: ["summer"], zones: ["nearshore"], preferredTime: "day", preferredWeather: ["sunny", "rain", "storm", "snow"] },
   { itemId: "fish.yellow-catfish", name: "ปลากดเหลือง", rarity: "uncommon", seasons: ["summer"], zones: ["nearshore", "reef"], preferredTime: "night", preferredWeather: ["rain"] },
   { itemId: "fish.king-mackerel", name: "ปลากระโทงร่ม", rarity: "rare", seasons: ["summer"], zones: ["offshore"], preferredTime: "day", preferredWeather: ["storm"] },
   { itemId: "fish.snakeskin-gourami", name: "ปลาสลิด", rarity: "common", seasons: ["autumn"], zones: ["nearshore"], preferredTime: "day", preferredWeather: ["sunny", "rain", "storm", "snow"] },
-  { itemId: "fish.golden-trevally", name: "ปลากุเลา", rarity: "uncommon", seasons: ["autumn"], zones: ["offshore", "reef"], preferredTime: "night", preferredWeather: ["rain", "storm"] },
+  { itemId: "fish.barramundi", name: "ปลากุเลา", rarity: "uncommon", seasons: ["autumn"], zones: ["offshore", "reef"], preferredTime: "night", preferredWeather: ["rain", "storm"] },
   { itemId: "fish.three-spot-gourami", name: "ปลากระสูบขีด", rarity: "rare", seasons: ["autumn"], zones: ["reef", "offshore"], preferredTime: "day", preferredWeather: ["sunny", "rain", "storm", "snow"] },
   { itemId: "fish.clown-knifefish", name: "ปลาหมอ", rarity: "common", seasons: ["winter"], zones: ["nearshore"], preferredTime: "day", preferredWeather: ["sunny", "rain", "storm", "snow"] },
   { itemId: "fish.striped-pangasius", name: "ปลาสวาย", rarity: "uncommon", seasons: ["winter"], zones: ["nearshore", "offshore"], preferredTime: "night", preferredWeather: ["rain", "storm"] },

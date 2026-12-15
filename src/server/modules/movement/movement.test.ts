@@ -251,6 +251,42 @@ describe("movement (แมป dev)", () => {
     expect(p.boating).toBe(false);
   });
 
+  it("#212 ผู้เล่น 2 คนใช้เรือคนละลำ ไม่ขโมยล็อกและ sync state แยกกัน", () => {
+    const water = Array(8 * 8).fill(0);
+    for (let x = 2; x <= 5; x++) water[3 * 8 + x] = 1;
+    const map = parseTiledMap("boat-test-2", {
+      width: 8,
+      height: 8,
+      tilewidth: 32,
+      tileheight: 32,
+      infinite: false,
+      layers: [
+        { name: "Ground", type: "tilelayer", width: 8, height: 8, data: Array(64).fill(1) },
+        { name: "Water", type: "tilelayer", width: 8, height: 8, data: water },
+        { name: "Collision", type: "tilelayer", width: 8, height: 8, data: Array(64).fill(0) },
+        { name: "Zones", type: "objectgroup", objects: [
+          { id: 1, name: "start", type: "spawn", x: 96, y: 112 },
+          { id: 2, name: "dock", type: "boatDock", x: 64, y: 96, width: 128, height: 32 },
+        ] },
+      ],
+    });
+    const m = createMovement(new Map([["boat-test-2", map]]), P, { zone: "boat-test-2", spawn: "start" });
+    const a = mk(), b = mk();
+    m.spawn(a, "a");
+    m.spawn(b, "b");
+    Object.assign(a, { x: 96, y: 112 });
+    Object.assign(b, { x: 112, y: 112 });
+    expect(m.enterBoat("a")).toBe(true);
+    expect(m.enterBoat("b")).toBe(true);
+    m.setIntent("a", { dx: 1, dy: 0 });
+    m.setIntent("b", { dx: -1, dy: 0 });
+    m.tick([["a", a], ["b", b]], 250);
+    expect(a.boating).toBe(true);
+    expect(b.boating).toBe(true);
+    expect(a.x).not.toBe(b.x);
+    expect([...m.boats()].map(([id]) => id).sort()).toEqual(["a", "b"]);
+  });
+
   it("โดนหวด: กระเด็น 1 ช่อง · ชนรั้วหยุดชิดรั้ว · ปลายทางเป็นประตู = ไม่กระเด็น · ช้าลงถึงเวลาที่กำหนด", () => {
     const m = createMovement(maps, P, { zone: "dev-sandbox", spawn: "start" });
     const p = mk();

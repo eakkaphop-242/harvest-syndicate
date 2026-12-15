@@ -5,6 +5,8 @@ import type { Database } from "../../db/types.js";
 import type { Tx } from "../../db/types.js";
 import type { Stack } from "../../../shared/inventory.js";
 import type { Farm } from "../farm/service.js";
+import { telemetryEvents } from "../../db/schema/index.js";
+import { eq } from "drizzle-orm";
 import { createMovement } from "../movement/service.js";
 import { createFishing } from "./service.js";
 
@@ -55,8 +57,10 @@ describe("I1 fishing server (#212)", () => {
     });
 
     const shore = await fishing.cast(db, { sessionId: "a", playerId: 1, now: 1_000 });
-    expect(["fish.mullet", "fish.white-silver-barb", "fish.nile-tilapia", "fish.climbing-perch", "fish.snakeskin-gourami", "fish.clown-knifefish"]).toContain(shore.itemId);
+    expect(["fish.mullet", "fish.silver-barb", "fish.nile-tilapia", "fish.climbing-perch", "fish.snakeskin-gourami", "fish.clown-knifefish"]).toContain(shore.itemId);
     expect(caught).toContain(shore.itemId);
+    const caughtTelemetry = await db.select().from(telemetryEvents).where(eq(telemetryEvents.type, "fishing.catch"));
+    expect(caughtTelemetry).toHaveLength(1);
 
     Object.assign(p, { x: 160, y: 160, boating: false });
     await expect(fishing.cast(db, { sessionId: "a", playerId: 1, now: 20_000 })).rejects.toMatchObject({ code: "fishing.boat_required" });

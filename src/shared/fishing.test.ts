@@ -11,7 +11,7 @@ describe("I1 fishing pool (#212)", () => {
   });
   it("nearshore spring มีปลากระบอกหรือปลาฤดูไม่ตัดทั้ง pool", () => {
     const pool = fishPool({ season: "spring", isNight: false, weather: "sunny", zone: "nearshore" });
-    expect(pool.map((f) => f.itemId)).toEqual(expect.arrayContaining(["fish.mullet", "fish.white-silver-barb"]));
+    expect(pool.map((f) => f.itemId)).toEqual(expect.arrayContaining(["fish.mullet", "fish.silver-barb"]));
   });
 
   it("offshore spring มี sailfish และปลาจาระเม็ด", () => {

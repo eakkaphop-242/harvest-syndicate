@@ -5,6 +5,10 @@ import { Schema, MapSchema, type } from "@colyseus/schema";
  * กติกา: ใส่เฉพาะสิ่งที่ทุกคนในห้องเห็นได้ · ข้อมูลส่วนตัว (เงิน/กระเป๋า) ส่งผ่าน message แยก
  */
 export class PlayerState extends Schema {
+  /** ชื่อตัวละครที่แสดงบนหัวในโลกเกม */
+  @type("string") name = "";
+  /** รูปลักษณ์ตัวละคร (JSON ของ CharacterAppearance) — ทุกคนในห้องเห็นได้ */
+  @type("string") appearance = "";
   /** แมป/โซนที่อยู่ (ห้องเดียวทั้งเมือง+ฟาร์ม · ในอาคาร = แมปแยก) — ตรงกับชื่อไฟล์ public/game/maps/<zone>.tmj */
   @type("string") zone = "";
   /** ตำแหน่งกึ่งกลางเท้า (พิกเซล) — server เป็นผู้ตัดสิน client ห้ามส่งมา */

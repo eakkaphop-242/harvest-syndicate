@@ -2,6 +2,7 @@ import { h, type ComponentChildren } from "preact";
 import type { CharacterAppearance, CharacterCreateInput } from "../../shared/protocol.js";
 import { CharacterCreator } from "./character-creator.js";
 import { CharacterBaseWipPreview } from "./character-base-wip-preview.js";
+import { formatZoneLabel } from "../scenes/town-scene.js";
 import "./login-screen.css";
 
 export type LoginState =
@@ -10,7 +11,7 @@ export type LoginState =
   | { kind: "session-error"; error: string; notice?: string }
   | { kind: "needs-character"; error?: string; notice?: string; submitting?: boolean }
   | { kind: "connecting"; name: string; appearance: CharacterAppearance }
-  | { kind: "connected"; name: string; appearance: CharacterAppearance }
+  | { kind: "connected"; name: string; appearance: CharacterAppearance; zone?: string }
   | {
       kind: "connection-error";
       name: string;
@@ -31,17 +32,17 @@ type LoginScreenProps = {
   onLogout: () => void;
 };
 
-function CharacterArrival({ name }: { name: string }) {
+function CharacterArrival({ name, appearance }: { name: string; appearance: CharacterAppearance }) {
   return h(
     "div",
     { className: "character-arrival", "aria-label": `ตัวละคร ${name}` },
-    h(CharacterBaseWipPreview, { direction: 0 }),
+    h(CharacterBaseWipPreview, { direction: 0, appearance }),
     h(
       "div",
       { className: "character-arrival__details" },
       h("p", { className: "character-arrival__eyebrow" }, "ตัวละครของคุณ"),
       h("p", { className: "character-arrival__name" }, name),
-      h("p", { className: "character-arrival__note" }, "รูปลักษณ์ถูกบันทึกแล้ว · sprite จริงยังอยู่ระหว่างทำ art"),
+      h("p", { className: "character-arrival__note" }, "รูปลักษณ์ถูกบันทึกแล้ว · พร้อมเข้าสู่หมู่บ้าน"),
     ),
   );
 }
@@ -122,12 +123,25 @@ export function LoginScreen({
     title = "กำลังเข้าสู่เมือง";
     intro = "กำลังพาตัวละครของคุณเข้าสู่หมู่บ้าน";
     statusText = "กำลังเชื่อมต่อเซิร์ฟเวอร์...";
-    content = h(CharacterArrival, { name: state.name });
+    content = h(CharacterArrival, { name: state.name, appearance: state.appearance });
   } else if (state.kind === "connected") {
-    title = "ยินดีต้อนรับสู่หมู่บ้าน";
-    intro = `ยินดีต้อนรับ ${state.name} กลับบ้าน`;
-    statusText = "เชื่อมต่อหมู่บ้านแล้ว";
-    content = [h(CharacterArrival, { name: state.name }), logoutButton()];
+    return h(
+      "div",
+      { className: "town-hud", role: "region", "aria-label": "แถบสถานะหมู่บ้าน" },
+      h(
+        "div",
+        { className: "wood-plaque town-hud__badge" },
+        h("span", { className: "town-hud__name" }, state.name),
+        h("span", { className: "town-hud__sep", "aria-hidden": true }, "·"),
+        h("span", { className: "town-hud__zone" }, formatZoneLabel(state.zone ?? "")),
+      ),
+      h(
+        "div",
+        { className: "town-hud__actions" },
+        h("span", { className: "town-hud__hint" }, "WASD / ลูกศร เดิน"),
+        logoutButton("login-button login-button--quiet login-button--compact"),
+      ),
+    );
   } else if (state.kind === "connection-error") {
     title = state.replaced ? "มีการเข้าสู่ระบบจากที่อื่น" : "ยังเข้าเมืองไม่ได้";
     intro = state.replaced
@@ -135,7 +149,7 @@ export function LoginScreen({
       : "ตัวละครยังอยู่ครบ ลองเชื่อมต่อเข้าเมืองอีกครั้งหรือออกจากระบบได้";
     statusText = state.error;
     content = [
-      h(CharacterArrival, { name: state.name }),
+      h(CharacterArrival, { name: state.name, appearance: state.appearance }),
       state.allowRetry !== false
         ? h(
             "button",

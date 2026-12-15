@@ -13,6 +13,7 @@ import {
   type RoomRecovery,
 } from "./account.js";
 import { LoginScene } from "./scenes/login-scene.js";
+import { TownScene } from "./scenes/town-scene.js";
 import { LoginScreen, type LoginState } from "./ui/login-screen.js";
 import "./styles/theme.css";
 import "./styles/base.css";
@@ -120,6 +121,7 @@ async function beginLogout() {
   const previous = currentState;
   const room = activeRoom;
   activeRoom = undefined;
+  returnToLoginScene();
   renderScreen({ kind: "checking", label: "กำลังออกจากระบบ..." });
   if (room) {
     try {
@@ -185,6 +187,7 @@ async function beginCharacterCreation(input: CharacterCreateInput) {
 }
 
 async function connectToTown(name: string, appearance: CharacterAppearance) {
+  returnToLoginScene();
   renderScreen({ kind: "connecting", name, appearance });
   try {
     const room = await client.joinOrCreate("town");
@@ -192,37 +195,74 @@ async function connectToTown(name: string, appearance: CharacterAppearance) {
     room.onLeave((code) => {
       if (activeRoom !== room) return;
       activeRoom = undefined;
+      returnToLoginScene();
       console.warn("Town room connection ended.", { code });
       applyRoomRecovery(classifyRoomLeave(code), name, appearance);
     });
     room.onError((code, message) => {
       if (activeRoom !== room) return;
       activeRoom = undefined;
+      returnToLoginScene();
       console.error("Town room error.", { code, message });
       applyRoomRecovery(classifyRoomError({ code, message }), name, appearance);
     });
+    enterTownScene(room, name, appearance);
     renderScreen({ kind: "connected", name, appearance });
   } catch (error) {
     activeRoom = undefined;
+    returnToLoginScene();
     console.error("Failed to connect to town room.", error);
     applyRoomRecovery(classifyRoomError(error), name, appearance);
   }
 }
 
-new Phaser.Game({
+const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: "game",
   width: 960,
   height: 540,
   scale: { mode: Phaser.Scale.RESIZE },
   pixelArt: true,
-  scene: LoginScene,
+  scene: [LoginScene, TownScene],
 });
+
+function enterTownScene(
+  room: NonNullable<typeof activeRoom>,
+  name: string,
+  appearance: CharacterAppearance,
+) {
+  if (game.scene.isActive("LoginScene")) {
+    game.scene.stop("LoginScene");
+  }
+  if (game.scene.isActive(TownScene.KEY)) {
+    game.scene.stop(TownScene.KEY);
+  }
+  game.scene.start(TownScene.KEY, {
+    room,
+    localName: name,
+    localAppearance: appearance,
+    onZoneChange: (zone: string) => {
+      if (activeRoom === room && currentState.kind === "connected") {
+        renderScreen({ kind: "connected", name, appearance, zone });
+      }
+    },
+  });
+}
+
+function returnToLoginScene() {
+  if (game.scene.isActive(TownScene.KEY)) {
+    game.scene.stop(TownScene.KEY);
+  }
+  if (!game.scene.isActive("LoginScene")) {
+    game.scene.start("LoginScene");
+  }
+}
 
 authChannel?.addEventListener("message", (event) => {
   if (typeof event.data === "object" && event.data !== null && "type" in event.data && event.data.type === "logout") {
     const room = activeRoom;
     activeRoom = undefined;
+    returnToLoginScene();
     if (room) void room.leave();
     renderScreen({ kind: "signed-out", info: "ออกจากระบบแล้วจากแท็บอื่น" });
   }

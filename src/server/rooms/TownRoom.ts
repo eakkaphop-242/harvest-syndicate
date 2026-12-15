@@ -1,7 +1,9 @@
 import { Room, Client, ServerError, type AuthContext } from "@colyseus/core";
+import { eq } from "drizzle-orm";
 import { freshView } from "../../shared/spoilage.js";
-import { CloseCode, JoinErrorCode, ServerMessages, type Ack } from "../../shared/protocol.js";
+import { CloseCode, DEFAULT_CHARACTER_APPEARANCE, JoinErrorCode, ServerMessages, type Ack } from "../../shared/protocol.js";
 import { GroundItemState, TownState, PlayerState } from "../../shared/state.js";
+import { players } from "../db/schema/index.js";
 import { config } from "../core/config.js";
 import { CommandQueue, QueueFullError } from "../core/command-queue.js";
 import { createDispatcher, playerKey } from "../core/dispatch.js";
@@ -50,7 +52,16 @@ export class TownRoom extends Room<{ state: TownState }> {
     const a = await getAccounts().authenticate({ bearer: context.token, cookieHeader: context.headers.get("cookie"), origin: context.headers.get("origin") });
     if (!a.ok) throw new ServerError(a.code === "account.bad_origin" ? JoinErrorCode.badOrigin : JoinErrorCode.unauthenticated, a.code);
     if (a.playerId == null) throw new ServerError(JoinErrorCode.noCharacter, "account.no_character");
-    return { playerId: a.playerId };
+    const [row] = await runtime()
+      .db.select({ name: players.name, appearance: players.appearance })
+      .from(players)
+      .where(eq(players.id, a.playerId))
+      .limit(1);
+    return {
+      playerId: a.playerId,
+      name: row?.name ?? "",
+      appearance: JSON.stringify(row?.appearance ?? DEFAULT_CHARACTER_APPEARANCE),
+    };
   }
 
   private kick(client: Client, code: number) {
@@ -147,7 +158,10 @@ export class TownRoom extends Room<{ state: TownState }> {
     else if (old && old !== client) this.kick(old, CloseCode.replaced);
     this.byPlayer.set(playerId, client);
 
+    const auth = client.auth as { playerId?: number; name?: string; appearance?: string } | undefined;
     const p = new PlayerState();
+    p.name = auth?.name ?? "";
+    p.appearance = auth?.appearance ?? JSON.stringify(DEFAULT_CHARACTER_APPEARANCE);
     getMovement().spawn(p, client.sessionId);
     this.state.players.set(client.sessionId, p);
   }

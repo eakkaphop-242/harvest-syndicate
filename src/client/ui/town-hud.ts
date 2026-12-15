@@ -277,15 +277,23 @@ export function TownHud({
               "aria-pressed": isSelected,
             },
             h("span", { className: "town-hotbar__key" }, keyLabel),
-            iconBg
+            info?.toolSprite
               ? h("span", {
-                  className: `town-hotbar__sprite${info?.kind === "seed" ? " is-seed" : ""}`,
-                  style: { backgroundImage: iconBg },
+                  className: "town-hotbar__tool-sprite",
+                  style: {
+                    backgroundPosition: `-${info.toolSprite.col * 28}px -${info.toolSprite.row * 28}px`,
+                  },
                   "aria-hidden": true,
                 })
-              : info
-                ? h("span", { className: "town-hotbar__emoji", "aria-hidden": true }, info.icon)
-                : null,
+              : iconBg
+                ? h("span", {
+                    className: `town-hotbar__sprite${info?.kind === "seed" ? " is-seed" : ""}`,
+                    style: { backgroundImage: iconBg },
+                    "aria-hidden": true,
+                  })
+                : info
+                  ? h("span", { className: "town-hotbar__emoji", "aria-hidden": true }, info.icon)
+                  : null,
             entry && entry.qty > 1 ? h("span", { className: "town-hotbar__qty" }, String(entry.qty)) : null,
           );
         }),

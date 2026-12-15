@@ -228,6 +228,12 @@ export class TownScene extends Phaser.Scene {
         frameHeight: 32,
       });
     }
+    if (!this.textures.exists("nature-ground-decals")) {
+      this.load.spritesheet("nature-ground-decals", "/game/sprites/nature/ground-decals.png", {
+        frameWidth: 32,
+        frameHeight: 32,
+      });
+    }
     for (const spec of allWorldSpritesheets()) {
       if (!this.textures.exists(spec.key)) {
         this.load.spritesheet(spec.key, spec.url, {
@@ -449,6 +455,40 @@ export class TownScene extends Phaser.Scene {
     this.currentMap = undefined;
   }
 
+  private populateGroundDecals(zone: string, map: Phaser.Tilemaps.Tilemap) {
+    if (zone.startsWith("interior-") || !this.textures.exists("nature-ground-decals")) return;
+    const groundLayer = map.getLayer("Ground");
+    if (!groundLayer) return;
+
+    let seed = 0;
+    for (let i = 0; i < zone.length; i++) seed = (seed * 31 + zone.charCodeAt(i)) | 0;
+
+    for (let ty = 1; ty < map.height - 1; ty++) {
+      for (let tx = 1; tx < map.width - 1; tx++) {
+        const tile = groundLayer.data[ty]?.[tx];
+        if (!tile) continue;
+        // Deterministic hash per (zone, tx, ty)
+        const h = Math.imul(tx * 73856093 ^ ty * 19349663 ^ seed, 2654435761) >>> 0;
+        const roll = h % 100;
+        let frame = -1;
+        // Pure grass tiles (0..2 in ground.tsj): lightly sprinkle grass tufts, clovers, daisies, wildflowers
+        if (tile.index >= 1 && tile.index <= 3 && roll < 7) {
+          frame = (h >>> 8) % 4; // 0: grass tuft, 1: clover, 2: daisies, 3: wildflowers
+        } else if (tile.index >= 4 && tile.index <= 6 && roll < 5) {
+          // Pure dirt tiles (3..5 in ground.tsj -> GID 4..6): pebbles
+          frame = 4;
+        }
+        if (frame >= 0) {
+          const decal = this.add
+            .image(tx * 32 + 16, ty * 32 + 16, "nature-ground-decals", frame)
+            .setDepth(0.8)
+            .setAlpha(0.92);
+          this.worldObjects.push(decal);
+        }
+      }
+    }
+  }
+
   private populateZoneObjects(zone: string, mapData: Record<string, unknown>, manifest: BuildingsManifest) {
     const layers = Array.isArray(mapData.layers) ? (mapData.layers as TiledLayer[]) : [];
 
@@ -514,6 +554,7 @@ export class TownScene extends Phaser.Scene {
       }
       this.currentMap = map;
       this.clearFarmVisuals();
+      this.populateGroundDecals(zone, map);
       this.populateZoneObjects(zone, mapData, manifest);
       const wasReady = this.readySignaled;
       this.activeZone = zone;

@@ -10,8 +10,21 @@ import {
 
 describe("game HUD & farming action model", () => {
   it("describes tools, seeds, crops, and fertilizers in Thai", () => {
-    expect(describeItem("tool.hoe.wood")).toMatchObject({ label: "จอบ", kind: "tool" });
-    expect(describeItem("tool.wateringCan.wood")).toMatchObject({ label: "บัวรดน้ำ", kind: "tool" });
+    expect(describeItem("tool.hoe.wood")).toMatchObject({
+      label: "จอบไม้",
+      kind: "tool",
+      toolSprite: { col: 0, row: 0 },
+    });
+    expect(describeItem("tool.wateringCan.wood")).toMatchObject({
+      label: "บัวรดน้ำไม้",
+      kind: "tool",
+      toolSprite: { col: 1, row: 0 },
+    });
+    expect(describeItem("tool.axe.iridium")).toMatchObject({
+      label: "ขวานอิริเดียม",
+      kind: "tool",
+      toolSprite: { col: 2, row: 4 },
+    });
     expect(describeItem("seed.spring.fast")).toMatchObject({
       label: "เมล็ดต้นหอม",
       kind: "seed",

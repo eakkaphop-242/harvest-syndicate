@@ -323,6 +323,15 @@
   line-height: 1;
 }
 
+.town-hotbar__tool-sprite {
+  width: 28px;
+  height: 28px;
+  background-image: url("/game/sprites/items/tools.png");
+  background-size: 140px 140px;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+
 .town-hotbar__sprite {
   width: 28px;
   height: 28px;

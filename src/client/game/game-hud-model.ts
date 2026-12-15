@@ -39,14 +39,23 @@ export type ItemDisplay = {
   icon: string;
   kind: "tool" | "seed" | "crop" | "fertilizer" | "other";
   cropSlug?: string;
+  toolSprite?: { col: number; row: number };
 };
 
-const TOOL_LABELS: Record<string, { label: string; icon: string }> = {
-  hoe: { label: "จอบ", icon: "⛏️" },
-  wateringCan: { label: "บัวรดน้ำ", icon: "💧" },
-  axe: { label: "ขวาน", icon: "🪓" },
-  pickaxe: { label: "อีเต้อ", icon: "⚒️" },
-  scythe: { label: "เคียว", icon: "🌾" },
+const TOOL_LABELS: Record<string, { label: string; icon: string; col: number }> = {
+  hoe: { label: "จอบ", icon: "⛏️", col: 0 },
+  wateringCan: { label: "บัวรดน้ำ", icon: "💧", col: 1 },
+  axe: { label: "ขวาน", icon: "🪓", col: 2 },
+  pickaxe: { label: "อีเต้อ", icon: "⚒️", col: 3 },
+  scythe: { label: "เคียว", icon: "🌾", col: 4 },
+};
+
+const TOOL_TIER_ROW: Record<string, { label: string; row: number }> = {
+  wood: { label: "ไม้", row: 0 },
+  copper: { label: "ทองแดง", row: 1 },
+  iron: { label: "เหล็ก", row: 2 },
+  gold: { label: "ทอง", row: 3 },
+  iridium: { label: "อิริเดียม", row: 4 },
 };
 
 const FERT_LABELS: Record<string, { label: string; icon: string }> = {
@@ -65,9 +74,15 @@ export function cropSlugFromId(cropId: string): string | null {
 
 export function describeItem(itemId: string): ItemDisplay {
   if (itemId.startsWith("tool.")) {
-    const kind = itemId.split(".")[1] ?? "";
+    const [, kind = "", tier = "wood"] = itemId.split(".");
     const t = TOOL_LABELS[kind];
-    return { label: t?.label ?? itemId, icon: t?.icon ?? "🔧", kind: "tool" };
+    const tr = TOOL_TIER_ROW[tier] ?? TOOL_TIER_ROW.wood;
+    return {
+      label: t ? `${t.label}${tr.label}` : itemId,
+      icon: t?.icon ?? "🔧",
+      kind: "tool",
+      toolSprite: t ? { col: t.col, row: tr.row } : undefined,
+    };
   }
   const crop = parseCropItem(itemId);
   if (crop) {

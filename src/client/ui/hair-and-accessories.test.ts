@@ -151,4 +151,31 @@ describe("player hair (#246) and headwear/glasses (#245) layers", () => {
     expect(swapRgbaPalette(px, MASTER_HAIR_RAMP, HAIR_COLOR_LUTS.pink)).toBe(1);
     expect([...px]).toEqual([pinkMid[0], pinkMid[1], pinkMid[2], 255]);
   });
+
+  it("all hair, headwear, and glasses shift in lockstep with head bobbing on walk passing frames (c3/c5)", async () => {
+    const checkFiles = [
+      ...HairStyle.options.map((s) => `hair/${s}.png`),
+      ...Headwear.options.filter((v) => v !== "none").map((s) => `headwear/${s}.png`),
+      ...Glasses.options.filter((v) => v !== "none").map((s) => `glasses/${s}.png`),
+    ];
+    for (const relPath of checkFiles) {
+      const { data } = await sharp(resolve(CHAR_DIR, relPath))
+        .ensureAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+
+      // Row 0 Front: col 3 and col 5 must equal col 0 shifted up by -1px (dy = -1)
+      let mismatch = 0;
+      for (const col of [3, 5]) {
+        for (let y = 1; y < 64; y++) {
+          for (let x = 0; x < 64; x++) {
+            const a0 = data[(y * 384 + x) * 4 + 3];
+            const a1 = data[((y - 1) * 384 + col * 64 + x) * 4 + 3];
+            if (a0 !== a1) mismatch++;
+          }
+        }
+      }
+      expect(mismatch, `${relPath} Front walk bob (c3/c5 dy=-1)`).toBe(0);
+    }
+  });
 });

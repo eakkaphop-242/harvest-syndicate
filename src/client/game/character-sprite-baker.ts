@@ -77,9 +77,22 @@ export function parseAppearanceJson(raw?: string | null): CharacterAppearanceTyp
 }
 
 /** Upper crown clip height (px) inside a 64×64 cell when wearing a full-crown hat so hair never pokes above the hat. */
-export function getHairClipTopY(headwear: CharacterAppearanceType["headwear"], col: number): number {
+export function getHairClipTopY(
+  headwear: CharacterAppearanceType["headwear"],
+  col: number,
+  row: 0 | 1 | 2 | 3 = 0,
+): number {
   if (headwear === "none" || headwear === "flowerCrown") return 0;
-  return (headwear === "bonnet" ? 12 : 11) + (col === 1 ? 1 : 0);
+  const base = headwear === "bonnet" ? 12 : 11;
+  const dy =
+    col === 1
+      ? 1
+      : (col === 3 || col === 5) && row !== 3
+        ? -1
+        : col === 4 && row === 3
+          ? 1
+          : 0;
+  return base + dy;
 }
 
 const imageCache = new Map<string, Promise<HTMLImageElement>>();
@@ -103,7 +116,7 @@ function drawSwappedSheet(
   img: HTMLImageElement,
   fromRamp: readonly HexColor[],
   toRamp: readonly HexColor[],
-  clipPerCell?: (col: number) => number,
+  clipPerCell?: (row: 0 | 1 | 2 | 3, col: number) => number,
 ) {
   const scratch = document.createElement("canvas");
   scratch.width = SHEET_WIDTH;
@@ -115,7 +128,7 @@ function drawSwappedSheet(
   if (clipPerCell) {
     for (let row = 0; row < SHEET_ROWS; row++) {
       for (let col = 0; col < SHEET_COLS; col++) {
-        const clipY = clipPerCell(col);
+        const clipY = clipPerCell(row as 0 | 1 | 2 | 3, col);
         if (clipY > 0) {
           sctx.clearRect(col * CELL_SIZE, row * CELL_SIZE, CELL_SIZE, clipY);
         }
@@ -161,8 +174,8 @@ export async function bakeCharacterSheetCanvas(appearance: CharacterAppearanceTy
   drawSwappedSheet(ctx, shoeImg!, MASTER_SHOE_RAMP, SHOE_COLOR_LUTS[appearance.shoeColor]);
   drawSwappedSheet(ctx, bottomImg!, MASTER_FABRIC_RAMP, CLOTHING_COLOR_LUTS[appearance.bottomColor]);
   drawSwappedSheet(ctx, topImg!, MASTER_FABRIC_RAMP, CLOTHING_COLOR_LUTS[appearance.topColor]);
-  drawSwappedSheet(ctx, hairImg!, MASTER_HAIR_RAMP, HAIR_COLOR_LUTS[appearance.hairColor], (col) =>
-    getHairClipTopY(appearance.headwear, col),
+  drawSwappedSheet(ctx, hairImg!, MASTER_HAIR_RAMP, HAIR_COLOR_LUTS[appearance.hairColor], (row, col) =>
+    getHairClipTopY(appearance.headwear, col, row),
   );
 
   for (const accImg of accImgs) {

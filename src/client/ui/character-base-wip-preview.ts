@@ -153,10 +153,18 @@ export function CharacterBaseWipPreview({
 
         // 4) Hair (#246) palette-swapped to selected hairColor.
         //    When wearing a full-crown hat, clip the upper hair crown so fluffy/spiky styles never poke above the hat.
+        const headDy =
+          frame === 1
+            ? 1
+            : (frame === 3 || frame === 5) && direction !== 3
+              ? -1
+              : frame === 4 && direction === 3
+                ? 1
+                : 0;
         const hairClipTopY =
           headwear === "none" || headwear === "flowerCrown"
             ? 0
-            : (headwear === "bonnet" ? 12 : 11) + (frame === 1 ? 1 : 0);
+            : (headwear === "bonnet" ? 12 : 11) + headDy;
         drawPaletteSwappedFrame(ctx, hairImg!, sx, sy, MASTER_HAIR_RAMP, HAIR_COLOR_LUTS[hairColor], hairClipTopY);
 
         // 5) Optional glasses & headwear (#245) drawn directly in fixed natural colors

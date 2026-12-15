@@ -3,6 +3,7 @@
 | ไฟล์/โฟลเดอร์ | หน้าที่ |
 | :--- | :--- |
 | `balance-config.ts` | ตัวเลขบาลานซ์จุดเดียว — **ใส่เฉพาะค่าที่ทีมเคาะแล้ว** พร้อมอ้างเอกสาร |
+| `billing.ts` | กติกาบิล (#80): `billStatus` / `autoPay` / `planSeizure` — ฟังก์ชันล้วน ใช้ค่าจาก `BALANCE.absentPlayer` และ `BALANCE.seizureAndAuction` |
 | `crop-growth.ts` | พืชโตแบบ lazy (#51): `plotState` โต/สุก/ดินแห้ง/รดครบ/เหี่ยว จากเวลาหว่าน + ช่วงดินชุ่ม + เวลาสิ้นฤดู · `mergeWetIntervals` · `growNeedMs` — ฟังก์ชันล้วน ตัวเลขมาจาก `BALANCE.crops` |
 | `crop-harvest.ts` | เก็บเกี่ยว (#52): `rollHarvest` จำนวนผล + ดาวทีละผล (ปุ๋ย + ทักษะปลูก 2★/5★) · `starChances` ตารางโอกาสดาวของต้น · `sellPrice(slot, star, season)` ราคาขายต่อผล — ฟังก์ชันล้วน `rng` ฉีดเข้ามา ตัวเลขมาจาก `BALANCE.crops` |
 | `inventory.ts` | กระเป๋า + กอง (#77): `addToBackpack` รวมกอง/เปิดช่อง/ล้น · `backpackSlots` · `upgradePrice` · `storeCapacity` (Silo/Barn นับเป็นชิ้น) · `canStack` — ฟังก์ชันล้วน ตัวเลขมาจาก `BALANCE.storage` |

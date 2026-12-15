@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { type Bill, type BillStatus, type BillingRules, type SeizurePlan, type SiloAsset } from "../../../shared/billing.js";
 import { baseSellPrice, starMultiplier } from "../../../shared/items.js";
 import { freshView, freshnessValueRatio } from "../../../shared/spoilage.js";
 import type { Job } from "../../core/scheduler.js";
@@ -8,27 +9,12 @@ import { bills, inventoryItems, players } from "../../db/schema/index.js";
 import type { Tx } from "../../db/types.js";
 import { BILL_PERIOD_MS } from "../world/clock.js";
 
+export type { Bill, BillStatus, BillingRules, SeizurePlan, SiloAsset } from "../../../shared/billing.js";
+
 /**
- * กติกาบิล = ฟังก์ชันล้วนจาก #80 (`src/shared/billing.ts` — หมวด A ทีมทำ) ตามสัญญาใน issue #80
+ * กติกาบิล = ฟังก์ชันล้วนจาก #80 (`src/shared/billing.ts`)
  * job นี้แค่ "ลงมือ" ตามผลของกติกา: เขียนเงินผ่าน ledger, ลบของที่ยึด, บันทึกเหตุการณ์
  */
-export interface Bill { issuedAtMs: number; amount: number; paidAtMs?: number }
-export interface BillStatus { phase: "paid" | "grace" | "late"; lateFee: number; graceLeftHours: number; warn: boolean }
-export interface SiloAsset { id: number; itemId: string; marketValue: number; freshnessRatio: number }
-export interface SeizurePlan {
-  take: { cash: number; silo: { id: number; value: number }[]; livestock: { id: string; value: number }[]; extraPlots: { id: string; value: number }[] };
-  remainingDebt: number;
-}
-export interface BillingRules {
-  billStatus(b: Bill, nowMs: number): BillStatus;
-  autoPay(cash: number, dueBills: Bill[]): { paid: Bill[]; cashLeft: number };
-  planSeizure(debt: number, assets: { cash: number; silo: SiloAsset[]; livestock: { id: string; value: number }[]; extraPlots: { id: string; value: number }[] }): SeizurePlan;
-}
-
-/** ใช้จนกว่า #80 merge — ถ้ามีบิลจริงจะพังพร้อมบอกเหตุ (ตอนนี้ยังไม่มีระบบไหนออกบิล) */
-export const pendingBillingRules: BillingRules = new Proxy({} as BillingRules, {
-  get: () => () => { throw new Error("กติกาบิลยังไม่มี — รอ #80 (src/shared/billing.ts)"); },
-});
 
 /** ออกบิล 1 ใบ (กันซ้ำด้วย idempotencyKey) — ให้โมดูลอื่นเรียก เช่น ค่าไฟตู้เย็น/Upkeep/ภาษี */
 export async function issueBill(tx: Tx, b: { playerId: number; kind: string; amount: number; issuedAt: Date; idempotencyKey: string }) {
@@ -103,17 +89,34 @@ export async function runBilling(tx: Tx, period: number, at: Date, deps: Billing
       });
       // ปศุสัตว์/แปลงเสริม ยังไม่มีใน Demo → ส่งว่าง
       const plan = deps.rules.planSeizure(debt, { cash: cashNow, silo, livestock: [], extraPlots: [] });
-      let taken = 0;
       if (plan.take.cash > 0) {
         await changeCash(tx, { playerId, delta: -plan.take.cash, reason: "market.seizure", refType: "billPeriod", refId: String(period), idempotencyKey: `market.seizure:${period}:${playerId}:cash` });
-        taken += plan.take.cash;
       }
       if (plan.take.silo.length) {
         await tx.delete(inventoryItems).where(and(eq(inventoryItems.playerId, playerId), inArray(inventoryItems.id, plan.take.silo.map((s) => s.id))));
-        taken += plan.take.silo.reduce((a, s) => a + s.value, 0);
       }
-      if (taken > 0) {
-        await recordEvent(tx, { playerId, kind: "bill.seized", amount: -taken, payload: { cash: plan.take.cash, silo: plan.take.silo.map((s) => ({ ...s, itemId: siloRows.find((x) => x.id === s.id)?.itemId })) }, at });
+      const grossTaken = plan.take.cash
+        + plan.take.silo.reduce((sum, item) => sum + item.value, 0)
+        + plan.take.livestock.reduce((sum, item) => sum + item.value, 0)
+        + plan.take.extraPlots.reduce((sum, item) => sum + item.value, 0);
+      if (plan.refundCash > 0) {
+        await changeCash(tx, { playerId, delta: plan.refundCash, reason: "market.seizure.refund", refType: "billPeriod", refId: String(period), idempotencyKey: `market.seizure:${period}:${playerId}:refund` });
+      }
+      const taken = Math.max(0, grossTaken - plan.refundCash);
+      if (grossTaken > 0) {
+        await recordEvent(tx, {
+          playerId,
+          kind: "bill.seized",
+          amount: -taken,
+          payload: {
+            cash: plan.take.cash,
+            refundCash: plan.refundCash,
+            silo: plan.take.silo.map((s) => ({ ...s, itemId: siloRows.find((x) => x.id === s.id)?.itemId })),
+            livestock: plan.take.livestock,
+            extraPlots: plan.take.extraPlots,
+          },
+          at,
+        });
         // ปิดหนี้ตามยอดที่ยึด เก่าก่อน
         let rest = taken;
         for (const b of late) {

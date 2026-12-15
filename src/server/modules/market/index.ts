@@ -1,7 +1,8 @@
 import type { GameModule } from "../../core/module.js";
 import { runtime } from "../../core/runtime.js";
+import { billingRules } from "../../../shared/billing.js";
 import { calendar } from "../world/clock.js";
-import { billingJob, pendingBillingRules, siloValue } from "./billing.js";
+import { billingJob, siloValue } from "./billing.js";
 import { shippingBinJob } from "./shipping-bin.js";
 
 const seasonAt = (t: number) => calendar(t, runtime().world.epoch).season;
@@ -13,7 +14,7 @@ export const marketModule: GameModule = {
   jobs: [
     shippingBinJob({ seasonAt }),
     billingJob({
-      rules: pendingBillingRules, // TODO(#80): เปลี่ยนเป็นกติกาจริงจาก src/shared/billing.ts
+      rules: billingRules,
       siloValue,
     }),
   ],

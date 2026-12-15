@@ -1,0 +1,43 @@
+{
+  "atlas": "creator-option-thumbnails.png",
+  "width": 96,
+  "height": 480,
+  "columns": 3,
+  "rows": 10,
+  "cellWidth": 32,
+  "cellHeight": 48,
+  "cells": [
+    { "row": 0, "col": 0, "slot": "hairStyle", "key": "short" },
+    { "row": 0, "col": 1, "slot": "hairStyle", "key": "bob" },
+    { "row": 0, "col": 2, "slot": "hairStyle", "key": "long" },
+    { "row": 1, "col": 0, "slot": "hairStyle", "key": "curly" },
+    { "row": 1, "col": 1, "slot": "hairStyle", "key": "ponytail" },
+    { "row": 1, "col": 2, "slot": "hairStyle", "key": "braid" },
+    { "row": 2, "col": 0, "slot": "headwear", "key": "strawHat" },
+    { "row": 2, "col": 1, "slot": "headwear", "key": "beret" },
+    { "row": 2, "col": 2, "slot": "headwear", "key": "bonnet" },
+    { "row": 3, "col": 0, "slot": "headwear", "key": "beanie" },
+    { "row": 3, "col": 1, "slot": "headwear", "key": "flowerCrown" },
+    { "row": 4, "col": 0, "slot": "glasses", "key": "round" },
+    { "row": 4, "col": 1, "slot": "glasses", "key": "square" },
+    { "row": 4, "col": 2, "slot": "glasses", "key": "thin" },
+    { "row": 5, "col": 0, "slot": "topStyle", "key": "workShirt" },
+    { "row": 5, "col": 1, "slot": "topStyle", "key": "blouse" },
+    { "row": 5, "col": 2, "slot": "topStyle", "key": "tunic" },
+    { "row": 6, "col": 0, "slot": "topStyle", "key": "overalls" },
+    { "row": 6, "col": 1, "slot": "topStyle", "key": "vest" },
+    { "row": 6, "col": 2, "slot": "topStyle", "key": "sweater" },
+    { "row": 7, "col": 0, "slot": "bottomStyle", "key": "trousers" },
+    { "row": 7, "col": 1, "slot": "bottomStyle", "key": "shorts" },
+    { "row": 7, "col": 2, "slot": "bottomStyle", "key": "skirt" },
+    { "row": 8, "col": 0, "slot": "shoeStyle", "key": "boots" },
+    { "row": 8, "col": 1, "slot": "shoeStyle", "key": "shoes" },
+    { "row": 8, "col": 2, "slot": "shoeStyle", "key": "sandals" },
+    { "row": 9, "col": 0, "slot": "shoeStyle", "key": "sneakers" }
+  ],
+  "blankCells": [
+    { "row": 3, "col": 2 },
+    { "row": 9, "col": 1 },
+    { "row": 9, "col": 2 }
+  ]
+}

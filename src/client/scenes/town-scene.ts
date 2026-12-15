@@ -28,6 +28,15 @@ import {
   type GroundTilesetMeta,
   type MinimapSnapshot,
 } from "../game/minimap-builder.js";
+import {
+  isOutdoorWorldZone,
+  parseWorldLayout,
+  selectVisibleOutdoorZones,
+  toWorldCoords,
+  worldYDepth,
+  zoneOffset,
+  type WorldLayout,
+} from "../game/world-layout.js";
 
 export type AdminInspectorState = {
   active: boolean;
@@ -134,8 +143,30 @@ type TiledLayer = {
 let cachedGroundTileset: Record<string, unknown> | null = null;
 let cachedGroundMeta: GroundTilesetMeta | null = null;
 let cachedBuildingsManifest: BuildingsManifest | null = null;
+let cachedWorldLayout: WorldLayout | null = null;
 const fetchedMaps = new Map<string, Record<string, unknown>>();
 const minimapUrlCache = new Map<string, string>();
+
+async function loadWorldLayout(): Promise<WorldLayout> {
+  if (cachedWorldLayout) return cachedWorldLayout;
+  const res = await fetch("/game/maps/town.world");
+  if (!res.ok) throw new Error(`Failed to load town.world (${res.status})`);
+  cachedWorldLayout = parseWorldLayout((await res.json()) as Record<string, unknown>);
+  return cachedWorldLayout;
+}
+
+type MountedZoneChunk = {
+  zone: string;
+  ox: number;
+  oy: number;
+  map: Phaser.Tilemaps.Tilemap;
+  mapData: Record<string, unknown>;
+  layers: Phaser.Tilemaps.TilemapLayer[];
+  worldObjects: Phaser.GameObjects.GameObject[];
+  animatedTiles: Array<{ tile: Phaser.Tilemaps.Tile; frames: number[]; duration: number; firstgid: number }>;
+  canalPoints: Array<{ x: number; y: number }>;
+  fountainPoints: Array<{ x: number; y: number; depth: number }>;
+};
 
 async function loadBuildingsManifest(): Promise<BuildingsManifest> {
   if (cachedBuildingsManifest) return cachedBuildingsManifest;
@@ -200,17 +231,16 @@ export class TownScene extends Phaser.Scene {
 
   private activeZone = "";
   private activeMapData: Record<string, unknown> | null = null;
-  private loadingZone = "";
+  private worldLayout: WorldLayout | null = null;
+  private inOutdoorWorld = false;
+  private mountedChunks = new Map<string, MountedZoneChunk>();
+  private loadingChunks = new Set<string>();
+  private chunkSyncCooldownMs = 0;
   private localAvatarReady = false;
   private readySignaled = false;
   private currentMap?: Phaser.Tilemaps.Tilemap;
-  private mapLayers: Phaser.Tilemaps.TilemapLayer[] = [];
-  private worldObjects: Phaser.GameObjects.GameObject[] = [];
-  private animatedTiles: Array<{ tile: Phaser.Tilemaps.Tile; frames: number[]; duration: number; firstgid: number }> = [];
   private tileAnimElapsed = 0;
-  private canalPoints: Array<{ x: number; y: number }> = [];
   private canalFlowCooldownMs = 0;
-  private fountainPoints: Array<{ x: number; y: number; depth: number }> = [];
   private fountainCooldownMs = 0;
   private minimapEmitCooldownMs = 0;
   private clickMoveTarget: { x: number; y: number } | null = null;
@@ -261,7 +291,9 @@ export class TownScene extends Phaser.Scene {
     this.onReady = data.onReady;
     this.activeZone = "";
     this.activeMapData = null;
-    this.loadingZone = "";
+    this.inOutdoorWorld = false;
+    this.loadingChunks.clear();
+    this.chunkSyncCooldownMs = 0;
     this.localAvatarReady = false;
     this.readySignaled = false;
     this.adminActive = false;
@@ -372,7 +404,8 @@ export class TownScene extends Phaser.Scene {
         if (!me) return;
         const wx = pointer.worldX;
         const wy = pointer.worldY;
-        const dist = Math.hypot(wx - me.x, wy - me.y);
+        const meW = this.toScenePos(me.zone, me.x, me.y);
+        const dist = Math.hypot(wx - meW.wx, wy - meW.wy);
         const selected = this.getSelectedItemId?.() ?? null;
         const holdingActionItem = Boolean(
           selected && (selected.startsWith("tool.") || selected.startsWith("seed.") || selected.startsWith("fertilizer.")),
@@ -507,14 +540,15 @@ export class TownScene extends Phaser.Scene {
       const body = (await res.json()) as { ok?: boolean; tiles?: FarmTileView[] };
       if (!body.ok || !Array.isArray(body.tiles) || !this.scene.isActive(TownScene.KEY) || this.activeZone !== zone) return;
 
+      const { ox, oy } = this.chunkOffset(zone);
       const seen = new Set<string>();
       for (const t of body.tiles) {
         const key = `${t.tx},${t.ty}`;
         seen.add(key);
         this.farmTiles.set(key, t);
 
-        const cx = t.tx * 32 + 16;
-        const cy = t.ty * 32 + 16;
+        const cx = ox + t.tx * 32 + 16;
+        const cy = oy + t.ty * 32 + 16;
         const soilFrame = t.watered ? 13 : 12;
 
         let vis = this.farmVisuals.get(key);
@@ -532,14 +566,14 @@ export class TownScene extends Phaser.Scene {
           if (texKey && this.textures.exists(texKey)) {
             const totalFrames = Math.max(1, this.textures.get(texKey).frameTotal - 1);
             const frame = t.ready ? totalFrames - 1 : Math.min(totalFrames - 1, Math.floor(t.progress * totalFrames));
-            const footY = t.ty * 32 + 30;
+            const footY = oy + t.ty * 32 + 30;
             if (!vis.crop) {
               vis.crop = this.add
                 .image(cx, footY, texKey, frame)
                 .setOrigin(0.5, 1)
-                .setDepth(10 + footY * 0.001);
+                .setDepth(worldYDepth(10, footY));
             } else {
-              vis.crop.setTexture(texKey, frame).setPosition(cx, footY).setDepth(10 + footY * 0.001);
+              vis.crop.setTexture(texKey, frame).setPosition(cx, footY).setDepth(worldYDepth(10, footY));
             }
             vis.crop.setTint(t.withered ? 0x7a6a52 : 0xffffff);
           }
@@ -588,20 +622,36 @@ export class TownScene extends Phaser.Scene {
     }
   }
 
+  private chunkOffset(zone: string): { ox: number; oy: number } {
+    if (!this.inOutdoorWorld) return { ox: 0, oy: 0 };
+    return zoneOffset(this.worldLayout, zone);
+  }
+
+  private toScenePos(zone: string, x: number, y: number): { wx: number; wy: number } {
+    if (!this.inOutdoorWorld) return { wx: x, wy: y };
+    return toWorldCoords(this.worldLayout, zone, x, y);
+  }
+
+  private unmountChunk(zone: string) {
+    const chunk = this.mountedChunks.get(zone);
+    if (!chunk) return;
+    for (const obj of chunk.worldObjects) obj.destroy();
+    for (const layer of chunk.layers) layer.destroy();
+    chunk.map.destroy();
+    this.mountedChunks.delete(zone);
+  }
+
   private clearMap() {
     this.clearAdminOverlay();
-    this.animatedTiles = [];
-    this.canalPoints = [];
-    this.fountainPoints = [];
     this.clickMoveTarget = null;
     this.clickMoveMarker?.destroy();
     this.clickMoveMarker = undefined;
-    for (const obj of this.worldObjects) obj.destroy();
-    this.worldObjects = [];
-    for (const layer of this.mapLayers) layer.destroy();
-    this.mapLayers = [];
-    this.currentMap?.destroy();
+    for (const z of [...this.mountedChunks.keys()]) {
+      this.unmountChunk(z);
+    }
+    this.loadingChunks.clear();
     this.currentMap = undefined;
+    this.activeMapData = null;
   }
 
   private clearAdminOverlay() {
@@ -627,8 +677,9 @@ export class TownScene extends Phaser.Scene {
       this.cameras.main.stopFollow();
       this.cameras.main.removeBounds();
       this.cameras.main.setZoom(0.55);
-      if (this.currentMap) {
-        this.cameras.main.centerOn(this.currentMap.widthInPixels / 2, this.currentMap.heightInPixels / 2);
+      const chunk = this.mountedChunks.get(this.activeZone);
+      if (chunk) {
+        this.cameras.main.centerOn(chunk.ox + chunk.map.widthInPixels / 2, chunk.oy + chunk.map.heightInPixels / 2);
       }
       this.rebuildAdminOverlay();
     } else {
@@ -638,8 +689,8 @@ export class TownScene extends Phaser.Scene {
       const myPlayer = playersMap?.get(this.room.sessionId);
       if (myPlayer?.zone && myPlayer.zone !== this.activeZone) {
         void this.switchZone(myPlayer.zone);
-      } else if (this.currentMap) {
-        this.cameras.main.setBounds(0, 0, this.currentMap.widthInPixels, this.currentMap.heightInPixels);
+      } else {
+        this.applyCameraBounds();
         const myAv = this.avatars.get(this.room.sessionId);
         if (myAv) {
           this.cameras.main.startFollow(myAv.sprite, true, 0.16, 0.16);
@@ -668,9 +719,10 @@ export class TownScene extends Phaser.Scene {
     if (!import.meta.env.DEV) return;
     if (!this.adminActive) this.setAdminMode(true);
     await this.switchZone(zone);
-    if (this.currentMap) {
+    const chunk = this.mountedChunks.get(zone);
+    if (chunk) {
       this.cameras.main.removeBounds();
-      this.cameras.main.centerOn(this.currentMap.widthInPixels / 2, this.currentMap.heightInPixels / 2);
+      this.cameras.main.centerOn(chunk.ox + chunk.map.widthInPixels / 2, chunk.oy + chunk.map.heightInPixels / 2);
       this.rebuildAdminOverlay();
     }
     this.emitAdminState();
@@ -703,6 +755,7 @@ export class TownScene extends Phaser.Scene {
 
     const g = this.add.graphics().setDepth(90);
     this.adminOverlayObjects.push(g);
+    const { ox, oy } = this.chunkOffset(this.activeZone);
     const layers = Array.isArray(this.activeMapData.layers) ? (this.activeMapData.layers as TiledLayer[]) : [];
 
     // 1) Collision tile layer(s) & object layer(s): level-0 in red, level-1 (bridge) in purple
@@ -720,7 +773,7 @@ export class TownScene extends Phaser.Scene {
             if ((data[i] ?? 0) > 0) {
               const tx = i % cols;
               const ty = (i / cols) | 0;
-              g.fillRect(tx * 32 + 1, ty * 32 + 1, 30, 30);
+              g.fillRect(ox + tx * 32 + 1, oy + ty * 32 + 1, 30, 30);
             }
           }
         }
@@ -729,8 +782,8 @@ export class TownScene extends Phaser.Scene {
           if (obj.visible === false) continue;
           g.fillStyle(fillColor, isUpper ? 0.14 : 0.25);
           g.lineStyle(2, strokeColor, 0.9);
-          g.fillRect(obj.x ?? 0, obj.y ?? 0, obj.width ?? 32, obj.height ?? 32);
-          g.strokeRect(obj.x ?? 0, obj.y ?? 0, obj.width ?? 32, obj.height ?? 32);
+          g.fillRect(ox + (obj.x ?? 0), oy + (obj.y ?? 0), obj.width ?? 32, obj.height ?? 32);
+          g.strokeRect(ox + (obj.x ?? 0), oy + (obj.y ?? 0), obj.width ?? 32, obj.height ?? 32);
         }
       }
     }
@@ -740,10 +793,10 @@ export class TownScene extends Phaser.Scene {
     for (const obj of zonesLayer?.objects ?? []) {
       if (obj.visible === false) continue;
       g.lineStyle(2, 0x38d9ff, 0.9);
-      g.strokeRect(obj.x ?? 0, obj.y ?? 0, obj.width ?? 32, obj.height ?? 32);
+      g.strokeRect(ox + (obj.x ?? 0), oy + (obj.y ?? 0), obj.width ?? 32, obj.height ?? 32);
       const tag = `${obj.type ?? ""}:${obj.name ?? ""}`;
       const txt = this.add
-        .text((obj.x ?? 0) + 2, (obj.y ?? 0) + 2, tag, {
+        .text(ox + (obj.x ?? 0) + 2, oy + (obj.y ?? 0) + 2, tag, {
           fontFamily: "monospace",
           fontSize: "10px",
           color: "#ccf7ff",
@@ -760,13 +813,13 @@ export class TownScene extends Phaser.Scene {
       const unmapped = Boolean(obj.name && !PROP_SPRITES[obj.name]);
       g.lineStyle(2, unmapped ? 0xff9500 : 0xffdf40, 0.95);
       if (obj.width && obj.height) {
-        g.strokeRect(obj.x ?? 0, obj.y ?? 0, obj.width, obj.height);
+        g.strokeRect(ox + (obj.x ?? 0), oy + (obj.y ?? 0), obj.width, obj.height);
       } else {
-        g.strokeCircle(obj.x ?? 0, obj.y ?? 0, 6);
+        g.strokeCircle(ox + (obj.x ?? 0), oy + (obj.y ?? 0), 6);
       }
       if (unmapped) {
         const txt = this.add
-          .text((obj.x ?? 0) + 2, (obj.y ?? 0) - 12, `UNMAPPED:${obj.name}`, {
+          .text(ox + (obj.x ?? 0) + 2, oy + (obj.y ?? 0) - 12, `UNMAPPED:${obj.name}`, {
             fontFamily: "monospace",
             fontSize: "10px",
             color: "#fff4d6",
@@ -778,7 +831,13 @@ export class TownScene extends Phaser.Scene {
     }
   }
 
-  private populateGroundDecals(zone: string, map: Phaser.Tilemaps.Tilemap) {
+  private populateGroundDecals(
+    zone: string,
+    map: Phaser.Tilemaps.Tilemap,
+    ox: number,
+    oy: number,
+    out: Phaser.GameObjects.GameObject[],
+  ) {
     if (zone.startsWith("interior-") || !this.textures.exists("nature-ground-decals")) return;
     const groundLayer = map.getLayer("Ground");
     if (!groundLayer) return;
@@ -800,17 +859,17 @@ export class TownScene extends Phaser.Scene {
             frame = (h >>> 8) % 4; // 0: grass tuft, 1: clover, 2: daisies, 3: wildflowers
           } else if (roll < 12 && this.textures.exists("nature-tall-grass")) {
             const tg = this.add
-              .image(tx * 32 + 16, ty * 32 + 24, "nature-tall-grass", (h >>> 10) % 4)
+              .image(ox + tx * 32 + 16, oy + ty * 32 + 24, "nature-tall-grass", (h >>> 10) % 4)
               .setOrigin(0.5, 0.85)
               .setDepth(0.85)
               .setAlpha(0.88);
-            this.worldObjects.push(tg);
+            out.push(tg);
           } else if (roll === 12 && this.textures.exists("nature-twig")) {
             const tw = this.add
-              .image(tx * 32 + 16, ty * 32 + 18, "nature-twig", 0)
+              .image(ox + tx * 32 + 16, oy + ty * 32 + 18, "nature-twig", 0)
               .setDepth(0.82)
               .setAlpha(0.85);
-            this.worldObjects.push(tw);
+            out.push(tw);
           }
         } else if (tile.index >= 4 && tile.index <= 6 && roll < 7) {
           // Pure dirt tiles (3..5 in ground.tsj -> GID 4..6): pebbles
@@ -818,16 +877,24 @@ export class TownScene extends Phaser.Scene {
         }
         if (frame >= 0) {
           const decal = this.add
-            .image(tx * 32 + 16, ty * 32 + 16, "nature-ground-decals", frame)
+            .image(ox + tx * 32 + 16, oy + ty * 32 + 16, "nature-ground-decals", frame)
             .setDepth(0.8)
             .setAlpha(0.92);
-          this.worldObjects.push(decal);
+          out.push(decal);
         }
       }
     }
   }
 
-  private populateZoneObjects(zone: string, mapData: Record<string, unknown>, manifest: BuildingsManifest) {
+  private populateZoneObjects(
+    zone: string,
+    mapData: Record<string, unknown>,
+    manifest: BuildingsManifest,
+    ox: number,
+    oy: number,
+    out: Phaser.GameObjects.GameObject[],
+    fountains: Array<{ x: number; y: number; depth: number }>,
+  ) {
     const layers = Array.isArray(mapData.layers) ? (mapData.layers as TiledLayer[]) : [];
 
     // 1) Exterior buildings from Zones (`type === "lot"`) via buildings.json + farm-lane player houses
@@ -836,13 +903,13 @@ export class TownScene extends Phaser.Scene {
       if (obj.visible === false || obj.type !== "lot" || !obj.name) continue;
       const spec = resolveLotBuilding(manifest, zone, obj.name);
       if (!spec || !this.textures.exists(spec.key)) continue;
-      const footX = (obj.x ?? 0) + (obj.width ?? spec.frameWidth) / 2;
-      const footY = (obj.y ?? 0) + (obj.height ?? 96);
+      const footX = ox + (obj.x ?? 0) + (obj.width ?? spec.frameWidth) / 2;
+      const footY = oy + (obj.y ?? 0) + (obj.height ?? 96);
       const img = this.add
         .image(footX, footY, spec.key, spec.frame)
         .setOrigin(0.5, 1)
-        .setDepth(10 + footY * 0.001);
-      this.worldObjects.push(img);
+        .setDepth(worldYDepth(10, footY));
+      out.push(img);
     }
 
     // 2) Exterior nature & town props from Props objectgroup (Tiled point objects store exact foot anchor in x, y)
@@ -851,28 +918,39 @@ export class TownScene extends Phaser.Scene {
       if (obj.visible === false || !obj.name) continue;
       const spec = PROP_SPRITES[obj.name];
       if (!spec || !this.textures.exists(spec.key)) continue;
-      const footX = (obj.x ?? 0) + (obj.width ? obj.width / 2 : 0);
-      const footY = (obj.y ?? 0) + (obj.height ? obj.height : 0);
-      const depth = spec.flat ? 4 : 10 + footY * 0.001;
+      const footX = ox + (obj.x ?? 0) + (obj.width ? obj.width / 2 : 0);
+      const footY = oy + (obj.y ?? 0) + (obj.height ? obj.height : 0);
+      const depth = spec.flat ? 4 : worldYDepth(10, footY);
       const img = this.add
         .image(footX, footY, spec.key, spec.frame)
         .setOrigin(0.5, 1)
         .setDepth(depth);
-      this.worldObjects.push(img);
+      out.push(img);
       if (obj.name === "fountain") {
-        this.fountainPoints.push({ x: footX, y: footY - 68, depth: depth + 0.2 });
+        fountains.push({ x: footX, y: footY - 68, depth: depth + 0.2 });
       }
     }
   }
 
-  private async switchZone(zone: string) {
-    if (!zone || zone === this.activeZone || zone === this.loadingZone) return;
-    this.loadingZone = zone;
+  private applyCameraBounds() {
+    if (this.adminActive) return;
+    if (this.inOutdoorWorld && this.worldLayout) {
+      const b = this.worldLayout.bounds;
+      this.cameras.main.setBounds(b.minX, b.minY, b.maxX - b.minX, b.maxY - b.minY);
+    } else if (this.currentMap) {
+      this.cameras.main.setBounds(0, 0, this.currentMap.widthInPixels, this.currentMap.heightInPixels);
+    }
+  }
+
+  private async mountZoneChunk(zone: string, ox: number, oy: number): Promise<MountedZoneChunk | null> {
+    if (this.mountedChunks.has(zone)) return this.mountedChunks.get(zone)!;
+    if (this.loadingChunks.has(zone)) return null;
+    this.loadingChunks.add(zone);
     try {
       const [mapData, manifest] = await Promise.all([loadHydratedMap(zone), loadBuildingsManifest()]);
-      if (!this.scene.isActive(TownScene.KEY) || this.loadingZone !== zone) return;
+      if (!this.scene.isActive(TownScene.KEY)) return null;
+      if (this.mountedChunks.has(zone)) return this.mountedChunks.get(zone)!;
 
-      this.clearMap();
       const cacheKey = `tmj:${zone}`;
       if (!this.cache.tilemap.exists(cacheKey)) {
         this.cache.tilemap.add(cacheKey, {
@@ -883,28 +961,34 @@ export class TownScene extends Phaser.Scene {
 
       const map = this.make.tilemap({ key: cacheKey });
       const tileset = map.addTilesetImage("ground", "tiles-ground");
+      const layers: Phaser.Tilemaps.TilemapLayer[] = [];
+      const worldObjects: Phaser.GameObjects.GameObject[] = [];
+      const animatedTiles: MountedZoneChunk["animatedTiles"] = [];
+      const canalPoints: MountedZoneChunk["canalPoints"] = [];
+      const fountainPoints: MountedZoneChunk["fountainPoints"] = [];
+
       if (tileset) {
         const animMap = cachedGroundMeta?.animations;
         for (const layerData of map.layers) {
           if (!layerData.visible) continue;
-          const layer = map.createLayer(layerData.name, tileset, 0, 0);
+          const layer = map.createLayer(layerData.name, tileset, ox, oy);
           if (layer) {
             layer.setDepth(LAYER_DEPTHS[layerData.name] ?? 5);
-            this.mapLayers.push(layer);
+            layers.push(layer);
             if (animMap && animMap.size > 0) {
               layer.forEachTile((tile) => {
                 if (!tile || tile.index < tileset.firstgid) return;
                 const localId = tile.index - tileset.firstgid;
                 const anim = animMap.get(localId);
                 if (anim) {
-                  this.animatedTiles.push({
+                  animatedTiles.push({
                     tile,
                     frames: anim.frames,
                     duration: anim.duration,
                     firstgid: tileset.firstgid,
                   });
                   if (anim.kind === "canal" && (tile.x + tile.y) % 2 === 0) {
-                    this.canalPoints.push({ x: tile.pixelX + 16, y: tile.pixelY + 8 });
+                    canalPoints.push({ x: ox + tile.pixelX + 16, y: oy + tile.pixelY + 8 });
                   }
                 }
               });
@@ -912,32 +996,101 @@ export class TownScene extends Phaser.Scene {
           }
         }
       }
-      this.currentMap = map;
-      this.activeMapData = mapData;
-      this.clearFarmVisuals();
-      this.populateGroundDecals(zone, map);
-      this.populateZoneObjects(zone, mapData, manifest);
+
+      this.populateGroundDecals(zone, map, ox, oy, worldObjects);
+      this.populateZoneObjects(zone, mapData, manifest, ox, oy, worldObjects, fountainPoints);
+
+      if (cachedGroundMeta && !minimapUrlCache.has(zone)) {
+        minimapUrlCache.set(zone, renderZoneMinimapDataUrl(mapData, cachedGroundMeta));
+      }
+
+      const chunk: MountedZoneChunk = {
+        zone,
+        ox,
+        oy,
+        map,
+        mapData,
+        layers,
+        worldObjects,
+        animatedTiles,
+        canalPoints,
+        fountainPoints,
+      };
+      this.mountedChunks.set(zone, chunk);
+      return chunk;
+    } catch (err) {
+      console.error(`Failed to mount chunk "${zone}":`, err);
+      return null;
+    } finally {
+      this.loadingChunks.delete(zone);
+    }
+  }
+
+  private async streamAdjacentChunks(activeZone: string, worldX: number, worldY: number) {
+    if (!this.inOutdoorWorld || !this.worldLayout) return;
+    const desired = selectVisibleOutdoorZones(this.worldLayout, activeZone, worldX, worldY, 1250);
+    for (const z of desired) {
+      if (!this.mountedChunks.has(z) && !this.loadingChunks.has(z)) {
+        const { ox, oy } = zoneOffset(this.worldLayout, z);
+        void this.mountZoneChunk(z, ox, oy);
+      }
+    }
+    // Unmount far-away chunks with generous hysteresis so border walking never thrashes
+    const keep = new Set(selectVisibleOutdoorZones(this.worldLayout, activeZone, worldX, worldY, 2000));
+    for (const z of [...this.mountedChunks.keys()]) {
+      if (!keep.has(z)) this.unmountChunk(z);
+    }
+  }
+
+  private async switchZone(zone: string) {
+    if (!zone || zone === this.activeZone) return;
+    try {
+      if (!this.worldLayout) {
+        this.worldLayout = await loadWorldLayout();
+      }
+      if (!this.scene.isActive(TownScene.KEY)) return;
+
+      const outdoor = isOutdoorWorldZone(this.worldLayout, zone);
       const wasReady = this.readySignaled;
+      const modeChanged = outdoor !== this.inOutdoorWorld;
+
+      if (!outdoor || modeChanged) {
+        this.clearMap();
+      }
+      this.inOutdoorWorld = outdoor;
+
+      const { ox, oy } = outdoor ? zoneOffset(this.worldLayout, zone) : { ox: 0, oy: 0 };
+      const chunk = await this.mountZoneChunk(zone, ox, oy);
+      if (!chunk || !this.scene.isActive(TownScene.KEY)) return;
+
+      this.currentMap = chunk.map;
+      this.activeMapData = chunk.mapData;
       this.activeZone = zone;
+      this.clearFarmVisuals();
+
       if (!this.adminActive) {
-        this.cameras.main.setBounds(0, 0, map.widthInPixels, map.heightInPixels);
-        if (wasReady) {
-          this.cameras.main.fadeIn(160, 34, 24, 16);
+        this.applyCameraBounds();
+        // Only fade when entering/exiting an interior room — NEVER fade on seamless outdoor zone crossings!
+        if (wasReady && (!outdoor || modeChanged)) {
+          this.cameras.main.fadeIn(180, 34, 24, 16);
         }
       } else {
         this.rebuildAdminOverlay();
       }
-      if (cachedGroundMeta && !minimapUrlCache.has(zone)) {
-        minimapUrlCache.set(zone, renderZoneMinimapDataUrl(mapData, cachedGroundMeta));
+
+      if (outdoor) {
+        const playersMap = (this.room?.state as { players?: Map<string, RemotePlayerState> } | undefined)?.players;
+        const me = playersMap?.get(this.room.sessionId);
+        const pos = me ? toWorldCoords(this.worldLayout, me.zone, me.x, me.y) : { wx: ox + chunk.map.widthInPixels / 2, wy: oy + chunk.map.heightInPixels / 2 };
+        void this.streamAdjacentChunks(zone, pos.wx, pos.wy);
       }
+
       this.onZoneChange?.(zone);
       this.emitMinimap(zone);
       void this.refreshFarmTiles(zone);
       this.maybeSignalReady();
     } catch (err) {
       console.error(`Failed to render zone "${zone}":`, err);
-    } finally {
-      if (this.loadingZone === zone) this.loadingZone = "";
     }
   }
 
@@ -1001,8 +1154,9 @@ export class TownScene extends Phaser.Scene {
       const playersMap = (this.room?.state as { players?: Map<string, RemotePlayerState> } | undefined)?.players;
       const me = playersMap?.get(this.room.sessionId);
       if (me) {
-        const diffX = this.clickMoveTarget.x - me.x;
-        const diffY = this.clickMoveTarget.y - me.y;
+        const meW = this.toScenePos(me.zone, me.x, me.y);
+        const diffX = this.clickMoveTarget.x - meW.wx;
+        const diffY = this.clickMoveTarget.y - meW.wy;
         if (Math.hypot(diffX, diffY) <= 10) {
           this.clickMoveTarget = null;
         } else {
@@ -1054,6 +1208,7 @@ export class TownScene extends Phaser.Scene {
 
     const fill = highlight.mode === "interact" ? 0xaef28a : 0xfff3c4;
     const stroke = highlight.mode === "interact" ? 0x7be055 : 0xffdf7a;
+    const { ox, oy } = this.chunkOffset(me.zone);
 
     for (let i = 0; i < this.targetCursors.length; i++) {
       const rect = this.targetCursors[i]!;
@@ -1062,7 +1217,7 @@ export class TownScene extends Phaser.Scene {
         rect.setVisible(false);
       } else {
         rect
-          .setPosition(t.tileX * 32 + 16, t.tileY * 32 + 16)
+          .setPosition(ox + t.tileX * 32 + 16, oy + t.tileY * 32 + 16)
           .setFillStyle(fill, 0.14)
           .setStrokeStyle(1.5, stroke, 0.85)
           .setVisible(true);
@@ -1079,13 +1234,14 @@ export class TownScene extends Phaser.Scene {
 
     let av = this.avatars.get(sessionId);
     if (!av) {
-      const shadow = this.add.ellipse(state.x, state.y - 2, 22, 9, 0x201812, 0.32).setOrigin(0.5);
+      const pos = this.toScenePos(state.zone, state.x, state.y);
+      const shadow = this.add.ellipse(pos.wx, pos.wy - 2, 22, 9, 0x201812, 0.32).setOrigin(0.5);
       // Anchor sprite feet (bottom-center of 64×64 cell) right onto server's (x, y) foot point
-      const sprite = this.add.sprite(state.x, state.y, "tiles-ground", 0).setOrigin(0.5, 0.95);
+      const sprite = this.add.sprite(pos.wx, pos.wy, "tiles-ground", 0).setOrigin(0.5, 0.95);
       sprite.setVisible(false);
 
       const label = this.add
-        .text(state.x, state.y - 50, displayName, {
+        .text(pos.wx, pos.wy - 50, displayName, {
           fontFamily: "var(--font-ui), system-ui, -apple-system, sans-serif",
           fontSize: "8px",
           fontStyle: "bold",
@@ -1154,15 +1310,16 @@ export class TownScene extends Phaser.Scene {
   }
 
   private updateCanalFlow(delta: number) {
-    if (this.canalPoints.length === 0) return;
     this.canalFlowCooldownMs -= delta;
     if (this.canalFlowCooldownMs > 0) return;
     this.canalFlowCooldownMs = 190;
 
+    const chunk = this.mountedChunks.get(this.activeZone);
+    if (!chunk || chunk.canalPoints.length === 0) return;
     // Spawn 2–3 subtle downward-gliding foam streaks (North -> South current)
-    const count = Math.min(3, this.canalPoints.length);
+    const count = Math.min(3, chunk.canalPoints.length);
     for (let i = 0; i < count; i++) {
-      const pt = this.canalPoints[Math.floor(Math.random() * this.canalPoints.length)]!;
+      const pt = chunk.canalPoints[Math.floor(Math.random() * chunk.canalPoints.length)]!;
       const ox = (Math.random() - 0.5) * 14;
       const streak = this.add.rectangle(pt.x + ox, pt.y, 2, 7, 0xd9f7ff, 0.42).setDepth(1.4);
       this.tweens.add({
@@ -1177,51 +1334,40 @@ export class TownScene extends Phaser.Scene {
   }
 
   private updateAnimatedTiles(delta: number) {
-    if (this.animatedTiles.length === 0) return;
     this.tileAnimElapsed += delta;
-    for (const entry of this.animatedTiles) {
-      const step = Math.floor(this.tileAnimElapsed / entry.duration) % entry.frames.length;
-      const nextIndex = entry.firstgid + entry.frames[step]!;
-      if (entry.tile.index !== nextIndex) {
-        entry.tile.index = nextIndex;
+    for (const chunk of this.mountedChunks.values()) {
+      for (const entry of chunk.animatedTiles) {
+        const step = Math.floor(this.tileAnimElapsed / entry.duration) % entry.frames.length;
+        const nextIndex = entry.firstgid + entry.frames[step]!;
+        if (entry.tile.index !== nextIndex) {
+          entry.tile.index = nextIndex;
+        }
       }
     }
   }
 
   private updateFountains(delta: number) {
-    if (this.fountainPoints.length === 0) return;
     this.fountainCooldownMs -= delta;
     if (this.fountainCooldownMs > 0) return;
-    this.fountainCooldownMs = 150;
+    this.fountainCooldownMs = 170;
 
-    for (const fp of this.fountainPoints) {
-      // Sparkling top water jets + basin ripples
-      for (let i = 0; i < 2; i++) {
-        const angle = (Math.random() - 0.5) * 1.4;
-        const dx = Math.sin(angle) * (12 + Math.random() * 14);
-        const drop = this.add.rectangle(fp.x + (Math.random() - 0.5) * 6, fp.y - 16, 2, 2, 0xe8fbff, 0.92).setDepth(fp.depth);
+    for (const chunk of this.mountedChunks.values()) {
+      for (const fp of chunk.fountainPoints) {
+        // Spawn basin ripples strictly in the outer water ring (never on the center stone pillar)
+        const angle = Math.random() * Math.PI * 2;
+        const rx = fp.x + Math.cos(angle) * (24 + Math.random() * 18);
+        const ry = fp.y + 18 + Math.sin(angle) * (7 + Math.random() * 6);
+        const ripple = this.add.ellipse(rx, ry, 5, 2.5, 0xffffff, 0).setStrokeStyle(1, 0xdff8ff, 0.7).setDepth(fp.depth - 0.05);
         this.tweens.add({
-          targets: drop,
-          x: fp.x + dx,
-          y: fp.y + 12 + Math.random() * 10,
+          targets: ripple,
+          scaleX: 2.1,
+          scaleY: 1.8,
           alpha: 0,
-          duration: 380,
-          ease: "Quad.easeIn",
-          onComplete: () => drop.destroy(),
+          duration: 460,
+          ease: "Sine.easeOut",
+          onComplete: () => ripple.destroy(),
         });
       }
-      const rx = fp.x + (Math.random() - 0.5) * 58;
-      const ry = fp.y + 14 + (Math.random() - 0.5) * 20;
-      const ripple = this.add.ellipse(rx, ry, 6, 3, 0xffffff, 0).setStrokeStyle(1, 0xdff8ff, 0.75).setDepth(fp.depth - 0.05);
-      this.tweens.add({
-        targets: ripple,
-        scaleX: 2.2,
-        scaleY: 1.9,
-        alpha: 0,
-        duration: 460,
-        ease: "Sine.easeOut",
-        onComplete: () => ripple.destroy(),
-      });
     }
   }
 
@@ -1263,6 +1409,13 @@ export class TownScene extends Phaser.Scene {
       this.emitMinimap(this.activeZone);
     }
 
+    this.chunkSyncCooldownMs -= delta;
+    if (this.chunkSyncCooldownMs <= 0 && myPlayer && this.inOutdoorWorld) {
+      this.chunkSyncCooldownMs = 450;
+      const mw = this.toScenePos(myPlayer.zone, myPlayer.x, myPlayer.y);
+      void this.streamAdjacentChunks(this.activeZone || myPlayer.zone, mw.wx, mw.wy);
+    }
+
     const isLocalSprinting = Boolean(myPlayer?.sprinting && myPlayer?.moving);
     if (isLocalSprinting) {
       this.sprintHudRefreshMs += delta;
@@ -1281,23 +1434,25 @@ export class TownScene extends Phaser.Scene {
     const seen = new Set<string>();
 
     playersMap.forEach((p, sid) => {
-      if (viewZone && p.zone !== viewZone) return;
+      const visible = this.inOutdoorWorld ? this.mountedChunks.has(p.zone) || p.zone === viewZone : (!viewZone || p.zone === viewZone);
+      if (!visible) return;
       seen.add(sid);
 
       const isLocal = sid === mySessionId;
       const av = this.ensureAvatar(sid, p, isLocal);
+      const pos = this.toScenePos(p.zone, p.x, p.y);
 
-      // Snap if far (zone transition / spawn), smooth-lerp during normal walking
-      const distSq = (av.sprite.x - p.x) ** 2 + (av.sprite.y - p.y) ** 2;
+      // Snap if far (teleport / spawn), smooth-lerp during normal walking (even across seamless zone borders!)
+      const distSq = (av.sprite.x - pos.wx) ** 2 + (av.sprite.y - pos.wy) ** 2;
       if (distSq > 96 * 96) {
-        av.sprite.setPosition(p.x, p.y);
+        av.sprite.setPosition(pos.wx, pos.wy);
       } else {
-        av.sprite.x += (p.x - av.sprite.x) * lerpAlpha;
-        av.sprite.y += (p.y - av.sprite.y) * lerpAlpha;
+        av.sprite.x += (pos.wx - av.sprite.x) * lerpAlpha;
+        av.sprite.y += (pos.wy - av.sprite.y) * lerpAlpha;
       }
 
       const baseDepth = (p.level ?? 0) >= 1 ? 30 : 10;
-      const depth = baseDepth + av.sprite.y * 0.001;
+      const depth = worldYDepth(baseDepth, av.sprite.y);
       av.shadow.setPosition(av.sprite.x, av.sprite.y - 2).setDepth(depth - 0.05);
       av.sprite.setDepth(depth).setAlpha(p.away ? 0.55 : 1);
       av.label.setPosition(av.sprite.x, av.sprite.y - 50).setDepth(depth + 0.1).setAlpha(p.away ? 0.65 : 1);
@@ -1316,7 +1471,7 @@ export class TownScene extends Phaser.Scene {
       }
     });
 
-    // Remove avatars that left the room or switched to another zone
+    // Remove avatars that left the room or switched to an unmounted zone
     for (const [sid, av] of this.avatars) {
       if (!seen.has(sid)) {
         av.sprite.destroy();
@@ -1326,7 +1481,7 @@ export class TownScene extends Phaser.Scene {
       }
     }
 
-    // Sync dropped ground items in the current zone
+    // Sync dropped ground items across all mounted zones
     this.syncGroundItems(viewZone);
   }
 
@@ -1336,11 +1491,13 @@ export class TownScene extends Phaser.Scene {
 
     if (groundMap && typeof groundMap.forEach === "function") {
       groundMap.forEach((g, id) => {
-        if (viewZone && g.zone !== viewZone) return;
+        const visible = this.inOutdoorWorld ? this.mountedChunks.has(g.zone) : (!viewZone || g.zone === viewZone);
+        if (!visible) return;
         seenGround.add(id);
-        const gx = g.tx * 32 + 16;
-        const gy = g.ty * 32 + 20;
-        const depth = ((g.level ?? 0) >= 1 ? 30 : 10) + gy * 0.001 - 0.02;
+        const { ox, oy } = this.chunkOffset(g.zone);
+        const gx = ox + g.tx * 32 + 16;
+        const gy = oy + g.ty * 32 + 20;
+        const depth = worldYDepth((g.level ?? 0) >= 1 ? 30 : 10, gy) - 0.02;
 
         let marker = this.groundMarkers.get(id);
         if (!marker) {

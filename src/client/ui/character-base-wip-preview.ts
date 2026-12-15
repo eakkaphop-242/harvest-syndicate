@@ -2,13 +2,23 @@ import { h } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { DEFAULT_CHARACTER_APPEARANCE, type CharacterAppearance } from "../../shared/protocol.js";
 import {
+  CLOTHING_COLOR_LUTS,
   EYE_COLOR_LUTS,
   MASTER_EYE_RAMP,
+  MASTER_FABRIC_RAMP,
+  MASTER_SHOE_RAMP,
   MASTER_SKIN_RAMP,
+  PLAYER_BASE_ARMS_FRONT_URL,
   PLAYER_BASE_BODY_URL,
   PLAYER_EYES_URL,
+  SHOE_COLOR_LUTS,
   SKIN_TONE_LUTS,
+  getBottomLayerUrl,
+  getShoeLayerUrl,
+  getTopLayerUrl,
   swapRgbaPalette,
+  topNeedsArmsFrontOverlay,
+  type HexColor,
 } from "./character-palettes.js";
 
 export type CharacterDirection = 0 | 1 | 2 | 3;
@@ -36,24 +46,6 @@ export function getActiveStarterLayers(appearance?: CharacterAppearance): string
   return layers;
 }
 
-/** Map 4×6 frame column (0..5) onto #241's 4×3 sheet column (0..2) plus matching 1px vertical bounce. */
-function mapStarterOutfitFrame(frame: CharacterFrame): { col: 0 | 1 | 2; dy: number } {
-  switch (frame) {
-    case 0:
-      return { col: 0, dy: 0 };
-    case 1:
-      return { col: 0, dy: 1 }; // gentle 1px breathing sync with idleB
-    case 2:
-      return { col: 1, dy: 0 }; // walk1 (left stride)
-    case 3:
-      return { col: 0, dy: -1 }; // walk2 (passing bounce)
-    case 4:
-      return { col: 2, dy: 0 }; // walk3 (right stride)
-    case 5:
-      return { col: 0, dy: -1 }; // walk4 (passing bounce)
-  }
-}
-
 const imageCache = new Map<string, Promise<HTMLImageElement>>();
 
 function loadSprite(url: string): Promise<HTMLImageElement> {
@@ -75,8 +67,8 @@ function drawPaletteSwappedFrame(
   img: HTMLImageElement,
   sx: number,
   sy: number,
-  fromRamp: readonly `#${string}`[],
-  toRamp: readonly `#${string}`[],
+  fromRamp: readonly HexColor[],
+  toRamp: readonly HexColor[],
 ) {
   const scratch = document.createElement("canvas");
   scratch.width = CELL_SIZE;
@@ -103,19 +95,21 @@ export function CharacterBaseWipPreview({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [failed, setFailed] = useState(false);
 
-  const skinTone = appearance.skinTone;
-  const eyeColor = appearance.eyeColor;
-  const topStyle = appearance.topStyle;
-  const bottomStyle = appearance.bottomStyle;
-  const shoeStyle = appearance.shoeStyle;
+  const { skinTone, eyeColor, topStyle, topColor, bottomStyle, bottomColor, shoeStyle, shoeColor } = appearance;
 
   useEffect(() => {
     let cancelled = false;
-    const activeStarter = getActiveStarterLayers(appearance);
-    const urls = [PLAYER_BASE_BODY_URL, PLAYER_EYES_URL, ...activeStarter];
+    const urls = [
+      PLAYER_BASE_BODY_URL,
+      PLAYER_EYES_URL,
+      getShoeLayerUrl(shoeStyle),
+      getBottomLayerUrl(bottomStyle),
+      getTopLayerUrl(topStyle),
+      PLAYER_BASE_ARMS_FRONT_URL,
+    ];
 
     Promise.all(urls.map(loadSprite))
-      .then(([bodyImg, eyesImg, ...starterImgs]) => {
+      .then(([bodyImg, eyesImg, shoeImg, bottomImg, topImg, armsFrontImg]) => {
         if (cancelled) return;
         const canvas = canvasRef.current;
         if (!canvas) return;
@@ -127,27 +121,16 @@ export function CharacterBaseWipPreview({
         const sx = frame * CELL_SIZE;
         const sy = direction * CELL_SIZE;
 
-        // 1) Base body (#243) palette-swapped to selected skinTone (#244)
+        // Canonical Z-order (#243/#244/#247/#248): body → eyes → shoes → bottoms → tops → arms-front
         drawPaletteSwappedFrame(ctx, bodyImg!, sx, sy, MASTER_SKIN_RAMP, SKIN_TONE_LUTS[skinTone]);
-
-        // 2) Master iris layer (#244) palette-swapped to selected eyeColor (blank on back row)
         drawPaletteSwappedFrame(ctx, eyesImg!, sx, sy, MASTER_EYE_RAMP, EYE_COLOR_LUTS[eyeColor]);
-
-        // 3) Starter farmer outfit layers (#241) aligned to current direction & pose
-        const outfitPose = mapStarterOutfitFrame(frame);
-        for (const layerImg of starterImgs) {
-          ctx.drawImage(
-            layerImg,
-            outfitPose.col * CELL_SIZE,
-            direction * CELL_SIZE,
-            CELL_SIZE,
-            CELL_SIZE,
-            0,
-            outfitPose.dy,
-            CELL_SIZE,
-            CELL_SIZE,
-          );
+        drawPaletteSwappedFrame(ctx, shoeImg!, sx, sy, MASTER_SHOE_RAMP, SHOE_COLOR_LUTS[shoeColor]);
+        drawPaletteSwappedFrame(ctx, bottomImg!, sx, sy, MASTER_FABRIC_RAMP, CLOTHING_COLOR_LUTS[bottomColor]);
+        drawPaletteSwappedFrame(ctx, topImg!, sx, sy, MASTER_FABRIC_RAMP, CLOTHING_COLOR_LUTS[topColor]);
+        if (topNeedsArmsFrontOverlay(topStyle)) {
+          drawPaletteSwappedFrame(ctx, armsFrontImg!, sx, sy, MASTER_SKIN_RAMP, SKIN_TONE_LUTS[skinTone]);
         }
+
         setFailed(false);
       })
       .catch(() => {
@@ -157,7 +140,7 @@ export function CharacterBaseWipPreview({
     return () => {
       cancelled = true;
     };
-  }, [direction, frame, skinTone, eyeColor, topStyle, bottomStyle, shoeStyle]);
+  }, [direction, frame, skinTone, eyeColor, topStyle, topColor, bottomStyle, bottomColor, shoeStyle, shoeColor]);
 
   if (failed) {
     return h("p", { className: "character-base-preview__missing" }, "ไม่สามารถโหลดภาพตัวละครได้");

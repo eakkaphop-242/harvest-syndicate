@@ -112,15 +112,15 @@ const topStyleOptions: Choice<CharacterAppearance["topStyle"]>[] = [
 ];
 
 const clothingColorOptions: Choice<CharacterAppearance["topColor"]>[] = [
-  { value: "cream", label: "ครีม", swatch: "#ead7a8" },
-  { value: "brown", label: "น้ำตาล", swatch: "#74573c" },
-  { value: "red", label: "แดง", swatch: "#bd5745" },
-  { value: "orange", label: "ส้ม", swatch: "#d78342" },
-  { value: "yellow", label: "เหลือง", swatch: "#d8b64f" },
-  { value: "green", label: "เขียว", swatch: "#648452" },
-  { value: "blue", label: "ฟ้า", swatch: "#527c9c" },
-  { value: "purple", label: "ม่วง", swatch: "#866b9b" },
-  { value: "rose", label: "ชมพูกุหลาบ", swatch: "#c88186" },
+  { value: "cream", label: "ครีม", swatch: "#efe5c8" },
+  { value: "brown", label: "น้ำตาล", swatch: "#8e5e36" },
+  { value: "red", label: "แดง", swatch: "#c93c2c" },
+  { value: "orange", label: "ส้ม", swatch: "#dc701b" },
+  { value: "yellow", label: "เหลือง", swatch: "#e2b20b" },
+  { value: "green", label: "เขียว", swatch: "#4b8235" },
+  { value: "blue", label: "ฟ้า", swatch: "#4973ac" },
+  { value: "purple", label: "ม่วง", swatch: "#7e359b" },
+  { value: "rose", label: "ชมพูกุหลาบ", swatch: "#d25b75" },
 ];
 
 const bottomStyleOptions: Choice<CharacterAppearance["bottomStyle"]>[] = [
@@ -137,12 +137,12 @@ const shoeStyleOptions: Choice<CharacterAppearance["shoeStyle"]>[] = [
 ];
 
 const shoeColorOptions: Choice<CharacterAppearance["shoeColor"]>[] = [
-  { value: "brown", label: "น้ำตาล", swatch: "#69442d" },
-  { value: "black", label: "ดำ", swatch: "#393438" },
-  { value: "cream", label: "ครีม", swatch: "#e5d7b6" },
-  { value: "red", label: "แดง", swatch: "#a84d3f" },
-  { value: "green", label: "เขียว", swatch: "#506b45" },
-  { value: "blue", label: "น้ำเงิน", swatch: "#48677d" },
+  { value: "brown", label: "น้ำตาล", swatch: "#7d5130" },
+  { value: "black", label: "ดำ", swatch: "#413e46" },
+  { value: "cream", label: "ครีม", swatch: "#ddd0b0" },
+  { value: "red", label: "แดง", swatch: "#a53b2f" },
+  { value: "green", label: "เขียว", swatch: "#466b34" },
+  { value: "blue", label: "น้ำเงิน", swatch: "#416588" },
 ];
 
 function choiceGroup<T extends string>(
@@ -346,8 +346,8 @@ export function CharacterCreator({
           h(
             "p",
             { className: "character-creator__art-status" },
-            "Base body 4×6 (#243) + สลับ 6 สีผิว × 6 สีตา (#244) + ชุดเริ่มต้น #241 · รอเลเยอร์ผม/ชุดอื่นใน ",
-            h("a", { href: "https://github.com/eakkaphop-242/harvest-syndicate/issues/246", target: "_blank", rel: "noreferrer" }, "#246–#248"),
+            "สลับสีผิว/ตา + เสื้อ 6 แบบ × 9 สี + ท่อนล่าง 3 แบบ + รองเท้า 4 แบบได้จริง · รอผม/หมวก/แว่นใน ",
+            h("a", { href: "https://github.com/eakkaphop-242/harvest-syndicate/issues/246", target: "_blank", rel: "noreferrer" }, "#245–#246"),
           ),
           h(
             "button",

@@ -1,0 +1,28 @@
+import { h } from "preact";
+import "./world-hud.css";
+
+export interface WorldHudProps {
+  boating: boolean;
+  atDock: boolean;
+  fishingZone: string;
+  notice: string;
+}
+
+export function WorldHud({ boating, atDock, fishingZone, notice }: WorldHudProps) {
+  const zoneName = fishingZone === "nearshore" ? "ชายฝั่งตื้น" : fishingZone === "offshore" ? "นอกฝั่ง" : fishingZone === "reef" ? "แนวปะการัง" : "";
+  return h(
+    "div",
+    { className: "world-hud", "aria-live": "polite" },
+    h("div", { className: "world-hud__status" }, boating ? "กำลังบังคับเรือพาย" : "เดินบนบก"),
+    boating
+      ? h("div", { className: "world-hud__prompt" }, [
+          atDock ? "E — ลงเรือที่ท่า" : "",
+          zoneName ? `  จุดตกปลา: ${zoneName} · Space — ตกปลา` : "",
+        ].filter(Boolean).join(" · "))
+      : atDock
+        ? h("div", { className: "world-hud__prompt" }, "E — ขึ้นเรือพาย")
+        : null,
+    fishingZone && !boating ? h("div", { className: "world-hud__prompt" }, `โซน: ${zoneName} · ทะเลนี้ต้องใช้เรือ`) : null,
+    notice ? h("div", { className: "world-hud__notice" }, notice) : null,
+  );
+}

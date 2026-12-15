@@ -1,0 +1,27 @@
+import { ClientMessages } from "../../../shared/protocol.js";
+import { GameError } from "../../core/errors.js";
+import type { GameModule } from "../../core/module.js";
+import { getMovement } from "../movement/index.js";
+
+/** Domain I/G: เรือพายชั่วคราว บังคับผ่าน movement.move และ sync ผ่าน Room */
+export const boatModule: GameModule = {
+  id: "boat",
+  domain: "I",
+  messages: [
+    {
+      name: "boat.enter",
+      schema: ClientMessages["boat.enter"],
+      handler: (ctx) => {
+        if (!getMovement().enterBoat(ctx.sessionId)) throw new GameError("boat.not_at_dock");
+      },
+    },
+    {
+      name: "boat.exit",
+      schema: ClientMessages["boat.exit"],
+      handler: (ctx) => {
+        if (!getMovement().locate(ctx.sessionId)?.boating) throw new GameError("boat.not_in_boat");
+        if (!getMovement().exitBoat(ctx.sessionId)) throw new GameError("boat.no_safe_dock");
+      },
+    },
+  ],
+};

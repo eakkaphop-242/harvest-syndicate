@@ -33,6 +33,7 @@ export function getTheft(): Theft {
     },
     ground: getGround(),
     staminaUsedLast24h: productiveStaminaLast24h,
+    binEpoch: runtime().world.epoch,
   }));
 }
 

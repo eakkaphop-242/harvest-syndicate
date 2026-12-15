@@ -17,6 +17,23 @@ export class PlayerState extends Schema {
   @type("boolean") moving = false;
   /** หลุดการเชื่อมต่อ รอกลับมา (allowReconnection) */
   @type("boolean") away = false;
+  /** อยู่บนเรือพาย ชั่วคราว (#212) */
+  @type("boolean") boating = false;
+  /** ผู้เล่นอยู่บนจุดขึ้นลงเรือ/ฝั่งที่กำหนด (#212) */
+  @type("boolean") atDock = false;
+  /** โซนตกปลาใต้ตัว: nearshore/offshore/reef/"" (#212) */
+  @type("string") fishingZone = "";
+}
+
+/** เรือพายชั่วคราว — หนึ่งเรือต่อผู้เล่น บังคับโดย server (#212) */
+export class BoatState extends Schema {
+  @type("string") zone = "";
+  @type("number") x = 0;
+  @type("number") y = 0;
+  @type("uint8") level: 0 | 1 = 0;
+  @type("string") facing: "up" | "down" | "left" | "right" = "down";
+  @type("boolean") moving = false;
+  @type("string") pilotSessionId = "";
 }
 
 /** ของที่ตกบนพื้น (#83 ส่วน 2) — ทุกคนเห็น · ไม่บอกว่าใครทำหล่น */
@@ -39,6 +56,8 @@ export class GroundItemState extends Schema {
 
 export class TownState extends Schema {
   @type({ map: PlayerState }) players = new MapSchema<PlayerState>();
+  /** key = sessionId ของผู้เล่นบังคับเรือ */
+  @type({ map: BoatState }) boats = new MapSchema<BoatState>();
   /** key = id ของแถว ground_items */
   @type({ map: GroundItemState }) ground = new MapSchema<GroundItemState>();
   /**

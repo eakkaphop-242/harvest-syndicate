@@ -3,6 +3,7 @@ import type { GameModule } from "../../core/module.js";
 import { runtime } from "../../core/runtime.js";
 import { BIN_PERIOD_MS, calendar, REAL_DAY_MS } from "./clock.js";
 import { ensureWeather, forecast } from "./service.js";
+import { getMovement } from "../movement/index.js";
 
 /** Domain A: เวลา/ปฏิทิน/อากาศ — ใช้เป็นแม่แบบเวลาเพิ่ม Domain อื่น */
 export const worldModule: GameModule = {
@@ -23,6 +24,11 @@ export const worldModule: GameModule = {
     });
   },
   jobs: [
+    {
+      name: "world.boatReset",
+      periodMs: BALANCE.charterCycleRealDays * 24 * 3_600_000,
+      run: async () => { getMovement().resetBoatsToDock(); },
+    },
     {
       // ทุกตัดรอบ 04:00: บันทึกอากาศวันนี้ + วันพยากรณ์ (ถ้ามีแล้วไม่ทับ)
       name: "world.weather",

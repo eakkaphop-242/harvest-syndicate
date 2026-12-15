@@ -1,0 +1,25 @@
+.world-hud {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 3;
+  max-width: min(380px, calc(100vw - 32px));
+  padding: 10px 12px;
+  border: 1px solid var(--paper-edge);
+  background: rgba(35, 31, 25, 0.88);
+  color: #fff4cd;
+  font-family: var(--font-ui);
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.world-hud__status {
+  font-weight: 800;
+}
+
+.world-hud__prompt,
+.world-hud__notice {
+  margin-top: 4px;
+  color: #e8dcc1;
+  font-size: 0.9rem;
+}

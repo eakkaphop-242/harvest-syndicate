@@ -20,7 +20,10 @@ export function parseCropItem(itemId: string): { kind: "crop" | "seed"; season: 
 /** ราคาขายระดับปกติ (1★, ก่อนตัวคูณฤดู/ตลาด/ค่าธรรมเนียม) — null = ขายไม่ได้/ไม่รู้จัก */
 export function baseSellPrice(itemId: string): number | null {
   const c = parseCropItem(itemId);
-  return c?.kind === "crop" ? BALANCE.crops.slots[c.slot].sellPrice : null;
+  if (c?.kind === "crop") return BALANCE.crops.slots[c.slot].sellPrice;
+  // I1 (#212): ฐานราคาปลายังไม่ล็อก จึงยังไม่เปิดขาย C1
+  if (parseFishItem(itemId)) return null;
+  return null;
 }
 
 /** ตัวคูณราคาตามดาว (null = ของไม่มีดาว = ×1) */
@@ -32,6 +35,11 @@ export const fertilizerItemId = (f: FertilizerKind) => `fertilizer.${f}`;
 export function parseFertilizerItem(itemId: string): FertilizerKind | null {
   const [kind, f] = itemId.split(".");
   return kind === "fertilizer" && (f === "compost" || f === "manure" || f === "fishEmulsion") && itemId.split(".").length === 2 ? f : null;
+}
+
+/** I1 ปลา: server เพิ่มกองเข้ากระเป๋าตาม item ID · ราคาฐาน/ตลาด C1 จะต่อภายหลัง ไม่ตั้งราคาในส่วนนี้ */
+export function parseFishItem(itemId: string): boolean {
+  return itemId.startsWith("fish.") && itemId.split(".").length === 2;
 }
 
 /**

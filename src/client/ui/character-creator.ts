@@ -5,7 +5,11 @@ import {
   type CharacterAppearance,
   type CharacterCreateInput,
 } from "../../shared/protocol.js";
-import { CharacterBaseWipPreview, type CharacterDirection } from "./character-base-wip-preview.js";
+import {
+  CharacterBaseWipPreview,
+  type CharacterDirection,
+  type CharacterFrame,
+} from "./character-base-wip-preview.js";
 import {
   getThumbnailBackgroundPosition,
   getThumbnailCoord,
@@ -45,21 +49,21 @@ const genderOptions: Choice<CharacterAppearance["gender"]>[] = [
 ];
 
 const skinOptions: Choice<CharacterAppearance["skinTone"]>[] = [
-  { value: "porcelain", label: "ขาวอมชมพู", swatch: "#f4d8c7" },
-  { value: "fair", label: "ผิวขาว", swatch: "#edc09e" },
-  { value: "warm", label: "ผิวน้ำผึ้ง", swatch: "#d99a6d" },
-  { value: "tan", label: "ผิวแทน", swatch: "#bd7c52" },
-  { value: "brown", label: "ผิวน้ำตาล", swatch: "#89563b" },
-  { value: "deep", label: "น้ำตาลเข้ม", swatch: "#603a30" },
+  { value: "porcelain", label: "ขาวอมชมพู", swatch: "#fbead1" },
+  { value: "fair", label: "ผิวขาว", swatch: "#f7c9aa" },
+  { value: "warm", label: "ผิวน้ำผึ้ง", swatch: "#f3b282" },
+  { value: "tan", label: "ผิวแทน", swatch: "#dc9c5e" },
+  { value: "brown", label: "ผิวน้ำตาล", swatch: "#b26842" },
+  { value: "deep", label: "น้ำตาลเข้ม", swatch: "#7b412f" },
 ];
 
 const eyeOptions: Choice<CharacterAppearance["eyeColor"]>[] = [
-  { value: "brown", label: "น้ำตาล", swatch: "#654333" },
-  { value: "hazel", label: "เฮเซล", swatch: "#94743b" },
-  { value: "green", label: "เขียว", swatch: "#58764a" },
-  { value: "blue", label: "ฟ้า", swatch: "#4d7794" },
-  { value: "gray", label: "เทา", swatch: "#788084" },
-  { value: "violet", label: "ม่วง", swatch: "#745b87" },
+  { value: "brown", label: "น้ำตาล", swatch: "#8b4b32" },
+  { value: "hazel", label: "เฮเซล", swatch: "#9e8734" },
+  { value: "green", label: "เขียว", swatch: "#3e9a46" },
+  { value: "blue", label: "ฟ้า", swatch: "#3e80dc" },
+  { value: "gray", label: "เทา", swatch: "#8e95a0" },
+  { value: "violet", label: "ม่วง", swatch: "#9154b8" },
 ];
 
 const hairStyleOptions: Choice<CharacterAppearance["hairStyle"]>[] = [
@@ -201,23 +205,25 @@ export function CharacterCreator({
   const [category, setCategory] = useState<Category>("clothes");
   const [directionIdx, setDirectionIdx] = useState(0);
   const [walking, setWalking] = useState(false);
-  const [walkStep, setWalkStep] = useState<1 | 2>(1);
+  const [animStep, setAnimStep] = useState<number>(0);
   const [appearance, setAppearance] = useState<CharacterAppearance>({ ...DEFAULT_CHARACTER_APPEARANCE });
   const set = <K extends keyof CharacterAppearance>(key: K, value: CharacterAppearance[K]) =>
     setAppearance((current) => ({ ...current, [key]: value }));
 
   useEffect(() => {
-    if (!walking) return;
+    setAnimStep(0);
     const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     if (reduced) return;
+    const intervalMs = walking ? 180 : 650;
+    const mod = walking ? 4 : 2;
     const timer = window.setInterval(() => {
-      setWalkStep((step) => (step === 1 ? 2 : 1));
-    }, 320);
+      setAnimStep((step) => (step + 1) % mod);
+    }, intervalMs);
     return () => window.clearInterval(timer);
   }, [walking]);
 
   const direction = directionOrder[directionIdx]!;
-  const pose: 0 | 1 | 2 = walking ? walkStep : 0;
+  const frame = (walking ? 2 + (animStep % 4) : animStep % 2) as CharacterFrame;
   const rotate = (delta: number) =>
     setDirectionIdx((current) => (current + delta + directionOrder.length) % directionOrder.length);
 
@@ -277,7 +283,7 @@ export function CharacterCreator({
           h(
             "div",
             { className: "character-creator__preview-stage" },
-            h(CharacterBaseWipPreview, { direction, pose, appearance }),
+            h(CharacterBaseWipPreview, { direction, frame, appearance }),
           ),
           h(
             "div",
@@ -340,8 +346,8 @@ export function CharacterCreator({
           h(
             "p",
             { className: "character-creator__art-status" },
-            "Base body WIP (4 ทิศ × 3 โพส) · ตัวเลือกจะแสดงบนภาพเมื่อมี art แยกเลเยอร์ ",
-            h("a", { href: "https://github.com/eakkaphop-242/harvest-syndicate/issues/241", target: "_blank", rel: "noreferrer" }, "#241"),
+            "Base body 4×6 (#243) + สลับ 6 สีผิว × 6 สีตา (#244) + ชุดเริ่มต้น #241 · รอเลเยอร์ผม/ชุดอื่นใน ",
+            h("a", { href: "https://github.com/eakkaphop-242/harvest-syndicate/issues/246", target: "_blank", rel: "noreferrer" }, "#246–#248"),
           ),
           h(
             "button",

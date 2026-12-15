@@ -4,12 +4,13 @@ import { theftCapAllows } from "../../../shared/crime.js";
 import { baseSellPrice, starMultiplier } from "../../../shared/items.js";
 import type { CastEnded, RaidAlert, RaidEnded, Swatted, TheftOutcome } from "../../../shared/protocol.js";
 import { agedHoursAt, freshView } from "../../../shared/spoilage.js";
-import { frontTile, levelsReach, plotAt, standingTile, type Facing, type GameMap, type Level, type TileXY } from "../../../shared/tilemap.js";
+import { frontTile, levelsReach, plotAt, standingTile, storeAt, type Facing, type GameMap, type Level, type TileXY } from "../../../shared/tilemap.js";
 import { GameError } from "../../core/errors.js";
 import { accounts, farmPlots, farmTiles, inventoryItems, players, theftEvents } from "../../db/schema/index.js";
 import { withTx } from "../../db/tx.js";
 import type { Database, Tx } from "../../db/types.js";
 import type { Farm, HarvestStack } from "../farm/service.js";
+import type { Star } from "../farm/rules.js";
 import type { Ground, GroundRow } from "../inventory/ground.js";
 
 /**
@@ -51,7 +52,7 @@ export interface CrimeWorld {
 
 export interface TheftDeps {
   maps: Map<string, GameMap>;
-  farm: Pick<Farm, "harvestTileTx" | "tileReadyTx" | "readyCountTx" | "spendStamina" | "cooldownLeft" | "markAction">;
+  farm: Pick<Farm, "harvestTileTx" | "tileReadyTx" | "readyCountTx" | "spendStamina" | "putInBackpack" | "cooldownLeft" | "markAction">;
   notify: TheftNotifier;
   /** ส่วน 2 (หวดไล่/ของหล่น) — ไม่ส่ง = หวดไม่ได้ */
   world?: CrimeWorld;
@@ -61,15 +62,21 @@ export interface TheftDeps {
    * บังคับส่ง (ไม่มีค่าเริ่ม) กันลืมต่อแล้วเกณฑ์หายเงียบ ๆ
    */
   staminaUsedLast24h: (tx: Tx, playerId: number, now: number) => Promise<number>;
+  /** ช่วงตัด Shipping Bin จัดชิด epoch โลก (runtime.world.epoch) */
+  binEpoch?: number;
+  /** ทดสอบสุ่มรหัสของจาก Bin ได้โดยควบคุม seed */
+  rng?: () => number;
 }
 
 interface Cast {
   victimId: number;
   zone: string;
-  plot: string;
+  plot?: string;
   tile: TileXY;
   level: Level;
   endsAt: number;
+  target: "crop" | "shippingBin";
+  bin?: { rowId: number; itemId: string; star: Star | null; qty: number; value: number };
   /**
    * มีคนจองไปจบ/ยกเลิกแล้ว (tick, ยกเลิกเอง, โดนหวด) — ตั้งแบบ sync ก่อน await ใด ๆ
    * ทางที่มาทีหลังเห็น busy แล้วถอย → ไม่มีทางเกิดทั้ง success และ interrupted ของการร่ายเดียวกัน
@@ -100,6 +107,9 @@ export function findTarget(map: GameMap, people: Iterable<readonly [number, Thef
 export function createTheft(deps: TheftDeps) {
   const casts = new Map<number, Cast>();
   const castMs = BALANCE.theft.castSecondsCrop * 1000;
+  const binCastMs = BALANCE.theft.castSecondsShippingBin * 1000;
+  const binEpoch = deps.binEpoch ?? 0;
+  const rng = deps.rng ?? Math.random;
 
   async function stolenInWindow(tx: Tx, victimId: number, now: number) {
     const since = new Date(now - BALANCE.theft.farmDamageCapWindowHours * H);
@@ -134,9 +144,9 @@ export function createTheft(deps: TheftDeps) {
     .where(and(eq(farmTiles.zone, c.zone), eq(farmTiles.tx, c.tile.tx), eq(farmTiles.ty, c.tile.ty))).for("update");
 
   const record = (db: Database | Tx, thiefId: number, c: Cast, outcome: TheftOutcome, now: number, got?: { itemId: string; qty: number; value: number; star: number | null }) =>
-    db.insert(theftEvents).values({ thiefId, victimId: c.victimId, target: "crop", outcome, itemId: got?.itemId ?? null, qty: got?.qty ?? 0, star: got?.star ?? null, value: got?.value ?? 0, createdAt: new Date(now) });
+    db.insert(theftEvents).values({ thiefId, victimId: c.victimId, target: c.target, outcome, itemId: got?.itemId ?? null, qty: got?.qty ?? 0, star: got?.star ?? null, value: got?.value ?? 0, createdAt: new Date(now) });
 
-  function ended(thiefId: number, c: Cast, outcome: TheftOutcome, items?: HarvestStack[]) {
+  function ended(thiefId: number, c: Cast, outcome: TheftOutcome, items?: { itemId: string; star: Star | null; count: number }[]) {
     casts.delete(thiefId);
     deps.notify.raidEnded(c.victimId, { zone: c.zone, tileX: c.tile.tx, tileY: c.tile.ty, outcome });
     deps.notify.castEnded(thiefId, { outcome, ...(items ? { items: items.map((s) => ({ itemId: s.itemId, star: s.star, count: s.count })) } : {}) });
@@ -149,6 +159,65 @@ export function createTheft(deps: TheftDeps) {
     const map = deps.maps.get(a.body.zone) ?? fail("farm.invalid_tile");
     const t = { tx: a.tileX, ty: a.tileY };
     if (!same(t, frontTile(map, a.body, a.body.facing, BALANCE.actions.rangeTiles))) fail("farm.out_of_range");
+    const store = storeAt(map, t);
+    if (store?.kind === "shippingBin") {
+      if (!store.plot) fail("inventory.no_store");
+      const binPlot = store.plot as string;
+      if (!levelsReach(map, { level: a.body.level, tile: standingTile(map, a.body) }, { level: store.level, tile: t })) fail("farm.out_of_range");
+      const cast = await withTx(db, async (tx) => {
+        const [p] = await tx.select({ ownerId: farmPlots.ownerId }).from(farmPlots).where(and(eq(farmPlots.zone, map.id), eq(farmPlots.plot, binPlot)));
+        if (!p) fail("inventory.no_store");
+        if (p.ownerId === a.playerId) fail("crime.own_plot");
+        await checkThief(tx, a.playerId, now);
+        await lockPlayers(tx, p.ownerId, a.playerId, now);
+
+        const periodMs = BALANCE.shippingBinCutoffHours * H;
+        const periodStart = binEpoch + Math.floor((now - binEpoch) / periodMs) * periodMs;
+        const [successes] = await tx.select({ n: count() }).from(theftEvents).where(and(
+          eq(theftEvents.victimId, p.ownerId),
+          eq(theftEvents.target, "shippingBin"),
+          eq(theftEvents.outcome, "success"),
+          gt(theftEvents.createdAt, new Date(periodStart)),
+        ));
+        if (Number(successes?.n ?? 0) >= BALANCE.theft.shippingBinMaxSuccessPerCutoff) fail("crime.capped");
+
+        const rows = await tx.select().from(inventoryItems)
+          .where(and(eq(inventoryItems.playerId, p.ownerId), eq(inventoryItems.container, "shippingBin")))
+          .orderBy(asc(inventoryItems.id)).for("update");
+        const candidates = rows.flatMap((row) => {
+          const view = freshView(row, "shippingBin", now);
+          if (view.rotten) return [];
+          const base = baseSellPrice(row.itemId);
+          if (base == null) return [];
+          const unit = Math.floor(base * starMultiplier(view.star ?? 1));
+          if (unit <= 0) return [];
+          return [{ row, star: view.star as Star | null, unit }];
+        });
+        if (!candidates.length) fail("farm.invalid_tile");
+
+        const picked = candidates[Math.min(candidates.length - 1, Math.floor(rng() * candidates.length))]!;
+        const totalValue = candidates.reduce((sum, c) => sum + c.unit * c.row.qty, 0);
+        const maxValue = Math.max(picked.unit, Math.floor(totalValue * BALANCE.theft.shippingBinMaxValueRatioPerCast));
+        const qty = Math.min(picked.row.qty, Math.max(1, Math.floor(maxValue / picked.unit)));
+        await deps.farm.spendStamina(tx, a.playerId, "stealCast", now);
+        return {
+          victimId: p.ownerId,
+          zone: map.id,
+          plot: binPlot,
+          tile: t,
+          level: a.body.level ?? 0,
+          target: "shippingBin" as const,
+          bin: { rowId: picked.row.id, itemId: picked.row.itemId, star: picked.star, qty, value: picked.unit * qty },
+          endsAt: now + binCastMs,
+          busy: false,
+        } satisfies Cast;
+      });
+      casts.set(a.playerId, cast);
+      deps.farm.markAction(a.playerId, now);
+      deps.notify.raidAlert(cast.victimId, { zone: cast.zone, plot: cast.plot!, tileX: t.tx, tileY: t.ty, endsAt: cast.endsAt });
+      return { endsAt: cast.endsAt };
+    }
+
     const plot = plotAt(map, t, a.body.level) ?? fail("farm.invalid_tile");
 
     const cast = await withTx(db, async (tx) => {
@@ -162,7 +231,7 @@ export function createTheft(deps: TheftDeps) {
       if (!(await deps.farm.tileReadyTx(tx, tile!, now))) fail("farm.not_ready");
       await checkCap(tx, p.ownerId, now);
       await deps.farm.spendStamina(tx, a.playerId, "stealCast", now);
-      return { victimId: p.ownerId, zone: map.id, plot, tile: t, level: a.body.level ?? 0, endsAt: now + castMs, busy: false } satisfies Cast;
+      return { victimId: p.ownerId, zone: map.id, plot, tile: t, level: a.body.level ?? 0, target: "crop", endsAt: now + castMs, busy: false } satisfies Cast;
     });
     casts.set(a.playerId, cast);
     deps.farm.markAction(a.playerId, now);
@@ -175,9 +244,45 @@ export function createTheft(deps: TheftDeps) {
     const c = casts.get(thiefId);
     if (!c) return;
     let outcome: TheftOutcome = "success";
-    let items: HarvestStack[] | undefined;
+    let items: { itemId: string; star: Star | null; count: number }[] | undefined;
     try {
       items = await withTx(db, async (tx) => {
+        if (c.target === "shippingBin" && c.bin) {
+          await lockPlayers(tx, c.victimId, thiefId, now);
+          const periodMs = BALANCE.shippingBinCutoffHours * H;
+          const periodStart = binEpoch + Math.floor((now - binEpoch) / periodMs) * periodMs;
+          const [successes] = await tx.select({ n: count() }).from(theftEvents).where(and(
+            eq(theftEvents.victimId, c.victimId),
+            eq(theftEvents.target, "shippingBin"),
+            eq(theftEvents.outcome, "success"),
+            gt(theftEvents.createdAt, new Date(periodStart)),
+          ));
+          if (Number(successes?.n ?? 0) >= BALANCE.theft.shippingBinMaxSuccessPerCutoff) fail("crime.capped");
+          const [row] = await tx.select().from(inventoryItems)
+            .where(and(eq(inventoryItems.id, c.bin.rowId), eq(inventoryItems.playerId, c.victimId), eq(inventoryItems.container, "shippingBin")))
+            .for("update");
+          if (!row || row.qty < c.bin.qty || row.itemId !== c.bin.itemId) return fail("farm.invalid_tile");
+          const view = freshView(row, "shippingBin", now);
+          if (view.rotten) return fail("farm.invalid_tile");
+          await deps.farm.putInBackpack(tx, thiefId, {
+            itemId: c.bin.itemId,
+            star: c.bin.star,
+            rotten: false,
+            count: c.bin.qty,
+            agedHours: agedHoursAt(row, "shippingBin", now),
+          }, now);
+          if (row.qty === c.bin.qty) await tx.delete(inventoryItems).where(eq(inventoryItems.id, row.id));
+          else await tx.update(inventoryItems).set({ qty: row.qty - c.bin.qty }).where(eq(inventoryItems.id, row.id));
+          await record(tx, thiefId, c, "success", now, { itemId: c.bin.itemId, qty: c.bin.qty, value: c.bin.value, star: c.bin.star });
+          return [{
+            itemId: c.bin.itemId,
+            star: c.bin.star,
+            rotten: false,
+            count: c.bin.qty,
+            agedHours: agedHoursAt(row, "shippingBin", now),
+          }];
+        }
+
         const [tile] = await lockTile(tx, c);
         await lockPlayers(tx, c.victimId, null, now);
         // ผักยังอยู่และสุกไหม (เจ้าของ/โจรคนอื่นเก็บไปก่อน = interrupted) แล้วค่อยดูเพดาน

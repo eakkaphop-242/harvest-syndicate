@@ -67,6 +67,15 @@ export const AckCode = z.enum([
   "inventory.no_store", //    ช่องนั้นไม่มีที่เก็บของ
   "inventory.wrong_store", // ที่เก็บนี้ไม่รับของชิ้นนี้ (เช่น เครื่องมือใส่ Silo, ผักเน่าใส่ Shipping Bin)
   "inventory.store_full", //  ความจุไม่พอสำหรับจำนวนที่ฝาก (ไม่มีอะไรเปลี่ยน)
+  // --- ตกปลา I1 (#212) ---
+  "fishing.not_in_zone", // ไม่ยืนใน nearshore/offshore/reef fishing zone
+  "fishing.boat_required", // offshore/reef ต้องอยู่บนเรือ
+  "fishing.no_pool", // ฤดูนี้โซนนี้ไม่มีปลาที่รอจับ
+  "fishing.cooldown", // กดตกบ่อยเกินคูลดาวน์
+  // --- เรือพาย (#212) ---
+  "boat.not_at_dock", // ไม่อยู่จุดขึ้นเรือ
+  "boat.not_in_boat", // ไม่ได้กำลังบังคับเรือ
+  "boat.no_safe_dock", // ไม่มีจุดลงเรือปลอดภัย
 ]);
 export type AckCode = z.infer<typeof AckCode>;
 
@@ -185,6 +194,8 @@ export type Ack = z.infer<typeof Ack>;
 /** ชื่อ message ฝั่ง server → client */
 export const ServerMessages = {
   ack: "ack",
+  /** ผลจับปลา I1: ส่งถึงผู้เล่นที่กดตก (#212) */
+  fishingCatch: "fishing.catch",
   /** ถึงเจ้าของฟาร์มที่ออนไลน์: มีคนเริ่มร่ายขโมย — **ไม่มีข้อมูลตัวโจร** (มติ docs/game-design/09 ข้อ 2.3) */
   raidAlert: "crime.raidAlert",
   /** ถึงเจ้าของฟาร์ม: การร่ายที่เตือนไปจบแล้ว (ผลลัพธ์) */
@@ -210,13 +221,21 @@ export const RaidAlert = z.object({ ...TileOut, plot: z.string(), endsAt: z.numb
 export const RaidEnded = z.object({ ...TileOut, outcome: TheftOutcome }).strict();
 export const CastEnded = z.object({
   outcome: TheftOutcome,
-  items: z.array(z.object({ itemId: z.string(), star: z.number().int(), count: z.number().int() })).optional(),
+  items: z.array(z.object({ itemId: z.string(), star: z.number().int().nullable(), count: z.number().int() })).optional(),
 }).strict();
 export type RaidAlert = z.infer<typeof RaidAlert>;
 export type RaidEnded = z.infer<typeof RaidEnded>;
 export type CastEnded = z.infer<typeof CastEnded>;
 export const Swatted = z.object({ slowUntil: z.number(), dropped: z.boolean() }).strict();
 export type Swatted = z.infer<typeof Swatted>;
+
+export const FishingCatch = z.object({
+  itemId: z.string(),
+  name: z.string(),
+  rarity: z.enum(["common", "uncommon", "rare"]),
+  zone: z.enum(["nearshore", "offshore", "reef"]),
+}).strict();
+export type FishingCatch = z.infer<typeof FishingCatch>;
 
 // ---------- message จาก client (รวมทุกโมดูลไว้ที่นี่) ----------
 
@@ -247,6 +266,11 @@ export const ClientMessages = {
   "crime.swat": z.object(Tile).strict(),
   /** เก็บของบนพื้น 1 กอง: ช่องตรงหน้าหรือช่องที่ยืน */
   "inventory.pickup": z.object(Tile).strict(),
+  /** เรือพายชั่วคราว (#212): ขึ้น/ลงเฉพาะจุดท่าเรือหรือฝั่งที่กำหนด */
+  "boat.enter": z.object({}).strict(),
+  "boat.exit": z.object({}).strict(),
+  /** ตกปลา I1 (#212): server หา zone/pool/ฤดู/เวลา/อากาศและใส่ปลาเข้ากระเป๋า */
+  "fishing.cast": z.object({}).strict(),
   /** ปุ่ม "ทำปุ๋ย": ผักเน่าในกระเป๋า → ปุ๋ยหมัก `bags` ถุง (client คิดจำนวนสูงสุดด้วย `compostFromRotten`) · เพดาน 1000 กันค่ามหาศาล ไม่ใช่ค่าเกม */
   "inventory.makeCompost": z.object({ bags: posInt(1000) }).strict(),
   /** ฝาก: กระเป๋าช่อง `slot` → ที่เก็บที่ช่อง tileX,tileY (ตรงหน้าหรือช่องที่ยืน) */

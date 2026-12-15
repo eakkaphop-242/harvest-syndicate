@@ -98,6 +98,8 @@ beforeEach(async () => {
   theft = createTheft({
     maps, farm, ground,
     staminaUsedLast24h: (tx, id, at) => staminaGate(tx, id, at),
+    binEpoch: EPOCH,
+    rng: () => 0,
     notify: {
       raidAlert: (to, p) => sent.push({ to, type: "raidAlert", p }),
       raidEnded: (to, p) => sent.push({ to, type: "raidEnded", p }),
@@ -146,6 +148,64 @@ describe("ร่ายสำเร็จ", () => {
     // เจ้าของออฟไลน์อยู่ → เห็นใน Absence Summary ตอนกลับมา
     const sum = await absenceSummary(db, victim, new Date(EPOCH));
     expect(sum.theft.crop).toMatchObject({ times: 1, qty: 1 });
+  });
+});
+
+describe("ขโมย Shipping Bin แบบร่าย (#128)", () => {
+  const BIN_TX = 13, BIN_TY = 13;
+  const binSteal = () => steal(thief, BIN_TX, BIN_TY, facingTo(BIN_TX, BIN_TY));
+
+  it("สุ่มชิ้นแรก; ร่าย 45 วิได้ไม่เกิน 20% ของ Bin ต่อครั้งและบันทึก target shippingBin", async () => {
+    await db.insert(inventoryItems).values([
+      { playerId: victim, container: "shippingBin", itemId: "crop.spring.fast", qty: 10, star: 5, agedSeconds: 0, movedAt: new Date(now) },
+      { playerId: victim, container: "shippingBin", itemId: "seed.spring.fast", qty: 4, star: null, agedSeconds: 0, movedAt: new Date(now) },
+    ]);
+    const { endsAt } = await binSteal();
+    expect(endsAt).toBe(now + BALANCE.theft.castSecondsShippingBin * 1000);
+    await tickAt(endsAt);
+    const stolen = (await bag(thief)).find((r) => r.itemId === "crop.spring.fast");
+    expect(stolen).toMatchObject({ qty: 2, star: 5 });
+    const bin = await db.select().from(inventoryItems).where(and(eq(inventoryItems.playerId, victim), eq(inventoryItems.container, "shippingBin")));
+    expect(bin.find((r) => r.itemId === "crop.spring.fast")).toMatchObject({ qty: 8 });
+    expect((await events()).at(-1)).toMatchObject({ thiefId: thief, victimId: victim, target: "shippingBin", outcome: "success", itemId: "crop.spring.fast", qty: 2, star: 5 });
+  });
+
+  it("Bin หนึ่งใบขโมยสำเร็จได้แค่ 1 ครั้งต่อรอบตัด Bin", async () => {
+    await db.insert(inventoryItems).values({ playerId: victim, container: "shippingBin", itemId: "crop.spring.fast", qty: 10, star: 3, agedSeconds: 0, movedAt: new Date(now) });
+    await binSteal();
+    await tickAt(now + BALANCE.theft.castSecondsShippingBin * 1000);
+    now += BALANCE.actions.cooldownSeconds * 1000;
+    bodies.set(thief, { zone: "dev-sandbox", x: 13.5 * 32, y: 14.5 * 32, level: 0, facing: "up" });
+    expect(await code(binSteal())).toBe("crime.capped");
+  });
+
+  it("กระเป๋าเต็ม rollback ทั้งการร่าย ไม่ลบของจาก Bin และไม่บันทึก success", async () => {
+    await db.insert(inventoryItems).values([
+      { playerId: victim, container: "shippingBin", itemId: "crop.spring.fast", qty: 10, star: 3, agedSeconds: 0, movedAt: new Date(now) },
+      ...Array.from({ length: 12 }, (_, slot) => ({ playerId: thief, container: "backpack" as const, slot, itemId: "seed.spring.fast", qty: 1, star: null, agedSeconds: 0 })),
+    ]);
+    await binSteal();
+    await tickAt(now + BALANCE.theft.castSecondsShippingBin * 1000);
+    expect((await events()).at(-1)?.outcome).toBe("backpackFull");
+    expect(await db.select().from(inventoryItems).where(and(eq(inventoryItems.playerId, victim), eq(inventoryItems.container, "shippingBin")))).toMatchObject([{ qty: 10 }]);
+  });
+
+  it("โดนหวดครบ 3 ทีให้ของจาก Bin หล่นตามกติกาของขโมยผัก พร้อม reservation เจ้าของ", async () => {
+    await db.insert(inventoryItems).values({ playerId: victim, container: "shippingBin", itemId: "crop.spring.fast", qty: 10, star: 5, agedSeconds: 0, movedAt: new Date(now) });
+    await binSteal();
+    await tickAt(now + BALANCE.theft.castSecondsShippingBin * 1000);
+    now += BALANCE.actions.cooldownSeconds * 1000;
+    const victimBody = { zone: "dev-sandbox", x: 13.5 * 32, y: 13.5 * 32, level: 0 as const, facing: "down" as const };
+    bodies.set(thief, { zone: "dev-sandbox", x: 13.5 * 32, y: 14.5 * 32, level: 0, facing: "up" });
+    const swat = (t: number) => theft.swat(db, { playerId: victim, body: victimBody, tileX: BIN_TX, tileY: 14 }, t);
+    let r;
+    for (let i = 0; i < BALANCE.theft.swat.hitsToDrop; i++) {
+      bodies.set(thief, { zone: "dev-sandbox", x: 13.5 * 32, y: 14.5 * 32, level: 0, facing: "up" });
+      r = await swat(now + 1_000 + i * BALANCE.actions.cooldownSeconds * 1000);
+    }
+    expect(r!.dropped).toEqual([{ itemId: "crop.spring.fast", star: 5, qty: 2 }]);
+    expect(await bag(thief)).toEqual([]);
+    expect(await db.select().from(groundItems)).toMatchObject([{ zone: "dev-sandbox", tx: 13, ty: 15, itemId: "crop.spring.fast", qty: 2, reservedFor: victim }]);
   });
 });
 

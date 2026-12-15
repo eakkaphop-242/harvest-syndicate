@@ -1,6 +1,6 @@
 import { BALANCE } from "./balance-config.js";
 import type { Star } from "./crop-harvest.js";
-import { baseSellPrice, parseCropItem, parseFertilizerItem } from "./items.js";
+import { baseSellPrice, parseCropItem, parseFertilizerItem, parseFishItem } from "./items.js";
 import { freshStage } from "./spoilage.js";
 
 /**
@@ -49,7 +49,7 @@ export function storeAccepts(kind: StoreId, itemId: string, rotten: boolean): bo
     case "silo": return farm != null;
     case "barn": return parseFertilizerItem(itemId) != null || itemId.startsWith("tool.");
     case "fridge": return farm?.kind === "crop";
-    case "shippingBin": return !rotten && baseSellPrice(itemId) != null;
+    case "shippingBin": return !rotten && (parseFishItem(itemId) || baseSellPrice(itemId) != null);
   }
 }
 

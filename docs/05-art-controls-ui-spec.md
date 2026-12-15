@@ -31,9 +31,14 @@
   - ตัวละคร: **`32x64 px`** ใน Canvas **`64x64 px`** (คงสัดส่วน 1:2 เดิม ให้เห็นรายละเอียด **ระบบแต่งตัว** ชัดเจน)
   - สไตล์ **Hi-bit**: มีแสงเงาหลายระดับและ dithering ได้ แต่ยังเป็น pixel art แท้ (พิกเซลตรง grid, palette จำกัด, ไม่มี anti-aliasing)
   - *(ขนาดอื่นทั้งหมดในเอกสารคูณ 2 จากเดิม — รายละเอียดสไตล์ เช่น เส้นขอบ ทิศแสง palette ยังให้ทีม UX เคาะ)*
-- **Modular Character Sprites (รองรับระบบแต่งตัว & ชุดกันอากาศ):**
-  - แยก Layer ของตัวละครตั้งแต่แรก: `Base Body` → `Pants/Shoes` → `Shirt/Outfit (แฟชั่น E2)` → `Weather Gear Overlay (เสื้อกันหนาว/เสื้อกันฝน E5 ใส่ทับแฟชั่นได้)` → `Hair` → `Hat/Accessory` → `Tool/Item Held (รวมร่มกันฝน E5)`
+- **Modular Character Sprites (รองรับระบบแต่งตัว, เปลี่ยนสีผิว/สีชุดด้วย Palette Swap & ชุดกันอากาศ):**
+  - แยก Layer ของตัวละครตั้งแต่แรกตามลำดับ Z-Order (ด้านล่าง → ด้านบน): `hair-back` (ผมยาวส่วนหลัง) → `body` (หัว + ลำตัว + ขา + แขนหลัง, ซับในเต็มตัวปิดหน้าท้องไม่เอวลอย) → `eyes` (ม่านตา) → `shoes` → `bottoms` → `tops` (แฟชั่น `E2`, ห้ามมีพิกเซลสีผิวติดในไฟล์เสื้อ) → `arms-front` (แขน/มือด้านหน้าที่ทับลำตัวในมุมหันข้าง ใช้ Master Skin Ramp เดียวกับ `body`) → `sleeves-front` (แขนเสื้อส่วนหน้าที่คลุมแขนหน้า ถ้ามี) → `Weather Gear Overlay` (เสื้อกันหนาว/เสื้อกันฝน `E5` ใส่ทับแฟชั่นได้) → `hair-front` → `glasses` → `headwear` → `Tool/Item Held` (รวมร่มกันฝน `E5`)
+  - **Palette Swap Architecture (วาด Master สีเดียวต่อแบบ + สลับสีใน Client):** ทุกชิ้นที่เปลี่ยนสีได้ (`body` + `arms-front` = 6 สีผิว, `eyes` = 6 สีตา, `hair` = 6 ทรง × 8 สี, `tops` = 6 แบบ × 9 สี, `bottoms` = 3 แบบ × 9 สี, `shoes` = 4 แบบ × 6 สี) **ให้วาดเฉพาะ Master สีกลาง 1 ชุดต่อแบบ** โดยล็อกเฉดสีแบบ Indexed Ramp (เช่น ผิว 4 เฉด, ผ้า/ผม 3–4 เฉด, ม่านตา 2 เฉด) และแยกสี accent ที่ไม่สลับสี (เช่น ตาขาว, กระดุม, เส้นขอบกลาง) ออกนอก ramp เพื่อไม่ให้สีเพี้ยนเมื่อสลับ palette ในโค้ด — ช่วยลดภาระวาดจาก 160+ ไฟล์เหลือ ~28 ไฟล์ Master และเปลี่ยนสีผิวได้ครบทุกชุด/ทุกท่าโดยไม่ต้องวาดซ้ำ
   - ช่วยให้ผู้เล่นซื้อชุดแฟชั่น/ฉายา Endgame มาใส่โชว์ในเมืองได้โดยไม่ต้องวาด Sprite ใหม่ทั้งตัวทุกชุด และสวมชุดกันอากาศทับแฟชั่นได้โดยไม่ต้องเลือกระหว่างสวยกับใช้งาน (`Q11` ข้อ 7)
+  - Character Creator หลัง login ให้เลือกเพศ `male` / `female` / `unspecified` (ไม่ส่งผล gameplay), สีผิว, ตา, ทรง/สีผม, หมวก, แว่น, แบบ/สีเสื้อ, กางเกงขายาว/ขาสั้น/กระโปรง และแบบ/สีรองเท้า; ไม่มีตัวเลือกเสื้อผ้าล็อกตามเพศ
+  - ชุดใน Character Creator เป็นแฟชั่น `E2` เท่านั้น ไม่ใช่ชุดตามฤดูหรืออุปกรณ์กันอากาศ; เสื้อกันฝน/กันหนาวเป็น `Weather Gear Overlay` ช่องสวมทับแยกของ `E5` และเป็นระบบ gameplay คนละส่วน
+  - ตัวเลือกถูกตรวจด้วย schema กลางและเก็บใน `players.appearance`; พรีวิวตัวละครต้องใช้ sprite art ที่ผ่านการตรวจ ไม่วาดตัวละครทดแทนด้วย SVG/CSS/canvas. ฟอนต์ UI ใช้ Sarabun ที่ bundle พร้อม OFL license
+  - ลุคทั้งหมดเป็น cosmetic-only และตั้งใจให้เปลี่ยนฟรีที่ตู้เสื้อผ้าภายหลัง; ตัวละครเดินในเกมยังต้องมี sprite layers `32x64 px` และ sync state ก่อนค่ารูปลักษณ์จะแสดงกับผู้เล่นทุกคน
 - **4 ฤดู + กลางวัน/กลางคืน + สภาพอากาศ:**
   - เปลี่ยน Palette สีของพื้นหญ้า ต้นไม้ น้ำ และหลังคาตามทั้ง **4 ฤดู**
   - **Day/Night Tint Shader:** ช่วงกลางวันสว่างสดใส → ช่วงเย็นสีส้มอุ่น → ช่วงกลางคืนมืดลงและเปิดแสงไฟจุดเล็กๆ (Point Light) จากเสาไฟเมือง ตะเกียงฟาร์ม และไฟฉาย (เพิ่มบรรยากาศตึงเครียดช่วงกลางคืนที่สายมืดออกล่า)
@@ -44,6 +49,43 @@
 ---
 
 ## 3. โครงสร้าง UI / HUD (Stardew Layout + ระบบเฉพาะของเกม)
+
+### 3.1 Art Direction สำหรับ Interface (อ้างอิงภาพ Character Creator ที่เจ้าของงานให้)
+
+หน้าสร้างตัวละครและหน้าจอเมนูที่ใช้ Art Interface ให้ยึดภาพอ้างอิงนี้เป็นหลัก: **Cozy Farm RPG, 16-bit pixel-art mood, ไม้ชนบท, ใบไม้/เถาวัลย์, parchment cream และ earth tone**. ให้คงมาตรฐานเกม 32px Hi-bit ในข้อ 2 สำหรับ sprite และภาพในเกม; ตัวเลข 16-bit ในแนวทาง UI หมายถึงอารมณ์ภาพ ไม่ใช่มติให้เปลี่ยน base resolution.
+
+**โครงหน้า Character Creator**
+- Desktop แบ่งเป็นสองส่วน: ด้านซ้ายเป็นกรอบพรีวิวตัวละครขนาดใหญ่ มีฉากฟาร์ม, ปุ่มหมุน 4 ทิศ, สลับท่ายืนนิ่ง/เดิน และตัวอย่างสภาพอากาศ; ด้านขวาเป็นแผงปรับแต่งที่มีช่องชื่อตัวละคร, แท็บหมวด และตัวเลือกชุด/สี. ปุ่มเริ่มต้นอยู่ท้ายแผงอย่างเห็นได้ชัด
+- Mobile เรียงพรีวิวและแผงตัวเลือกเป็นแนวตั้ง เลื่อนได้ถึงปุ่มยืนยัน ไม่มี horizontal overflow หรือ control ถูกตัด
+- แท็บที่เลือกต้องเด่นชัด; ตัวเลือกแสดง icon sprite จริงพร้อมชื่อเมื่อมี art ที่อนุมัติ และสีแสดงเป็น swatch ที่เลือกได้. ระหว่างรอ asset ใช้ชื่อกับ swatch เท่านั้น ห้ามวาด thumbnail ทดแทน. คง label, focus state, keyboard access และ touch target ให้อ่าน/ใช้งานได้
+- สถานะปัจจุบัน: 9-slice UI atlas จาก [#242](https://github.com/eakkaphop-242/harvest-syndicate/issues/242) (`public/game/sprites/ui/creator/*.png` 13 ชิ้น — กรอบ parchment 9-slice + เถาวัลย์มุม, แถบหัวข้อไม้, กรอบพรีวิว, แท็บ 2 สถานะ, ปุ่มหลัก/รอง 4 สถานะ) ผ่านการอนุมัติจากเจ้าของงานและเชื่อมเข้าหน้า Login/Character Creator แล้ว; ส่วน preview ตัวละครยังใช้ base-body WIP 4 ทิศ × 3 โพสใน dev เท่านั้น (ไม่คัดลอกเข้า build) และยังรอ approved modular sprite layers จาก [#241](https://github.com/eakkaphop-242/harvest-syndicate/issues/241), [#243](https://github.com/eakkaphop-242/harvest-syndicate/issues/243)–[#249](https://github.com/eakkaphop-242/harvest-syndicate/issues/249).
+- หมวดแฟชั่น `E2` กับชุดอากาศ `E5` แยกจากกัน. ภาพตัวอย่างปุ่ม `100%` หรือ `+2` ในภาพอ้างอิงเป็นเพียงข้อความ mock ไม่ใช่กติกาหรือค่าที่อนุมัติ; ห้ามนำไปใช้โดยไม่อ้าง source of truth ของ `E5`
+
+**ภาพและองค์ประกอบตกแต่ง**
+- กรอบ panel, ป้ายหัวข้อ, ปุ่ม, icon, ฉากพรีวิว, ใบไม้และเถาวัลย์ต้องเป็น image asset pixel-art ที่ผู้ใช้/ทีม art ส่งและอนุมัติ ไม่สร้างทดแทนด้วย SVG, CSS gradients/shapes, canvas drawing, emoji หรือภาพ placeholder วาดมือ
+- ใช้ภาพจริงสำหรับกรอบไม้แบบ 9-slice เพื่อขยายตามข้อความไทยโดยไม่ยืด/บิดมุม; แยกมุม ขอบ และพื้นที่กลางตาม asset pipeline. ใบไม้ประดับอยู่เหนือขอบกรอบ แต่ไม่ทับข้อความหรือ icon
+- เมื่อ asset ยังไม่มี ให้ใช้ layout/control ปกติบนพื้นเรียบและแจ้ง asset ที่ขาด; ถ้าต้องใช้ภาพจริง ให้เปิด Issue ตาม `.github/ISSUE_TEMPLATE/art_asset.md` แยกหนึ่ง Issue ต่อหนึ่ง asset พร้อม prompt/reference ที่ต้องการ แล้วรอ asset จากเจ้าของงาน/ทีม art ก่อนทำ visual integration
+- HTML/CSS ใช้จัดวาง responsive layout, typography, states และ interactions ได้เท่านั้น ห้ามวาดรายละเอียดอาร์ตขึ้นเอง. ภาพ sprite ต้องคงขอบคมด้วย `image-rendering: pixelated`; ห้าม blur, anti-aliasing หรือ resampling แบบ smooth
+
+**Palette ตั้งต้นของ UI**
+
+| หมวด | สี | ใช้กับ |
+| :--- | :--- | :--- |
+| Parchment Cream | `#F5EEDB` | พื้นหลังหลัก/พื้น panel สีอ่อน |
+| Deep Oak | `#5D4037` | กรอบนอกและขอบเข้ม |
+| Warm Cedar | `#8D6E63` | พื้นไม้กลาง/ปุ่มไม้ |
+| Soft Birch | `#D7CCC8` | ช่องกรอกและพื้นไม้อ่อน |
+| Lush Leaf Green | `#4CAF50` | accent ใบไม้/CTA ที่ผ่าน contrast check |
+| Forest Moss | `#2E7D32` | ขอบ/เงาใบไม้ |
+| Dark Espresso | `#3E2723` | ตัวอักษรบนพื้นอ่อนและ outline ไม้ |
+| Crisp Ivory | `#FFFDF7` | ตัวอักษรบนพื้นไม้เข้ม |
+
+สีเป็น design tokens ตั้งต้นของ interface เท่านั้น; ตรวจ contrast และความอ่านง่ายของภาษาไทยก่อนใช้จริง และห้ามเปลี่ยน gameplay meaning หรือสีสถานะ HUD โดยพลการ
+
+**Reference และสถานะ**
+- ใช้ไฟล์ `ui_art_interface_specification.md` และภาพ UI ที่เจ้าของงานแนบเป็น art-direction reference. ภาพ mock ไม่ใช่ implementation-ready asset, ไม่ใช่สเปก gameplay และไม่ใช่ไฟล์สำหรับนำเข้าเกม
+- ภาพที่ AI สร้างใช้เป็น reference ตามกฎใน `CONTRIBUTING.md`; ห้ามนำภาพ AI ไปใช้เป็น runtime asset โดยตรง. ต้นฉบับ asset จริงต้องผ่าน art review และ pipeline ของ repo
+- ก่อนทำงาน UI ใหม่ ให้ตรวจว่ามี frame/button/icon assets ที่อนุมัติแล้วหรือไม่; ถ้าไม่มี ให้แจ้งรายการพร้อมขนาด/สถานะ/รูปแบบที่ต้องการและเปิด Art Asset issue แทนการวาดเอง
 
 ออกแบบให้หน้าจอสะอาด มองเห็นแปลงผักเต็มตา แต่เห็นข้อมูลสำคัญครบในมุมจอ:
 

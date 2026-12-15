@@ -3,6 +3,7 @@
  * บัญชี `dev:<devId>` + ตัวละครชื่อ `name` (มีอยู่แล้วก็ใช้ตัวเดิม)
  */
 import { Client } from "@colyseus/sdk";
+import { DEFAULT_CHARACTER_APPEARANCE } from "../../src/shared/protocol.js";
 
 export const PORT = process.env.PORT ?? "2567";
 export const HTTP = `http://localhost:${PORT}`;
@@ -37,7 +38,7 @@ export async function api(token: string, method: string, path: string, body?: un
 /** ล็อกอิน + มีตัวละครแน่ ๆ → Client ที่แนบ token แล้ว (join ห้องได้) */
 export async function devClient(devId: string, name: string): Promise<{ client: Client; token: string }> {
   const token = await devLogin(devId);
-  const c = await api(token, "POST", "/character", { name });
+  const c = await api(token, "POST", "/character", { name, appearance: DEFAULT_CHARACTER_APPEARANCE });
   if (!c.ok && c.code !== "account.has_character") throw new Error(`สร้างตัวละคร ${name} ไม่ได้: ${c.code}`);
   const client = new Client(WS);
   client.auth.token = token;

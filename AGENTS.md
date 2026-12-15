@@ -14,6 +14,10 @@
 - **Art Standard (`docs/05-art-controls-ui-spec.md`, `docs/tech/12-tech-stack-and-art-pipeline.md`):**
   - 2D 3/4 Top-Down Pixel Art (32px Hi-bit — Tileset `32x32 px`, ตัวละคร `32x64 px` ใน Modular Canvas `64x64 px`, สัตว์ `16x16`–`64x64 px`)
   - ไฟล์ใน `art/` และ `public/game/` เก็บใน git ปกติ (LFS ติด billing — มติ 2026-12-11) · ภาพนิ่งผัก/ไอคอนทำจาก Gemini ผ่าน `pnpm pixelize` ได้ ([`docs/references/22`](docs/references/22-ai-art-prompt-guide.md))
+  - **ห้ามทำภาพ/อาร์ตขึ้นเองด้วย SVG, CSS, canvas, primitive shapes, emoji หรือ placeholder วาดมือ** เมื่อผู้ใช้ต้องการภาพประกอบ, sprite, character preview หรือ art asset ที่ควรเป็นงานภาพจริง; ให้บอกผู้ใช้ตรง ๆ ว่าต้องการไฟล์/ภาพส่วนไหน พร้อมสเปกที่จำเป็น แล้วรอให้ผู้ใช้สร้างหรือส่งภาพมา
+  - ทำได้เฉพาะการเตรียม/ประมวลผล asset ที่ผู้ใช้ส่งมา ตาม pipeline ของ repo (เช่น crop, pixelize, cleanup, slice, arrange) โดยรักษาต้นฉบับและระบุสถานะ WIP; ห้ามอ้างว่าการจัดวางหรือการทำ placeholder เป็น art ที่เสร็จแล้ว
+  - UI ใช้ HTML/CSS สำหรับ layout และ controls ได้ แต่ห้ามวาดตัวละครหรือภาพประกอบด้วยโค้ดเพื่อทดแทน art ที่ยังไม่มี; หากไม่มี asset ให้ใช้พื้นที่ว่าง/ข้อความระบุ asset ที่รออยู่ และขอภาพจากผู้ใช้ก่อนทำ preview ภาพจริง
+  - Art direction ของ UI ยึดภาพอบอุ่นแบบ Cozy Farm RPG: pixel-art mood, กรอบ/ป้าย/ปุ่มไม้, parchment และ earth tones, ใบไม้/เถาวัลย์ และใช้กรอบ 9-slice ตาม [`docs/05-art-controls-ui-spec.md` §3.1](docs/05-art-controls-ui-spec.md). ตกแต่งทั้งหมดต้องมาจาก art asset ที่ผู้ใช้/ทีม art ส่งและอนุมัติ; หากขาด ให้แจ้งรายการและเปิด Art Asset issue พร้อม prompt แทนการวาดเอง
 
 ---
 
@@ -75,3 +79,12 @@
 1. **ห้าม Push ตรงเข้า `main`:** การแก้ไขทั้งหมดจากผู้ร่วมทีม, ผู้พัฒนาภายนอก, หรือสิ่งที่ยังไม่ได้รับการยืนยันจากเจ้าของ Repo **ต้องแตก Branch แยกแล้วเปิด Pull Request (PR) เข้ามาให้ Review เท่านั้น** (ดู [`CONTRIBUTING.md`](CONTRIBUTING.md))
 2. **ห้าม AI กด Merge หรือ Force-Push เอง:** AI Agent ทุกตัวห้ามสั่ง `git push origin main` จากผู้ร่วมพัฒนาอื่น และห้ามแก้ประวัติ Git (`--force`)
 3. **ทุก PR ต้องระบุผลกระทบ & ผ่าน Check:** กรอก [`.github/pull_request_template.md`](.github/pull_request_template.md) พร้อมระบุ Domain ที่กระทบ และรัน `python3 .agents/skills/spec-and-feature-sync/scripts/verify-docs.py` ให้ผ่านก่อนเปิด PR เสมอ
+
+## 5. โครงสร้าง Client UI
+
+- คำแนะนำที่ใช้ร่วมกันระหว่าง AI ให้บันทึกใน `AGENTS.md`; `.copilot/` ไม่ใช่ตำแหน่งมาตรฐานที่ทุก Agent จะอ่าน หากมีคำสั่งเฉพาะ Copilot ให้เพิ่มใน `.github/copilot-instructions.md` โดยอ้างอิงกฎกลางแทนการคัดลอกซ้ำ
+- `src/client/main.ts` เป็น composition root สำหรับเริ่ม Phaser และประสาน session/room; อย่าวาง markup หรือรายละเอียดฉากเกมทั้งหมดไว้ในไฟล์เดียว
+- `src/client/ui/` เก็บ Preact screen/component โดยรับ state และ callback ผ่าน props; component แสดงผลเท่านั้น ไม่เรียก API หรือ Colyseus เอง
+- `src/client/account.ts` ดูแลการเรียก account API; Phaser Scene แยกไว้ใน `src/client/scenes/`
+- `src/client/styles/theme.css` เป็นแหล่งกลางของสีและ typography tokens; `base.css` ดูแล reset และ layout ร่วมของ canvas/UI; CSS เฉพาะ feature อยู่ข้าง component ใน `src/client/ui/`
+- แยก component กลางเมื่อมี use case ที่ต้องใช้ซ้ำจริงอย่างน้อยสองจุด; อย่าสร้าง abstraction ล่วงหน้า

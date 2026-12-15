@@ -71,6 +71,20 @@
       "when": 1797232281675,
       "tag": "0009_productive_points",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797262344205,
+      "tag": "0010_red_master_mold",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797263455764,
+      "tag": "0011_character_appearance",
+      "breakpoints": true
     }
   ]
 }

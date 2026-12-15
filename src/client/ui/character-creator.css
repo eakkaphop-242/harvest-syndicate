@@ -1,0 +1,680 @@
+.character-creator {
+  display: grid;
+}
+
+.character-creator__layout {
+  display: grid;
+  grid-template-columns: minmax(290px, 0.86fr) minmax(0, 1.34fr);
+  align-items: start;
+  gap: 22px;
+}
+
+/* Real 9-slice wooden header plaque (#242 header-strip.png) */
+.wood-plaque {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 2px 18px;
+  border: 10px solid transparent;
+  background: transparent;
+  border-image-source: url("/game/sprites/ui/creator/header-strip.png");
+  border-image-slice: 12 14 12 14 fill;
+  border-image-width: 14px 16px 14px 16px;
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
+  color: var(--ivory);
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-shadow: 1px 1px 0 var(--ink);
+}
+
+/* Left preview column */
+.character-creator__preview-column {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.character-creator__hero {
+  display: grid;
+  gap: 3px;
+}
+
+.character-creator__title {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: clamp(1.5rem, 2.4vw, 2rem);
+  font-weight: 800;
+  line-height: 1.18;
+}
+
+.character-creator__subtitle {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+/* Real 9-slice wooden preview frame (#242 preview-frame.png) */
+.character-creator__preview-frame {
+  position: relative;
+  display: grid;
+  width: 100%;
+  justify-items: center;
+  margin-top: 16px;
+  margin-bottom: 12px;
+  padding: 16px 10px 18px;
+  border: 14px solid transparent;
+  background: var(--birch);
+  background-clip: padding-box;
+  border-image-source: url("/game/sprites/ui/creator/preview-frame.png");
+  border-image-slice: 16 16 16 16;
+  border-image-width: 20px 20px 20px 20px;
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
+}
+
+.character-creator__preview-plaque {
+  position: absolute;
+  top: -32px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.character-creator__preview-stage {
+  display: grid;
+  width: 100%;
+  min-height: 214px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 4px;
+}
+
+.character-base-preview {
+  position: relative;
+  width: min(100%, 212px);
+  aspect-ratio: 1;
+  overflow: hidden;
+}
+
+.character-base-preview__sheet {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 300%;
+  max-width: none;
+  height: 400%;
+  image-rendering: pixelated;
+}
+
+.character-base-preview__missing {
+  max-width: 24ch;
+  margin: 0;
+  padding: 12px;
+  color: var(--ink);
+  line-height: 1.5;
+  text-align: center;
+}
+
+.character-creator__rotate-bar {
+  position: absolute;
+  bottom: -30px;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border: 8px solid transparent;
+  background: transparent;
+  border-image-source: url("/game/sprites/ui/creator/header-strip.png");
+  border-image-slice: 12 14 12 14 fill;
+  border-image-width: 12px 14px 12px 14px;
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.wood-mini-button {
+  display: grid;
+  width: 28px;
+  height: 26px;
+  place-items: center;
+  border: 6px solid transparent;
+  background: transparent;
+  border-image-source: url("/game/sprites/ui/creator/btn-secondary-normal.png");
+  border-image-slice: 11 11 11 11 fill;
+  border-image-width: 8px 8px 8px 8px;
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.wood-mini-button:hover:not(:disabled) {
+  border-image-source: url("/game/sprites/ui/creator/btn-secondary-hover.png");
+}
+
+.wood-mini-button:active:not(:disabled) {
+  border-image-source: url("/game/sprites/ui/creator/btn-secondary-pressed.png");
+  transform: translateY(1px);
+}
+
+.character-creator__rotate-label {
+  min-width: 76px;
+  padding: 0 4px;
+  color: var(--ivory);
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-shadow: 1px 1px 0 var(--ink);
+}
+
+.character-creator__pose-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.wood-toggle-button {
+  min-width: 112px;
+  min-height: 42px;
+  padding: 2px 14px;
+  border: 10px solid transparent;
+  background: transparent;
+  border-image-source: url("/game/sprites/ui/creator/btn-secondary-normal.png");
+  border-image-slice: 11 11 11 11 fill;
+  border-image-width: 12px 12px 12px 12px;
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+
+.wood-toggle-button:hover:not(:disabled):not(.is-active) {
+  border-image-source: url("/game/sprites/ui/creator/btn-secondary-hover.png");
+}
+
+.wood-toggle-button.is-active {
+  border-image-source: url("/game/sprites/ui/creator/btn-primary-normal.png");
+  color: var(--ivory);
+  text-shadow: 1px 1px 0 #263e1b;
+}
+
+.wood-toggle-button.is-active:hover:not(:disabled) {
+  border-image-source: url("/game/sprites/ui/creator/btn-primary-hover.png");
+}
+
+.character-creator__preview-meta {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+}
+
+.character-creator__preview-name {
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+.character-creator__art-status {
+  max-width: 34ch;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.character-creator__art-status a {
+  color: var(--leaf-deep);
+  font-weight: 700;
+}
+
+.character-creator__reset {
+  min-height: 36px;
+  padding: 2px 12px;
+  border: 8px solid transparent;
+  background: transparent;
+  border-image-source: url("/game/sprites/ui/creator/btn-secondary-normal.png");
+  border-image-slice: 11 11 11 11 fill;
+  border-image-width: 10px 10px 10px 10px;
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.character-creator__reset:hover:not(:disabled) {
+  border-image-source: url("/game/sprites/ui/creator/btn-secondary-hover.png");
+}
+
+.character-creator__weather-banner {
+  width: 100%;
+  margin: 2px 0 0;
+  padding: 4px 10px;
+  border: 10px solid transparent;
+  background: transparent;
+  border-image-source: url("/game/sprites/ui/creator/header-strip.png");
+  border-image-slice: 12 14 12 14 fill;
+  border-image-width: 12px 14px 12px 14px;
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
+  color: var(--ivory);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.35;
+  text-shadow: 1px 1px 0 var(--ink);
+}
+
+/* Right wooden customization board (#242 preview-frame.png + header-strip.png) */
+.character-creator__board-frame {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  margin-top: 16px;
+  padding: 18px 14px 14px;
+  border: 14px solid transparent;
+  background: var(--paper);
+  background-clip: padding-box;
+  border-image-source: url("/game/sprites/ui/creator/preview-frame.png");
+  border-image-slice: 16 16 16 16;
+  border-image-width: 20px 20px 20px 20px;
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
+}
+
+.character-creator__board-plaque {
+  position: absolute;
+  top: -32px;
+  left: 50%;
+  min-width: 210px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.character-creator__identity {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 3px 12px;
+  margin-bottom: 10px;
+}
+
+.character-creator__name-label {
+  color: var(--ink);
+  font-size: 0.98rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.character-creator__name {
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 10px;
+  border: 10px solid transparent;
+  background: transparent;
+  border-image-source: url("/game/sprites/ui/creator/btn-secondary-normal.png");
+  border-image-slice: 11 11 11 11 fill;
+  border-image-width: 12px 12px 12px 12px;
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.96rem;
+  font-weight: 700;
+}
+
+.character-creator__hint {
+  grid-column: 2;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.74rem;
+  line-height: 1.3;
+}
+
+/* Real 9-slice folder-style wooden category tabs (#242 tab-normal / tab-active) */
+.character-creator__tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
+  gap: 4px;
+  padding: 0 6px;
+}
+
+.character-creator__tab {
+  position: relative;
+  min-height: 38px;
+  padding: 2px 6px;
+  border: 8px solid transparent;
+  border-bottom-width: 2px;
+  background: transparent;
+  border-image-source: url("/game/sprites/ui/creator/tab-normal.png");
+  border-image-slice: 8 10 2 10 fill;
+  border-image-width: 10px 12px 2px 12px;
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
+  color: var(--ivory);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 800;
+  text-shadow: 1px 1px 0 var(--ink);
+}
+
+.character-creator__tab:hover:not(:disabled):not(.is-active) {
+  filter: brightness(1.08);
+}
+
+.character-creator__tab.is-active {
+  z-index: 2;
+  min-height: 44px;
+  margin-bottom: -4px;
+  border-width: 10px;
+  border-image-source: url("/game/sprites/ui/creator/tab-active.png");
+  border-image-slice: 10 12 10 12 fill;
+  border-image-width: 12px 14px 12px 14px;
+  color: var(--ink);
+  text-shadow: none;
+}
+
+/* Warm cedar inner customization board */
+.character-creator__board-body {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 12px 14px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--wood-board);
+  box-shadow:
+    inset 0 2px 0 rgb(255 253 247 / 14%),
+    inset 0 -3px 0 rgb(62 39 35 / 32%);
+}
+
+@media (min-width: 861px) {
+  .character-creator__board-body {
+    max-height: clamp(320px, 45vh, 440px);
+    overflow-y: auto;
+  }
+}
+
+.character-creator__category-note {
+  margin: 0;
+  padding: 5px 9px;
+  border: 1px solid rgb(62 39 35 / 45%);
+  border-radius: 5px;
+  background: rgb(62 39 35 / 22%);
+  color: var(--ivory);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.character-creator__options {
+  display: grid;
+  gap: 10px;
+}
+
+.creator-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.creator-group__title {
+  margin: 0 0 6px;
+  padding: 0;
+  color: var(--ivory);
+  font-size: 0.88rem;
+  font-weight: 800;
+  text-shadow: 1px 1px 0 var(--ink);
+}
+
+.creator-choice-grid--plaque {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.creator-choice-grid--swatch {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(56px, 1fr));
+  gap: 5px;
+}
+
+.creator-choice {
+  position: relative;
+  cursor: pointer;
+}
+
+/* Real 9-slice option buttons using #242 secondary (normal) & primary (selected) */
+.creator-choice--plaque {
+  display: flex;
+  min-width: 0;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px;
+  border: 9px solid transparent;
+  background: transparent;
+  border-image-source: url("/game/sprites/ui/creator/btn-secondary-normal.png");
+  border-image-slice: 11 11 11 11 fill;
+  border-image-width: 11px 11px 11px 11px;
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.creator-choice--plaque:hover:not(.is-selected) {
+  border-image-source: url("/game/sprites/ui/creator/btn-secondary-hover.png");
+  border-image-slice: 12 12 12 12 fill;
+}
+
+.creator-choice--plaque.is-selected {
+  border-image-source: url("/game/sprites/ui/creator/btn-primary-normal.png");
+  border-image-slice: 11 11 11 11 fill;
+  color: var(--ivory);
+  text-shadow: 1px 1px 0 #263e1b;
+}
+
+.creator-choice--swatch {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 4px 2px;
+  border: 2px solid transparent;
+  border-radius: 7px;
+  color: var(--ivory);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  text-shadow: 1px 1px 0 var(--ink);
+}
+
+.creator-choice__swatch {
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  box-shadow:
+    inset 0 0 0 2px rgb(255 253 247 / 42%),
+    0 2px 0 rgb(62 39 35 / 30%);
+}
+
+.creator-choice--swatch:hover .creator-choice__swatch {
+  box-shadow:
+    inset 0 0 0 2px var(--ivory),
+    0 2px 0 rgb(62 39 35 / 35%);
+}
+
+.creator-choice--swatch.is-selected {
+  border-color: var(--harvest);
+  background: rgb(62 39 35 / 30%);
+}
+
+.creator-choice--swatch.is-selected .creator-choice__swatch {
+  border-color: var(--ivory);
+  box-shadow:
+    0 0 0 2px var(--ink),
+    inset 0 0 0 2px rgb(255 253 247 / 60%);
+}
+
+.creator-choice__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.creator-choice__label {
+  overflow-wrap: anywhere;
+}
+
+/* Focus states */
+.wood-mini-button:focus-visible,
+.wood-toggle-button:focus-visible,
+.character-creator__reset:focus-visible,
+.character-creator__name:focus-visible,
+.character-creator__tab:focus-visible,
+.character-creator__submit:focus-visible,
+.creator-choice:focus-within {
+  outline: 3px solid var(--leaf);
+  outline-offset: 2px;
+}
+
+.wood-mini-button:disabled,
+.wood-toggle-button:disabled,
+.character-creator__reset:disabled,
+.character-creator__tab:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+/* Submit CTA bar (#242 primary button) */
+.character-creator__submit-bar {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
+
+.character-creator__submit {
+  min-width: min(100%, 290px);
+  min-height: 52px;
+  padding: 4px 24px;
+  border: 12px solid transparent;
+  background: transparent;
+  border-image-source: url("/game/sprites/ui/creator/btn-primary-normal.png");
+  border-image-slice: 11 11 11 11 fill;
+  border-image-width: 15px 15px 15px 15px;
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
+  color: var(--ivory);
+  cursor: pointer;
+  font: inherit;
+  font-size: 1.04rem;
+  font-weight: 800;
+  text-shadow: 1px 1px 0 #263e1b;
+}
+
+.character-creator__submit:hover:not(:disabled) {
+  border-image-source: url("/game/sprites/ui/creator/btn-primary-hover.png");
+  border-image-slice: 12 12 12 12 fill;
+}
+
+.character-creator__submit:active:not(:disabled) {
+  border-image-source: url("/game/sprites/ui/creator/btn-primary-pressed.png");
+  transform: translateY(1px);
+}
+
+.character-creator__submit:disabled {
+  border-image-source: url("/game/sprites/ui/creator/btn-primary-disabled.png");
+  color: #eef2e8;
+  cursor: not-allowed;
+  text-shadow: none;
+}
+
+@media (max-width: 860px) {
+  .character-creator__layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .character-creator__preview-stage {
+    min-height: 184px;
+  }
+
+  .character-base-preview {
+    width: min(100%, 180px);
+  }
+}
+
+@media (max-width: 520px) {
+  .character-creator__board-frame {
+    padding: 16px 8px 12px;
+    border-width: 10px;
+    border-image-width: 16px 16px 16px 16px;
+  }
+
+  .character-creator__identity {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .character-creator__hint {
+    grid-column: 1;
+  }
+
+  .character-creator__tabs {
+    padding: 0;
+    gap: 3px;
+  }
+
+  .character-creator__tab {
+    min-height: 36px;
+    padding: 2px 3px;
+    font-size: 0.74rem;
+  }
+
+  .character-creator__tab.is-active {
+    min-height: 40px;
+  }
+
+  .creator-choice-grid--plaque {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .creator-choice-grid--swatch {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .character-creator__submit {
+    width: 100%;
+  }
+}

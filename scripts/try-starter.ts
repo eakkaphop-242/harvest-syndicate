@@ -7,6 +7,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import express from "express";
 import { BALANCE } from "../src/shared/balance-config.js";
+import { DEFAULT_CHARACTER_APPEARANCE } from "../src/shared/protocol.js";
 import { withTx } from "../src/server/db/tx.js";
 import { createMemoryDb } from "../src/server/db/memory-db.js";
 import { weatherDays } from "../src/server/db/schema/index.js";
@@ -52,7 +53,7 @@ const check = (label: string, got: unknown, want: unknown) => {
 console.log(`ชุดเริ่มต้นตามมติ #64: เครื่องมือไม้ 5 ชิ้น + เมล็ดช่อง ${BALANCE.starter.seedSlot} ×${BALANCE.starter.seedCount} + เงิน ${BALANCE.starter.coins}\n`);
 
 const a = await login("a");
-await call(a, "POST", "/character", { name: "แดง" });
+await call(a, "POST", "/character", { name: "แดง", appearance: DEFAULT_CHARACTER_APPEARANCE });
 const red = await me(a);
 console.log(`แดง: ${show(red)}`);
 check("1) แดงได้เงิน 50", red.cash, 50);
@@ -62,14 +63,14 @@ check("4) แดงได้แปลง 1", red.plots.map((p) => p.plot), ["1"]
 
 now = EPOCH + 3 * REAL_DAY_MS + 60_000; // วันจริงที่ 4 = ฤดูร้อน
 const b = await login("b");
-await call(b, "POST", "/character", { name: "ดำ" });
+await call(b, "POST", "/character", { name: "ดำ", appearance: DEFAULT_CHARACTER_APPEARANCE });
 const black = await me(b);
 console.log(`ดำ (สร้างตอนฤดูร้อน): ${show(black)}`);
 check("5) สร้างตอนฤดูร้อน → เมล็ดฤดูร้อน", black.backpack[5]!.itemId, "seed.summer.fast");
 check("6) ดำได้แปลง 2", black.plots.map((p) => p.plot), ["2"]);
 
 const c = await login("c");
-check("7) แปลงเต็ม → ยังสร้างตัวละครได้", (await call(c, "POST", "/character", { name: "ขาว" })).ok, true);
+check("7) แปลงเต็ม → ยังสร้างตัวละครได้", (await call(c, "POST", "/character", { name: "ขาว", appearance: DEFAULT_CHARACTER_APPEARANCE })).ok, true);
 const white = await me(c);
 check("8) …ได้ของครบแต่ไม่มีแปลง", [white.cash, white.backpack.length, white.plots.length], [50, 6, 0]);
 
@@ -80,7 +81,7 @@ check("9) แจกซ้ำ → ไม่ได้เพิ่ม", [again.gran
 
 check("10) ลบตัวละครแดง", (await call(a, "DELETE", "/character")).ok, true);
 await call(c, "DELETE", "/character");
-await call(c, "POST", "/character", { name: "ขาวใหม่" });
+await call(c, "POST", "/character", { name: "ขาวใหม่", appearance: DEFAULT_CHARACTER_APPEARANCE });
 const white2 = await me(c);
 console.log(`ขาว (ลบแล้วสร้างใหม่หลังแดงลบ): ${show(white2)}`);
 check("11) ลบแล้วแปลงคืน → คนที่สร้างใหม่ได้แปลง 1", white2.plots.map((p) => p.plot), ["1"]);

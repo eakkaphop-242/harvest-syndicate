@@ -277,7 +277,7 @@ export function CharacterCreator({
           h(
             "div",
             { className: "character-creator__preview-stage" },
-            h(CharacterBaseWipPreview, { direction, pose }),
+            h(CharacterBaseWipPreview, { direction, pose, appearance }),
           ),
           h(
             "div",

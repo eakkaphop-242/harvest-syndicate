@@ -6,6 +6,11 @@ import {
   type CharacterCreateInput,
 } from "../../shared/protocol.js";
 import { CharacterBaseWipPreview, type CharacterDirection } from "./character-base-wip-preview.js";
+import {
+  getThumbnailBackgroundPosition,
+  getThumbnailCoord,
+  type ThumbnailSlot,
+} from "./creator-thumbnails.js";
 import "./character-creator.css";
 
 type Choice<T extends string> = { value: T; label: string; swatch?: string };
@@ -143,6 +148,7 @@ function choiceGroup<T extends string>(
   options: Choice<T>[],
   onChange: (value: T) => void,
   variant: "plaque" | "swatch" = "plaque",
+  thumbnailSlot?: ThumbnailSlot,
 ) {
   return h(
     "fieldset",
@@ -151,11 +157,12 @@ function choiceGroup<T extends string>(
     h(
       "div",
       { className: `creator-choice-grid creator-choice-grid--${variant}` },
-      ...options.map((option) =>
-        h(
+      ...options.map((option) => {
+        const thumbCoord = thumbnailSlot ? getThumbnailCoord(thumbnailSlot, option.value) : null;
+        return h(
           "label",
           {
-            className: `creator-choice creator-choice--${variant}${value === option.value ? " is-selected" : ""}`,
+            className: `creator-choice creator-choice--${variant}${thumbCoord ? " has-thumb" : ""}${value === option.value ? " is-selected" : ""}`,
             key: option.value,
           },
           h("input", {
@@ -169,9 +176,16 @@ function choiceGroup<T extends string>(
           option.swatch
             ? h("span", { className: "creator-choice__swatch", style: { backgroundColor: option.swatch }, "aria-hidden": true })
             : null,
+          thumbCoord
+            ? h("span", {
+                className: "creator-choice__thumb",
+                style: { backgroundPosition: getThumbnailBackgroundPosition(thumbCoord) },
+                "aria-hidden": true,
+              })
+            : null,
           h("span", { className: "creator-choice__label" }, option.label),
-        ),
-      ),
+        );
+      }),
     ),
   );
 }
@@ -221,22 +235,22 @@ export function CharacterCreator({
     ];
   } else if (category === "face-hair") {
     editor = [
-      choiceGroup("hairStyle", "ทรงผม", appearance.hairStyle, hairStyleOptions, (value) => set("hairStyle", value), "plaque"),
+      choiceGroup("hairStyle", "ทรงผม", appearance.hairStyle, hairStyleOptions, (value) => set("hairStyle", value), "plaque", "hairStyle"),
       choiceGroup("hairColor", "สีผม", appearance.hairColor, hairColorOptions, (value) => set("hairColor", value), "swatch"),
       choiceGroup("eyeColor", "สีตา", appearance.eyeColor, eyeOptions, (value) => set("eyeColor", value), "swatch"),
     ];
   } else if (category === "accessories") {
     editor = [
-      choiceGroup("headwear", "หมวก", appearance.headwear, headwearOptions, (value) => set("headwear", value), "plaque"),
-      choiceGroup("glasses", "แว่นตา", appearance.glasses, glassesOptions, (value) => set("glasses", value), "plaque"),
+      choiceGroup("headwear", "หมวก", appearance.headwear, headwearOptions, (value) => set("headwear", value), "plaque", "headwear"),
+      choiceGroup("glasses", "แว่นตา", appearance.glasses, glassesOptions, (value) => set("glasses", value), "plaque", "glasses"),
     ];
   } else {
     editor = [
-      choiceGroup("topStyle", "แบบเสื้อ", appearance.topStyle, topStyleOptions, (value) => set("topStyle", value), "plaque"),
-      choiceGroup("bottomStyle", "ท่อนล่าง", appearance.bottomStyle, bottomStyleOptions, (value) => set("bottomStyle", value), "plaque"),
+      choiceGroup("topStyle", "แบบเสื้อ", appearance.topStyle, topStyleOptions, (value) => set("topStyle", value), "plaque", "topStyle"),
+      choiceGroup("bottomStyle", "ท่อนล่าง", appearance.bottomStyle, bottomStyleOptions, (value) => set("bottomStyle", value), "plaque", "bottomStyle"),
       choiceGroup("topColor", "สีเสื้อ", appearance.topColor, clothingColorOptions, (value) => set("topColor", value), "swatch"),
       choiceGroup("bottomColor", "สีกางเกง / กระโปรง", appearance.bottomColor, clothingColorOptions, (value) => set("bottomColor", value), "swatch"),
-      choiceGroup("shoeStyle", "รองเท้า", appearance.shoeStyle, shoeStyleOptions, (value) => set("shoeStyle", value), "plaque"),
+      choiceGroup("shoeStyle", "รองเท้า", appearance.shoeStyle, shoeStyleOptions, (value) => set("shoeStyle", value), "plaque", "shoeStyle"),
       choiceGroup("shoeColor", "สีรองเท้า", appearance.shoeColor, shoeColorOptions, (value) => set("shoeColor", value), "swatch"),
     ];
   }

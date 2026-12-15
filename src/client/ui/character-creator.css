@@ -471,9 +471,10 @@
 .creator-choice--plaque {
   display: flex;
   min-width: 0;
-  min-height: 40px;
+  min-height: 44px;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   padding: 2px 6px;
   border: 9px solid transparent;
   background: transparent;
@@ -487,6 +488,23 @@
   font-weight: 800;
   line-height: 1.15;
   text-align: center;
+}
+
+.creator-choice--plaque.has-thumb {
+  justify-content: flex-start;
+  padding: 1px 6px 1px 4px;
+  text-align: left;
+}
+
+.creator-choice__thumb {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 38px;
+  background-image: url("/game/sprites/characters/creator-option-thumbnails.png");
+  background-repeat: no-repeat;
+  background-size: 96px 480px;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 1px 0 rgb(62 39 35 / 45%));
 }
 
 .creator-choice--plaque:hover:not(.is-selected) {

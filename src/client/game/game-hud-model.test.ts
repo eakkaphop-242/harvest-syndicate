@@ -5,7 +5,9 @@ import {
   formatAckToast,
   formatWorldClock,
   frontTileOf,
+  getActionTargetTiles,
   resolvePrimaryAction,
+  toolAoEOffsets,
 } from "./game-hud-model.js";
 
 describe("game HUD & farming action model", () => {
@@ -68,6 +70,28 @@ describe("game HUD & farming action model", () => {
       type: "farm.plant",
       payload: { tileX: 5, tileY: 6, itemId: "seed.spring.fast" },
     });
+  });
+
+  it("shows target tile highlight only for actionable items and scales AoE by tool tier", () => {
+    const front = { tileX: 5, tileY: 5 };
+    expect(getActionTargetTiles(null, "right", front, null, false)).toEqual({ mode: "none", tiles: [] });
+    expect(getActionTargetTiles("crop.spring.fast", "right", front, null, false)).toEqual({ mode: "none", tiles: [] });
+    expect(getActionTargetTiles(null, "right", front, null, true)).toEqual({ mode: "interact", tiles: [front] });
+
+    expect(toolAoEOffsets("tool.hoe.wood", "right")).toHaveLength(1);
+    expect(toolAoEOffsets("tool.hoe.copper", "right")).toHaveLength(3);
+    expect(toolAoEOffsets("tool.wateringCan.iron", "down")).toHaveLength(5);
+    expect(toolAoEOffsets("tool.hoe.gold", "up")).toHaveLength(9);
+    expect(toolAoEOffsets("tool.wateringCan.iridium", "left")).toHaveLength(18);
+    expect(toolAoEOffsets("tool.axe.gold", "right")).toHaveLength(1);
+
+    const copperHighlight = getActionTargetTiles("tool.hoe.copper", "right", front, null, false);
+    expect(copperHighlight.mode).toBe("farm");
+    expect(copperHighlight.tiles).toEqual([
+      { tileX: 5, tileY: 5 },
+      { tileX: 6, tileY: 5 },
+      { tileX: 7, tileY: 5 },
+    ]);
   });
 
   it("formats world clock and server ack toasts cleanly", () => {

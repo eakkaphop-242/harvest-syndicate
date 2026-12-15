@@ -391,6 +391,11 @@ function enterTownScene(
         renderConnectedHud(name, appearance);
       }
     },
+    onStaminaTick: () => {
+      if (activeRoom === room && currentState.kind === "connected") {
+        void refreshHudSnapshots(name, appearance);
+      }
+    },
     onAck: (ack: Ack) => {
       if (activeRoom !== room || currentState.kind !== "connected") return;
       const toast = formatAckToast(ack);

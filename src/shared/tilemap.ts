@@ -221,7 +221,7 @@ export function storeAt(map: GameMap, t: TileXY): Store | undefined {
 }
 
 /** ทิศที่ client ส่ง (เจตนา) */
-export interface MoveIntent { dx: -1 | 0 | 1; dy: -1 | 0 | 1 }
+export interface MoveIntent { dx: -1 | 0 | 1; dy: -1 | 0 | 1; sprint?: boolean }
 export interface Body { x: number; y: number; /** ไม่ใส่ = ชั้น 0 */ level?: Level }
 export interface MoveParams { speedTilesPerSec: number; /** กล่องชนรอบเท้า (พิกเซล) — x,y ของ body = กึ่งกลางเท้า */ hitbox: { w: number; h: number } }
 

@@ -198,9 +198,22 @@
 }
 
 .town-info-box__weather {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 0.76rem;
   font-weight: 700;
   color: var(--leaf-deep);
+}
+
+.town-info-box__weather-icon {
+  width: 18px;
+  height: 18px;
+  background-image: url("/game/sprites/ui/hud/weather-icons.png");
+  background-size: 72px 18px;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  flex-shrink: 0;
 }
 
 .town-info-box__gold {

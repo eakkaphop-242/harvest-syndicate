@@ -27,15 +27,16 @@ const HOTBAR_SLOTS = 10;
 const SEASON_TH: Record<string, string> = {
   spring: "ใบไม้ผลิ",
   summer: "ฤดูร้อน",
+  autumn: "ใบไม้ร่วง",
   fall: "ใบไม้ร่วง",
   winter: "ฤดูหนาว",
 };
 
-const WEATHER_TH: Record<string, string> = {
-  sunny: "แดดออก",
-  rain: "ฝนตก",
-  storm: "พายุ",
-  snow: "หิมะตก",
+const WEATHER_META: Record<string, { label: string; col: number }> = {
+  sunny: { label: "แดดออก", col: 0 },
+  rain: { label: "ฝนตก", col: 1 },
+  storm: { label: "พายุ", col: 2 },
+  snow: { label: "หิมะตก", col: 3 },
 };
 
 type MapZoneNode = {
@@ -109,10 +110,11 @@ export function TownHud({
   const staminaTone = staminaPct <= 25 ? "is-low" : staminaPct <= 50 ? "is-mid" : "is-high";
 
   const seasonLabel = world ? (SEASON_TH[world.season] ?? world.season) : "ใบไม้ผลิ";
-  const dayLabel = world ? `วันที่ ${world.dayInSeason}` : "วันที่ 1";
+  const dayNum = world?.dayOfMonth ?? world?.dayInSeason ?? 1;
+  const dayLabel = `วันที่ ${dayNum}`;
   const yearLabel = world ? `ปีที่ ${world.year}` : "ปีที่ 1";
   const todayWeatherCode = world?.weather?.[0]?.weather ?? "sunny";
-  const weatherLabel = WEATHER_TH[todayWeatherCode] ?? todayWeatherCode;
+  const weatherMeta = WEATHER_META[todayWeatherCode] ?? WEATHER_META.sunny;
   const zoneLabel = formatZoneLabel(zone);
   const cashFormatted = (character?.cash ?? 0).toLocaleString("th-TH");
 
@@ -195,7 +197,16 @@ export function TownHud({
             "div",
             { className: "town-info-box__row town-info-box__clock" },
             h("span", { className: "town-info-box__time" }, yearLabel),
-            h("span", { className: "town-info-box__weather" }, weatherLabel),
+            h(
+              "span",
+              { className: "town-info-box__weather" },
+              h("span", {
+                className: "town-info-box__weather-icon",
+                style: { backgroundPosition: `-${weatherMeta.col * 18}px 0` },
+                "aria-hidden": true,
+              }),
+              weatherMeta.label,
+            ),
           ),
           h(
             "div",
@@ -365,7 +376,7 @@ export function TownHud({
               { className: "town-modal__keys" },
               h("p", { className: "town-modal__section-title" }, "ปุ่มควบคุม"),
               h("ul", null, [
-                h("li", { key: "move" }, "WASD / ลูกศร — เดิน"),
+                h("li", { key: "move" }, "WASD / ลูกศร — เดิน (กด Shift ค้างเพื่อวิ่งเร็ว)"),
                 h("li", { key: "hotbar" }, "1–9, 0 — เลือกช่อง Hotbar"),
                 h("li", { key: "use" }, "Space / E / คลิกซ้าย — พรวน ปลูก รดน้ำ เก็บเกี่ยว"),
                 h("li", { key: "map" }, "M — เปิดแผนที่หมู่บ้าน"),

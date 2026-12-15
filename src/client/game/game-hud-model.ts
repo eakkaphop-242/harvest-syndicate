@@ -19,7 +19,9 @@ export type CharacterHudSnapshot = {
 
 export type WorldClockSnapshot = {
   season: string;
-  dayInSeason: number;
+  dayOfMonth?: number;
+  dayInSeason?: number;
+  month?: number;
   year: number;
   weather: Array<{ day: number; weather: string }>;
 };
@@ -124,6 +126,74 @@ export type PlannedAction =
   | { type: "farm.plant"; payload: { tileX: number; tileY: number; itemId: string } }
   | { type: "farm.fertilize"; payload: { tileX: number; tileY: number; itemId: string } };
 
+export type TargetTileHighlight = {
+  mode: "none" | "farm" | "interact";
+  tiles: Array<{ tileX: number; tileY: number }>;
+};
+
+/**
+ * ช่องเป้าหมายตามระดับเครื่องมือ (Stardew / Harvest Moon standard):
+ * - จอบ & บัวรดน้ำ: wood 1×1 · copper 1×3 · iron 1×5 · gold 3×3 · iridium 3×6
+ * - เมล็ด / ปุ๋ย / ขวาน / อีเต้อ / เคียว: 1×1
+ */
+export function toolAoEOffsets(itemId: string, facing: FacingDir): Array<{ dx: number; dy: number }> {
+  if (!itemId.startsWith("tool.")) return [{ dx: 0, dy: 0 }];
+  const [, kind = "", tier = "wood"] = itemId.split(".");
+  if (kind !== "hoe" && kind !== "wateringCan") return [{ dx: 0, dy: 0 }];
+
+  const fwd =
+    facing === "up"
+      ? { x: 0, y: -1 }
+      : facing === "down"
+        ? { x: 0, y: 1 }
+        : facing === "left"
+          ? { x: -1, y: 0 }
+          : { x: 1, y: 0 };
+  const side = { x: -fwd.y, y: fwd.x };
+
+  const rect = (length: number, halfWidth: number) => {
+    const out: Array<{ dx: number; dy: number }> = [];
+    for (let f = 0; f < length; f++) {
+      for (let s = -halfWidth; s <= halfWidth; s++) {
+        out.push({ dx: fwd.x * f + side.x * s, dy: fwd.y * f + side.y * s });
+      }
+    }
+    return out;
+  };
+
+  switch (tier) {
+    case "copper": return rect(3, 0);
+    case "iron": return rect(5, 0);
+    case "gold": return rect(3, 1);
+    case "iridium": return rect(6, 1);
+    default: return [{ dx: 0, dy: 0 }];
+  }
+}
+
+export function getActionTargetTiles(
+  selectedItemId: string | null,
+  facing: FacingDir,
+  front: { tileX: number; tileY: number },
+  tile: FarmTileView | null,
+  hasGroundItem: boolean,
+): TargetTileHighlight {
+  if (hasGroundItem || (tile?.ready && !tile.withered)) {
+    return { mode: "interact", tiles: [front] };
+  }
+  if (!selectedItemId) return { mode: "none", tiles: [] };
+  const actionable =
+    selectedItemId.startsWith("tool.") ||
+    selectedItemId.startsWith("seed.") ||
+    selectedItemId.startsWith("fertilizer.");
+  if (!actionable) return { mode: "none", tiles: [] };
+
+  const offsets = toolAoEOffsets(selectedItemId, facing);
+  return {
+    mode: "farm",
+    tiles: offsets.map((o) => ({ tileX: front.tileX + o.dx, tileY: front.tileY + o.dy })),
+  };
+}
+
 export function resolvePrimaryAction(
   selectedItemId: string | null,
   target: { tileX: number; tileY: number },
@@ -170,9 +240,10 @@ const WEATHER_TH: Record<string, string> = {
 export function formatWorldClock(world: WorldClockSnapshot | null): string {
   if (!world) return "";
   const season = SEASON_TH[world.season] ?? world.season;
+  const day = world.dayOfMonth ?? world.dayInSeason ?? 1;
   const todayWeather = world.weather[0]?.weather ?? "sunny";
   const weather = WEATHER_TH[todayWeather] ?? todayWeather;
-  return `ฤดู${season} · วันที่ ${world.dayInSeason} · ${weather}`;
+  return `ฤดู${season} · วันที่ ${day} · ${weather}`;
 }
 
 const ACK_ERRORS_TH: Record<string, string> = {

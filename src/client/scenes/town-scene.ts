@@ -12,6 +12,7 @@ import {
 import {
   cropSlugFromId,
   frontTileOf,
+  getActionTargetTiles,
   resolvePrimaryAction,
   type FarmTileView,
 } from "../game/game-hud-model.js";
@@ -29,6 +30,7 @@ export type TownSceneData = {
   getSelectedItemId?: () => string | null;
   onZoneChange?: (zone: string) => void;
   onAck?: (ack: Ack) => void;
+  onStaminaTick?: () => void;
   onReady?: () => void;
 };
 
@@ -41,6 +43,7 @@ type RemotePlayerState = {
   level?: number;
   facing?: string;
   moving?: boolean;
+  sprinting?: boolean;
   away?: boolean;
 };
 
@@ -170,6 +173,7 @@ export class TownScene extends Phaser.Scene {
   private getSelectedItemId?: () => string | null;
   private onZoneChange?: (zone: string) => void;
   private onAck?: (ack: Ack) => void;
+  private onStaminaTick?: () => void;
   private onReady?: () => void;
 
   private activeZone = "";
@@ -182,7 +186,7 @@ export class TownScene extends Phaser.Scene {
   private groundMarkers = new Map<string, GroundMarker>();
   private farmTiles = new Map<string, FarmTileView>();
   private farmVisuals = new Map<string, { soil: Phaser.GameObjects.Image; crop?: Phaser.GameObjects.Image }>();
-  private targetCursor?: Phaser.GameObjects.Rectangle;
+  private targetCursors: Phaser.GameObjects.Rectangle[] = [];
   private farmPollTimer?: Phaser.Time.TimerEvent;
   private reqSeq = 0;
 
@@ -195,9 +199,13 @@ export class TownScene extends Phaser.Scene {
     D: Phaser.Input.Keyboard.Key;
     E: Phaser.Input.Keyboard.Key;
     SPACE: Phaser.Input.Keyboard.Key;
+    SHIFT: Phaser.Input.Keyboard.Key;
   };
-  private lastInput = { dx: 0, dy: 0 };
-  private blurHandler = () => this.sendMove(0, 0);
+  private lastInput = { dx: 0, dy: 0, sprint: false };
+  private dustCooldownMs = 0;
+  private sprintHudRefreshMs = 0;
+  private wasLocalSprinting = false;
+  private blurHandler = () => this.sendMove(0, 0, false);
 
   constructor() {
     super(TownScene.KEY);
@@ -210,12 +218,16 @@ export class TownScene extends Phaser.Scene {
     this.getSelectedItemId = data.getSelectedItemId;
     this.onZoneChange = data.onZoneChange;
     this.onAck = data.onAck;
+    this.onStaminaTick = data.onStaminaTick;
     this.onReady = data.onReady;
     this.activeZone = "";
     this.loadingZone = "";
     this.localAvatarReady = false;
     this.readySignaled = false;
-    this.lastInput = { dx: 0, dy: 0 };
+    this.lastInput = { dx: 0, dy: 0, sprint: false };
+    this.dustCooldownMs = 0;
+    this.sprintHudRefreshMs = 0;
+    this.wasLocalSprinting = false;
   }
 
   preload() {
@@ -259,12 +271,6 @@ export class TownScene extends Phaser.Scene {
     this.cameras.main.setZoom(2);
     this.cameras.main.setRoundPixels(true);
 
-    this.targetCursor = this.add
-      .rectangle(0, 0, 30, 30, 0xfff3c4, 0.14)
-      .setStrokeStyle(1.5, 0xffdf7a, 0.85)
-      .setDepth(6)
-      .setVisible(false);
-
     if (this.input.keyboard) {
       this.cursors = this.input.keyboard.createCursorKeys();
       this.wasd = {
@@ -274,6 +280,7 @@ export class TownScene extends Phaser.Scene {
         D: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D),
         E: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.E),
         SPACE: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE),
+        SHIFT: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT),
       };
     }
 
@@ -332,9 +339,9 @@ export class TownScene extends Phaser.Scene {
     window.removeEventListener("blur", this.blurHandler);
     this.farmPollTimer?.remove(false);
     this.farmPollTimer = undefined;
-    this.targetCursor?.destroy();
-    this.targetCursor = undefined;
-    this.sendMove(0, 0);
+    for (const c of this.targetCursors) c.destroy();
+    this.targetCursors = [];
+    this.sendMove(0, 0, false);
     for (const av of this.avatars.values()) {
       av.sprite.destroy();
       av.shadow.destroy();
@@ -572,11 +579,15 @@ export class TownScene extends Phaser.Scene {
     }
   }
 
-  private sendMove(dx: -1 | 0 | 1, dy: -1 | 0 | 1) {
-    if (dx === this.lastInput.dx && dy === this.lastInput.dy) return;
-    this.lastInput = { dx, dy };
+  private sendMove(dx: -1 | 0 | 1, dy: -1 | 0 | 1, sprint = false) {
+    const wantsSprint = Boolean(sprint && (dx !== 0 || dy !== 0));
+    if (dx === this.lastInput.dx && dy === this.lastInput.dy && wantsSprint === this.lastInput.sprint) return;
+    this.lastInput = { dx, dy, sprint: wantsSprint };
     try {
-      this.room?.send("movement.move", { reqId: ++this.reqSeq, data: { dx, dy } });
+      this.room?.send("movement.move", {
+        reqId: ++this.reqSeq,
+        data: wantsSprint ? { dx, dy, sprint: true } : { dx, dy },
+      });
     } catch {
       // Ignore if room already closed during transition
     }
@@ -586,7 +597,7 @@ export class TownScene extends Phaser.Scene {
     // Do not hijack keys if the user is typing in an input element
     const activeTag = document.activeElement?.tagName;
     if (activeTag === "INPUT" || activeTag === "TEXTAREA") {
-      this.sendMove(0, 0);
+      this.sendMove(0, 0, false);
       return;
     }
 
@@ -596,13 +607,69 @@ export class TownScene extends Phaser.Scene {
     const right = this.cursors?.right.isDown || this.wasd?.D.isDown;
     const up = this.cursors?.up.isDown || this.wasd?.W.isDown;
     const down = this.cursors?.down.isDown || this.wasd?.S.isDown;
+    const sprint = Boolean(this.wasd?.SHIFT.isDown || this.cursors?.shift.isDown);
 
     if (left && !right) dx = -1;
     else if (right && !left) dx = 1;
     if (up && !down) dy = -1;
     else if (down && !up) dy = 1;
 
-    this.sendMove(dx, dy);
+    this.sendMove(dx, dy, sprint);
+  }
+
+  private spawnSprintDust(x: number, y: number, depth: number) {
+    const ox = (Math.random() - 0.5) * 10;
+    const puff = this.add.circle(x + ox, y - 2, 3, 0xe8dcc2, 0.72).setDepth(depth - 0.08);
+    this.tweens.add({
+      targets: puff,
+      y: y - 9,
+      scale: 1.6,
+      alpha: 0,
+      duration: 280,
+      ease: "Quad.easeOut",
+      onComplete: () => puff.destroy(),
+    });
+  }
+
+  private updateTargetCursors(me: RemotePlayerState | undefined) {
+    if (!me) {
+      for (const c of this.targetCursors) c.setVisible(false);
+      return;
+    }
+    const facing = normalizeFacing(me.facing);
+    const front = frontTileOf(me.x, me.y, facing);
+    const tile = this.farmTiles.get(`${front.tileX},${front.tileY}`) ?? null;
+    const groundMap = (this.room.state as { ground?: Map<string, RemoteGroundItemState> }).ground;
+    let hasGround = false;
+    groundMap?.forEach((g) => {
+      if (g.zone === this.activeZone && g.tx === front.tileX && g.ty === front.tileY) hasGround = true;
+    });
+
+    const selectedItemId = this.getSelectedItemId?.() ?? null;
+    const highlight = getActionTargetTiles(selectedItemId, facing, front, tile, hasGround);
+
+    while (this.targetCursors.length < highlight.tiles.length) {
+      this.targetCursors.push(
+        this.add.rectangle(0, 0, 30, 30, 0xfff3c4, 0.14).setStrokeStyle(1.5, 0xffdf7a, 0.85).setDepth(6).setVisible(false),
+      );
+    }
+
+    const fill = highlight.mode === "interact" ? 0xaef28a : 0xfff3c4;
+    const stroke = highlight.mode === "interact" ? 0x7be055 : 0xffdf7a;
+
+    for (let i = 0; i < this.targetCursors.length; i++) {
+      const rect = this.targetCursors[i]!;
+      const t = highlight.tiles[i];
+      if (!t || highlight.mode === "none") {
+        rect.setVisible(false);
+      } else {
+        rect
+          .setPosition(t.tileX * 32 + 16, t.tileY * 32 + 16)
+          .setFillStyle(fill, 0.14)
+          .setStrokeStyle(1.5, stroke, 0.85)
+          .setVisible(true);
+      }
+    }
   }
 
   private ensureAvatar(sessionId: string, state: RemotePlayerState, isLocal: boolean) {
@@ -689,10 +756,21 @@ export class TownScene extends Phaser.Scene {
     if (myPlayer?.zone && myPlayer.zone !== this.activeZone) {
       void this.switchZone(myPlayer.zone);
     }
-    if (myPlayer && this.targetCursor) {
-      const target = frontTileOf(myPlayer.x, myPlayer.y, normalizeFacing(myPlayer.facing));
-      this.targetCursor.setPosition(target.tileX * 32 + 16, target.tileY * 32 + 16).setVisible(true);
+    this.updateTargetCursors(myPlayer);
+
+    const isLocalSprinting = Boolean(myPlayer?.sprinting && myPlayer?.moving);
+    if (isLocalSprinting) {
+      this.sprintHudRefreshMs += delta;
+      if (this.sprintHudRefreshMs >= 800) {
+        this.sprintHudRefreshMs = 0;
+        this.onStaminaTick?.();
+      }
+    } else if (this.wasLocalSprinting) {
+      this.sprintHudRefreshMs = 0;
+      this.onStaminaTick?.();
     }
+    this.wasLocalSprinting = isLocalSprinting;
+    this.dustCooldownMs = Math.max(0, this.dustCooldownMs - delta);
     const viewZone = this.activeZone || myPlayer?.zone || "";
     const lerpAlpha = Math.min(1, (delta / 1000) * 16);
     const seen = new Set<string>();
@@ -724,6 +802,11 @@ export class TownScene extends Phaser.Scene {
         if (av.lastAnim !== nextAnim && this.anims.exists(nextAnim)) {
           av.sprite.play(nextAnim, true);
           av.lastAnim = nextAnim;
+        }
+        av.sprite.anims.timeScale = p.sprinting && p.moving ? 1.45 : 1;
+        if (p.sprinting && p.moving && !p.away && this.dustCooldownMs <= 0) {
+          this.spawnSprintDust(av.sprite.x, av.sprite.y, depth);
+          this.dustCooldownMs = 150;
         }
       }
     });

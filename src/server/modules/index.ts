@@ -9,6 +9,7 @@ import { crimeModule } from "./crime/index.js";
 import { worldModule } from "./world/index.js";
 import { boatModule } from "./boat/index.js";
 import { fishingModule } from "./fishing/index.js";
+import { questsModule } from "./quests/index.js";
 
 // เพิ่มโมดูลของแต่ละ Domain ที่นี่ (หนึ่งบรรทัดต่อโมดูล) — ดู docs/tech/19-tech-foundation.md
 export function registerAllModules() {
@@ -21,5 +22,6 @@ export function registerAllModules() {
   registerModule(crimeModule);
   registerModule(boatModule);
   registerModule(fishingModule);
+  registerModule(questsModule);
   if (process.env.NODE_ENV !== "production") registerModule(devModule); // ลอง protocol บนเครื่อง
 }

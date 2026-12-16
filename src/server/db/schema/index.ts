@@ -2,3 +2,4 @@
 export * from "./core.js";
 export * from "./demo.js";
 export * from "./world.js";
+export * from "./mvp.js";

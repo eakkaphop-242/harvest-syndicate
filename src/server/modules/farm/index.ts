@@ -12,6 +12,7 @@ import { canFertilize } from "../../../shared/fertilizer.js";
 import { addToBackpack, backpackSlots } from "../../../shared/inventory.js";
 import { parseCropItem } from "../../../shared/items.js";
 import { spend } from "../../../shared/stamina.js";
+import { addFarmingXp, getCachedFarmingProgress } from "../quests/skills.js";
 import type { FarmRules } from "./rules.js";
 import { createFarm, type Farm, type FarmAction } from "./service.js";
 
@@ -24,14 +25,23 @@ export const farmRules: FarmRules = { spend, mergeWetIntervals, plotState, rollH
  * สร้างตอนใช้ครั้งแรก (หลังบูต: ต้องมีแมปและสถานะโลกแล้ว)
  */
 export function getFarm(): Farm {
-  return (farm ??= createFarm({ maps: getMovement().maps, rules: farmRules, world: runtime().world }));
+  return (farm ??= createFarm({
+    maps: getMovement().maps,
+    rules: farmRules,
+    world: runtime().world,
+    skillProgress: getCachedFarmingProgress,
+  }));
 }
 
 const handler = (action: FarmAction) => async (ctx: MessageContext, d: { tileX: number; tileY: number; itemId?: string }) => {
   if (ctx.playerId == null) throw new GameError("not_allowed"); // ยังไม่ login (#37) — ฟาร์มต้องผูกบัญชี
   const body = getMovement().locate(ctx.sessionId);
   if (!body || body.away) throw new GameError("not_allowed");
-  await getFarm().act(runtime().db, action, { playerId: ctx.playerId, body, ...d }, Date.now());
+  const now = Date.now();
+  await getFarm().act(runtime().db, action, { playerId: ctx.playerId, body, ...d }, now);
+  if (action === "till" || action === "water" || action === "plant" || action === "harvest") {
+    await addFarmingXp(runtime().db, ctx.playerId, action, now);
+  }
 };
 
 const msg = <N extends `farm.${FarmAction}`>(name: N): MessageDef<any> => ({

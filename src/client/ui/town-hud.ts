@@ -2,6 +2,7 @@ import { h } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { StoreId } from "../../shared/inventory.js";
 import type { Season } from "../../shared/items.js";
+import type { FarmingSkillView } from "../../shared/skills.js";
 import { formatZoneLabel, type AdminInspectorState } from "../scenes/town-scene.js";
 import type { MinimapSnapshot } from "../game/minimap-builder.js";
 import type { OnboardingState } from "../game/onboarding-model.js";
@@ -11,6 +12,7 @@ import type { NpcDialogueView } from "../game/town-npcs.js";
 import { MintIntroOverlay, StarterChecklistWidget } from "./onboarding-overlay.js";
 import { BackpackModal } from "./backpack-modal.js";
 import { CropInspectorPill, RaidAlertBanner, TheftCastBar } from "./crime-farm-overlays.js";
+import { JournalModal, type ActiveQuestItem, type QuestsSnapshot } from "./journal-modal.js";
 import { MailboxModal, type MarketSummarySnapshot } from "./mailbox-modal.js";
 import { NpcDialogueModal } from "./npc-dialogue-modal.js";
 import { ShopModal } from "./shop-modal.js";
@@ -46,6 +48,9 @@ export type EconomyAction =
   | { kind: "close-mailbox" }
   | { kind: "pay-bill"; billId: number }
   | { kind: "close-npc" }
+  | { kind: "open-journal" }
+  | { kind: "close-journal" }
+  | { kind: "deliver-quest"; questId: number }
   | { kind: "cancel-theft" }
   | { kind: "dismiss-raid" };
 
@@ -75,6 +80,11 @@ type TownHudProps = {
   mailboxOpen?: boolean;
   marketSummary?: MarketSummarySnapshot | null;
   npcDialogue?: NpcDialogueView | null;
+  npcActiveQuest?: ActiveQuestItem | null;
+  npcQuestCompletedText?: string | null;
+  journalOpen?: boolean;
+  farmingSkill?: FarmingSkillView | null;
+  questsSnapshot?: QuestsSnapshot | null;
   frontFarmTile?: FarmTileView | null;
   theftCast?: TheftCastState | null;
   raidAlert?: RaidAlertState | null;
@@ -140,6 +150,11 @@ export function TownHud({
   mailboxOpen = false,
   marketSummary = null,
   npcDialogue = null,
+  npcActiveQuest = null,
+  npcQuestCompletedText = null,
+  journalOpen = false,
+  farmingSkill = null,
+  questsSnapshot = null,
   frontFarmTile = null,
   theftCast = null,
   raidAlert = null,
@@ -177,6 +192,10 @@ export function TownHud({
           onEconomyAction?.({ kind: "close-mailbox" });
           return;
         }
+        if (journalOpen) {
+          onEconomyAction?.({ kind: "close-journal" });
+          return;
+        }
         if (activeStore) {
           onEconomyAction?.({ kind: "close-store" });
           return;
@@ -200,12 +219,18 @@ export function TownHud({
         onEconomyAction?.({ kind: mailboxOpen ? "close-mailbox" : "open-mailbox" });
         return;
       }
+      if (e.key === "j" || e.key === "J") {
+        setMenuOpen(false);
+        setMapOpen(false);
+        onEconomyAction?.({ kind: journalOpen ? "close-journal" : "open-journal" });
+        return;
+      }
       if (e.key === "m" || e.key === "M") {
         setMenuOpen(false);
         setMapOpen((prev) => !prev);
         return;
       }
-      if (menuOpen || mapOpen || shopOpen || activeStore || backpackOpen || mailboxOpen || npcDialogue) return;
+      if (menuOpen || mapOpen || shopOpen || activeStore || backpackOpen || mailboxOpen || journalOpen || npcDialogue) return;
       if (e.key >= "1" && e.key <= "9") {
         onSelectSlot(Number(e.key) - 1);
       } else if (e.key === "0") {
@@ -214,7 +239,7 @@ export function TownHud({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onSelectSlot, onEconomyAction, menuOpen, mapOpen, shopOpen, activeStore, backpackOpen, mailboxOpen, npcDialogue]);
+  }, [onSelectSlot, onEconomyAction, menuOpen, mapOpen, shopOpen, activeStore, backpackOpen, mailboxOpen, journalOpen, npcDialogue]);
 
   const bySlot = new Map((character?.backpack ?? []).map((b) => [b.slot, b]));
   const selectedItem = bySlot.get(selectedSlot);
@@ -332,6 +357,27 @@ export function TownHud({
               (marketSummary?.unpaidBills.length ?? 0) > 0 ? `จดหมาย (${marketSummary!.unpaidBills.length})` : "จดหมาย",
             ),
             h("span", { className: "town-zone-plaque__key" }, "L"),
+          ),
+          h(
+            "button",
+            {
+              type: "button",
+              className: "wood-plaque town-zone-plaque",
+              onClick: () => {
+                setMenuOpen(false);
+                setMapOpen(false);
+                onEconomyAction?.({ kind: journalOpen ? "close-journal" : "open-journal" });
+              },
+              title: "สมุดบันทึกคำขอ NPC & ทักษะฟาร์ม (J)",
+            },
+            h(
+              "span",
+              { className: "town-zone-plaque__zone" },
+              (questsSnapshot?.activeQuests.length ?? 0) > 0
+                ? `สมุดบันทึก (${questsSnapshot!.activeQuests.length})`
+                : "สมุดบันทึก",
+            ),
+            h("span", { className: "town-zone-plaque__key" }, "J"),
           ),
         ),
         showMinimap && minimap?.imageUrl
@@ -715,6 +761,7 @@ export function TownHud({
                 h("li", { key: "crime" }, "R — แอบขโมยผัก/Bin (20–45 วิ) · G — หวดไล่ผู้บุกรุก"),
                 h("li", { key: "bag" }, "I — เปิดกระเป๋าเต็ม & ทำปุ๋ยหมัก (Compost)"),
                 h("li", { key: "mail" }, "L — เปิดตู้จดหมาย บิล และสรุปตอนไม่อยู่"),
+                h("li", { key: "journal" }, "J — เปิดสมุดบันทึกคำขอ NPC (F10) & ทักษะฟาร์ม (E1)"),
                 h("li", { key: "map" }, "M — เปิดแผนที่หมู่บ้าน"),
                 h("li", { key: "esc" }, "Esc — เปิด/ปิดเมนูนี้"),
               ]),
@@ -885,10 +932,25 @@ export function TownHud({
         })
       : null,
 
+    // Skills & Quests Journal Modal (J)
+    journalOpen
+      ? h(JournalModal, {
+          farmingSkill,
+          quests: questsSnapshot,
+          bag: character?.backpack ?? [],
+          onClose: () => onEconomyAction?.({ kind: "close-journal" }),
+        })
+      : null,
+
     // Live Town NPC Dialogue (F / Right-Click near Mint or Mochi)
     npcDialogue
       ? h(NpcDialogueModal, {
           dialogue: npcDialogue,
+          activeQuest: npcActiveQuest,
+          questCompletedText: npcQuestCompletedText,
+          bag: character?.backpack ?? [],
+          busy: economyBusy,
+          onDeliverQuest: (questId) => onEconomyAction?.({ kind: "deliver-quest", questId }),
           onOpenShop: () => onEconomyAction?.({ kind: "open-shop" }),
           onClose: () => onEconomyAction?.({ kind: "close-npc" }),
         })
@@ -911,7 +973,7 @@ export function TownHud({
       : null,
 
     // Crop Inspector Pill (when facing a tilled/planted farm tile)
-    !theftCast && !shopOpen && !activeStore && !backpackOpen && !mailboxOpen && !npcDialogue && frontFarmTile
+    !theftCast && !shopOpen && !activeStore && !backpackOpen && !mailboxOpen && !journalOpen && !npcDialogue && frontFarmTile
       ? (() => {
           const info = buildCropInspector(frontFarmTile);
           return info ? h(CropInspectorPill, { info }) : null;

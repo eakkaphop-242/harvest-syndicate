@@ -2,6 +2,7 @@ import { CROPS } from "../../shared/crops.js";
 import { parseCropItem, parseFertilizerItem } from "../../shared/items.js";
 import type { Ack } from "../../shared/protocol.js";
 import type { FacingDir } from "./character-sprite-baker.js";
+import type { StoresSnapshot } from "./economy-model.js";
 
 export type BackpackSlot = {
   slot: number;
@@ -11,10 +12,13 @@ export type BackpackSlot = {
   freshness: string | null;
 };
 
+export type BagItem = BackpackSlot;
+
 export type CharacterHudSnapshot = {
   cash: number;
   stamina: { current: number; max: number };
   backpack: BackpackSlot[];
+  stores?: StoresSnapshot;
 };
 
 export type WorldClockSnapshot = {
@@ -23,6 +27,8 @@ export type WorldClockSnapshot = {
   dayInSeason?: number;
   month?: number;
   year: number;
+  minuteOfDay?: number;
+  isNight?: boolean;
   weather: Array<{ day: number; weather: string }>;
 };
 

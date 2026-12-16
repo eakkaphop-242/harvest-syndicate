@@ -1,9 +1,11 @@
 import { h, type ComponentChildren } from "preact";
+import type { StoreId } from "../../shared/inventory.js";
 import type { CharacterAppearance, CharacterCreateInput } from "../../shared/protocol.js";
 import { CharacterCreator } from "./character-creator.js";
 import { CharacterBaseWipPreview } from "./character-base-wip-preview.js";
-import { TownHud, type OnboardingAction, type TownHudToast } from "./town-hud.js";
+import { TownHud, type AdminAction, type EconomyAction, type OnboardingAction, type TownHudToast } from "./town-hud.js";
 import type { CharacterHudSnapshot, WorldClockSnapshot } from "../game/game-hud-model.js";
+import type { ShopCatalogSnapshot } from "../game/economy-model.js";
 import type { MinimapSnapshot } from "../game/minimap-builder.js";
 import type { OnboardingState } from "../game/onboarding-model.js";
 import type { AdminInspectorState } from "../scenes/town-scene.js";
@@ -27,6 +29,11 @@ export type LoginState =
       minimap?: MinimapSnapshot | null;
       adminState?: AdminInspectorState | null;
       onboarding?: OnboardingState | null;
+      shopOpen?: boolean;
+      shopCatalog?: ShopCatalogSnapshot | null;
+      activeStore?: { storeKind: StoreId; tileX: number; tileY: number } | null;
+      economyBusy?: boolean;
+      economyFeedback?: { tone: "ok" | "err"; text: string } | null;
       worldReady?: boolean;
     }
   | {
@@ -47,8 +54,9 @@ type LoginScreenProps = {
   onRetrySession: () => void;
   onRetryConnection: (name: string, appearance: CharacterAppearance) => void;
   onSelectHotbarSlot?: (slot: number) => void;
-  onAdminAction?: (action: { kind: "zone"; zone: string } | { kind: "zoom"; zoom: number } | { kind: "overlay"; show: boolean } | { kind: "exit" }) => void;
+  onAdminAction?: (action: AdminAction) => void;
   onOnboardingAction?: (action: OnboardingAction) => void;
+  onEconomyAction?: (action: EconomyAction) => void;
   onLogout: () => void;
 };
 
@@ -78,6 +86,7 @@ export function LoginScreen({
   onSelectHotbarSlot,
   onAdminAction,
   onOnboardingAction,
+  onEconomyAction,
   onLogout,
 }: LoginScreenProps) {
   const error = "error" in state ? state.error : undefined;
@@ -177,6 +186,12 @@ export function LoginScreen({
       adminState: state.adminState ?? null,
       onboarding: state.onboarding ?? null,
       onOnboardingAction,
+      shopOpen: state.shopOpen ?? false,
+      shopCatalog: state.shopCatalog ?? null,
+      activeStore: state.activeStore ?? null,
+      economyBusy: state.economyBusy ?? false,
+      economyFeedback: state.economyFeedback ?? null,
+      onEconomyAction,
       onAdminAction,
       worldReady: state.worldReady ?? true,
       onSelectSlot: (slot) => onSelectHotbarSlot?.(slot),

@@ -1,13 +1,16 @@
 import Phaser from "phaser";
 import { Client } from "@colyseus/sdk";
 import { render, h } from "preact";
+import type { StoreId } from "../shared/inventory.js";
+import type { Season } from "../shared/items.js";
 import { AccountCode, type Ack, type CharacterAppearance, type CharacterCreateInput } from "../shared/protocol.js";
 import {
   formatAckToast,
   type CharacterHudSnapshot,
   type WorldClockSnapshot,
 } from "./game/game-hud-model.js";
-import type { TownHudToast } from "./ui/town-hud.js";
+import type { ShopCatalogSnapshot } from "./game/economy-model.js";
+import type { EconomyAction, TownHudToast } from "./ui/town-hud.js";
 import {
   accountErrorMessage,
   classifyRoomError,
@@ -46,6 +49,12 @@ let hudToast: TownHudToast | null = null;
 let hudMinimap: MinimapSnapshot | null = null;
 let hudAdminState: AdminInspectorState | null = null;
 let hudOnboarding: OnboardingState | null = null;
+let hudShopOpen = false;
+let hudShopCatalog: ShopCatalogSnapshot | null = null;
+let hudActiveStore: { storeKind: StoreId; tileX: number; tileY: number } | null = null;
+let hudEconomyBusy = false;
+let hudEconomyFeedback: { tone: "ok" | "err"; text: string } | null = null;
+let economyReqSeq = 900_000;
 let hudWorldReady = false;
 let worldReadyFallbackTimer: number | undefined;
 let toastTimer: number | undefined;
@@ -65,6 +74,11 @@ function renderConnectedHud(name: string, appearance: CharacterAppearance) {
     minimap: hudMinimap,
     adminState: hudAdminState,
     onboarding: hudOnboarding,
+    shopOpen: hudShopOpen,
+    shopCatalog: hudShopCatalog,
+    activeStore: hudActiveStore,
+    economyBusy: hudEconomyBusy,
+    economyFeedback: hudEconomyFeedback,
     worldReady: hudWorldReady,
   });
 }
@@ -91,10 +105,155 @@ async function refreshHudSnapshots(name: string, appearance: CharacterAppearance
     }
     if (worldRes.ok) {
       hudWorld = (await worldRes.json()) as WorldClockSnapshot;
+      const town = game.scene.getScene(TownScene.KEY) as TownScene | undefined;
+      if (town && game.scene.isActive(TownScene.KEY) && hudWorld) {
+        const season = (hudWorld.season === "summer" || hudWorld.season === "autumn" || hudWorld.season === "winter"
+          ? hudWorld.season
+          : "spring") as Season;
+        const weather = hudWorld.weather?.[0]?.weather ?? "sunny";
+        town.setWorldAtmosphere(season, hudWorld.minuteOfDay ?? 10, weather);
+      }
     }
     renderConnectedHud(name, appearance);
   } catch {
     // Non-fatal: HUD will retry on next action
+  }
+}
+
+async function fetchShopCatalog(name: string, appearance: CharacterAppearance) {
+  try {
+    const res = await fetch("/api/market/shop", { credentials: "same-origin" });
+    if (!res.ok) return;
+    const body = (await res.json()) as ShopCatalogSnapshot & { ok?: boolean };
+    if (body.ok) {
+      hudShopCatalog = {
+        season: body.season,
+        winterSellMultiplier: body.winterSellMultiplier,
+        seeds: body.seeds,
+        marketMultipliers: body.marketMultipliers,
+      };
+      renderConnectedHud(name, appearance);
+    }
+  } catch {
+    // Non-fatal
+  }
+}
+
+function economyErrorText(code?: string): string {
+  switch (code) {
+    case "ledger.insufficient_funds": return "เงินไม่พอสำหรับรายการนี้";
+    case "farm.backpack_full": return "กระเป๋าเต็มแล้ว เคลียร์ช่องก่อนนะ";
+    case "farm.wrong_season": return "เมล็ดพันธุ์นี้ไม่ตรงฤดูปัจจุบัน";
+    case "farm.no_item": return "ไม่พบไอเทมจำนวนนี้ในกระเป๋า";
+    case "inventory.wrong_store": return "ไอเทมนี้ไม่สามารถใช้หรือขายในช่องทางนี้ได้";
+    case "inventory.store_full": return "ที่เก็บเต็มแล้ว";
+    default: return "ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง";
+  }
+}
+
+async function handleEconomyAction(action: EconomyAction, name: string, appearance: CharacterAppearance) {
+  if (action.kind === "open-shop") {
+    hudActiveStore = null;
+    hudShopOpen = true;
+    hudEconomyFeedback = null;
+    renderConnectedHud(name, appearance);
+    await Promise.all([fetchShopCatalog(name, appearance), refreshHudSnapshots(name, appearance)]);
+    return;
+  }
+  if (action.kind === "close-shop") {
+    hudShopOpen = false;
+    hudEconomyFeedback = null;
+    renderConnectedHud(name, appearance);
+    return;
+  }
+  if (action.kind === "close-store") {
+    hudActiveStore = null;
+    hudEconomyFeedback = null;
+    renderConnectedHud(name, appearance);
+    return;
+  }
+  if (action.kind === "buy-seed") {
+    hudEconomyBusy = true;
+    hudEconomyFeedback = null;
+    renderConnectedHud(name, appearance);
+    try {
+      const res = await fetch("/api/market/buy-seed", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ itemId: action.itemId, qty: action.qty }),
+      });
+      const body = (await res.json()) as { ok?: boolean; code?: string; totalCost?: number };
+      if (!res.ok || !body.ok) {
+        hudEconomyFeedback = { tone: "err", text: economyErrorText(body.code) };
+      } else {
+        hudEconomyFeedback = { tone: "ok", text: `ซื้อเมล็ดพันธุ์ ×${action.qty} เรียบร้อย (-${body.totalCost ?? 0} G)` };
+        await refreshHudSnapshots(name, appearance);
+      }
+    } catch {
+      hudEconomyFeedback = { tone: "err", text: "เชื่อมต่อร้านค้าไม่ได้" };
+    } finally {
+      hudEconomyBusy = false;
+      renderConnectedHud(name, appearance);
+    }
+    return;
+  }
+  if (action.kind === "sell-crop") {
+    hudEconomyBusy = true;
+    hudEconomyFeedback = null;
+    renderConnectedHud(name, appearance);
+    try {
+      const res = await fetch("/api/market/sell-crop", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ slot: action.slot, itemId: action.itemId, qty: action.qty }),
+      });
+      const body = (await res.json()) as { ok?: boolean; code?: string; earned?: number };
+      if (!res.ok || !body.ok) {
+        hudEconomyFeedback = { tone: "err", text: economyErrorText(body.code) };
+      } else {
+        hudEconomyFeedback = { tone: "ok", text: `ขายผลผลิต ×${action.qty} ได้รับ +${body.earned ?? 0} G` };
+        await Promise.all([refreshHudSnapshots(name, appearance), fetchShopCatalog(name, appearance)]);
+      }
+    } catch {
+      hudEconomyFeedback = { tone: "err", text: "เชื่อมต่อร้านค้าไม่ได้" };
+    } finally {
+      hudEconomyBusy = false;
+      renderConnectedHud(name, appearance);
+    }
+    return;
+  }
+  if (action.kind === "deposit" && activeRoom) {
+    hudEconomyBusy = true;
+    hudEconomyFeedback = null;
+    renderConnectedHud(name, appearance);
+    try {
+      activeRoom.send("inventory.deposit", {
+        reqId: ++economyReqSeq,
+        data: { tileX: action.tileX, tileY: action.tileY, slot: action.slot, itemId: action.itemId, qty: action.qty },
+      });
+    } catch {
+      hudEconomyBusy = false;
+      hudEconomyFeedback = { tone: "err", text: "ส่งคำสั่งฝากของไม่สำเร็จ" };
+      renderConnectedHud(name, appearance);
+    }
+    return;
+  }
+  if (action.kind === "withdraw" && activeRoom) {
+    hudEconomyBusy = true;
+    hudEconomyFeedback = null;
+    renderConnectedHud(name, appearance);
+    try {
+      activeRoom.send("inventory.withdraw", {
+        reqId: ++economyReqSeq,
+        data: { tileX: action.tileX, tileY: action.tileY, id: action.id, qty: action.qty },
+      });
+    } catch {
+      hudEconomyBusy = false;
+      hudEconomyFeedback = { tone: "err", text: "ส่งคำสั่งถอนของไม่สำเร็จ" };
+      renderConnectedHud(name, appearance);
+    }
   }
 }
 
@@ -152,7 +311,13 @@ function renderScreen(state: LoginState) {
         if (action.kind === "zone") void town.adminInspectZone(action.zone);
         else if (action.kind === "zoom") town.setAdminZoom(action.zoom);
         else if (action.kind === "overlay") town.setAdminOverlay(action.show);
+        else if (action.kind === "atmosphere") town.setAtmospherePreview(action.season, action.minuteOfDay, action.weather);
+        else if (action.kind === "atmosphere-reset") town.clearAtmospherePreview();
         else if (action.kind === "exit") town.setAdminMode(false);
+      },
+      onEconomyAction: (action) => {
+        if (currentState.kind !== "connected") return;
+        void handleEconomyAction(action, currentState.name, currentState.appearance);
       },
       onOnboardingAction: (action) => {
         if (currentState.kind !== "connected" || !hudOnboarding) return;
@@ -460,8 +625,29 @@ function enterTownScene(
         renderConnectedHud(name, appearance);
       }
     },
+    onOpenStore: (target: { storeKind: StoreId; tileX: number; tileY: number }) => {
+      if (activeRoom === room && currentState.kind === "connected") {
+        hudShopOpen = false;
+        hudActiveStore = target;
+        hudEconomyFeedback = null;
+        renderConnectedHud(name, appearance);
+        void refreshHudSnapshots(name, appearance);
+      }
+    },
+    onOpenShop: () => {
+      if (activeRoom === room && currentState.kind === "connected") {
+        void handleEconomyAction({ kind: "open-shop" }, name, appearance);
+      }
+    },
     onAck: (ack: Ack) => {
       if (activeRoom !== room || currentState.kind !== "connected") return;
+      if (ack.name === "inventory.deposit" || ack.name === "inventory.withdraw") {
+        hudEconomyBusy = false;
+        hudEconomyFeedback = ack.ok
+          ? { tone: "ok", text: ack.name === "inventory.deposit" ? "ฝากของเรียบร้อยแล้ว" : "ถอนของกลับกระเป๋าแล้ว" }
+          : { tone: "err", text: economyErrorText(ack.code) };
+        renderConnectedHud(name, appearance);
+      }
       if (hudOnboarding) {
         const next = applyOnboardingAck(hudOnboarding, ack);
         if (next !== hudOnboarding) {

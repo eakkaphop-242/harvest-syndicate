@@ -21,6 +21,13 @@ import {
 import { LoginScene } from "./scenes/login-scene.js";
 import { TownScene, type AdminInspectorState } from "./scenes/town-scene.js";
 import type { MinimapSnapshot } from "./game/minimap-builder.js";
+import {
+  applyOnboardingAck,
+  applyOnboardingZone,
+  loadOnboardingState,
+  saveOnboardingState,
+  type OnboardingState,
+} from "./game/onboarding-model.js";
 import { LoginScreen, type LoginState } from "./ui/login-screen.js";
 import "./styles/theme.css";
 import "./styles/base.css";
@@ -38,6 +45,7 @@ let hudZone = "";
 let hudToast: TownHudToast | null = null;
 let hudMinimap: MinimapSnapshot | null = null;
 let hudAdminState: AdminInspectorState | null = null;
+let hudOnboarding: OnboardingState | null = null;
 let hudWorldReady = false;
 let worldReadyFallbackTimer: number | undefined;
 let toastTimer: number | undefined;
@@ -56,6 +64,7 @@ function renderConnectedHud(name: string, appearance: CharacterAppearance) {
     toast: hudToast,
     minimap: hudMinimap,
     adminState: hudAdminState,
+    onboarding: hudOnboarding,
     worldReady: hudWorldReady,
   });
 }
@@ -144,6 +153,20 @@ function renderScreen(state: LoginState) {
         else if (action.kind === "zoom") town.setAdminZoom(action.zoom);
         else if (action.kind === "overlay") town.setAdminOverlay(action.show);
         else if (action.kind === "exit") town.setAdminMode(false);
+      },
+      onOnboardingAction: (action) => {
+        if (currentState.kind !== "connected" || !hudOnboarding) return;
+        if (action.kind === "complete-intro") {
+          hudOnboarding = { ...hudOnboarding, introDone: true };
+        } else if (action.kind === "toggle-collapse") {
+          hudOnboarding = { ...hudOnboarding, checklistCollapsed: !hudOnboarding.checklistCollapsed };
+        } else if (action.kind === "dismiss-checklist") {
+          hudOnboarding = { ...hudOnboarding, checklistDismissed: true };
+        } else if (action.kind === "replay-intro") {
+          hudOnboarding = { ...hudOnboarding, introDone: false, checklistDismissed: false, checklistCollapsed: false };
+        }
+        saveOnboardingState(currentState.name, hudOnboarding);
+        renderConnectedHud(currentState.name, currentState.appearance);
       },
       onLogout: () => void beginLogout(),
     }),
@@ -285,6 +308,7 @@ async function connectToTown(name: string, appearance: CharacterAppearance) {
     });
     hudZone = "";
     hudToast = null;
+    hudOnboarding = loadOnboardingState(name);
     hudWorldReady = false;
     if (worldReadyFallbackTimer !== undefined) window.clearTimeout(worldReadyFallbackTimer);
     worldReadyFallbackTimer = window.setTimeout(() => {
@@ -303,6 +327,7 @@ async function connectToTown(name: string, appearance: CharacterAppearance) {
       world: hudWorld,
       selectedSlot: selectedHotbarSlot,
       toast: null,
+      onboarding: hudOnboarding,
       worldReady: false,
     });
     void refreshHudSnapshots(name, appearance);
@@ -390,7 +415,15 @@ function enterTownScene(
     },
     onZoneChange: (zone: string) => {
       if (activeRoom === room && currentState.kind === "connected") {
+        const prevZone = hudZone;
         hudZone = zone;
+        if (hudOnboarding) {
+          const next = applyOnboardingZone(hudOnboarding, zone, prevZone);
+          if (next !== hudOnboarding) {
+            hudOnboarding = next;
+            saveOnboardingState(name, next);
+          }
+        }
         renderConnectedHud(name, appearance);
       }
     },
@@ -429,6 +462,14 @@ function enterTownScene(
     },
     onAck: (ack: Ack) => {
       if (activeRoom !== room || currentState.kind !== "connected") return;
+      if (hudOnboarding) {
+        const next = applyOnboardingAck(hudOnboarding, ack);
+        if (next !== hudOnboarding) {
+          hudOnboarding = next;
+          saveOnboardingState(name, next);
+          renderConnectedHud(name, appearance);
+        }
+      }
       const toast = formatAckToast(ack);
       if (toast) showHudToast(toast, name, appearance);
       if (ack.ok && ack.name !== "movement.move") {

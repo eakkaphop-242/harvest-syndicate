@@ -43,6 +43,7 @@
 | — | [`proposals/README.md`](proposals/README.md) | สารบัญข้อเสนอ + สถานะ (🟡 รอเคาะ / ✅ เคาะแล้ว / ❌ ไม่เอา) |
 | — | [`proposals/issue-121-pending-numbers.md`](proposals/issue-121-pending-numbers.md) | ข้อเสนอ 3 ค่าที่ยังไม่เคาะของ #121 ข้อ ก (K ตลาด NPC · โอกาส 2★/5★ · `μ_stale`) พร้อมอ้างอิง ≥3 เกม + ป้ายความน่าเชื่อถือ |
 | — | [`proposals/interior-room-matrix.md`](proposals/interior-room-matrix.md) | Room matrix และพร็อพเฉพาะบ้าน/ร้าน พร้อม reference board สำหรับ #210 ก่อนทำแผนที่ `.tmj` ใน #141 |
+| — | [`proposals/i1-fish-base-price-proposal.md`](proposals/i1-fish-base-price-proposal.md) | ราคาฐานปลา 16 ชนิดสำหรับ I1/C1 (✅ เจ้าของงานอนุมัติตัวเลือก A แล้ว 2026-12-16) |
 | — | [`assets/interior-room-reference-board.svg`](assets/interior-room-reference-board.svg) | Thumbnail board ของบ้านผู้เล่น บ้าน NPC และร้าน/อาคารใน MVP (schematic; ไม่ใช่ tilemap) |
 | **งานภาพ (ทีม UX ดูแล)** | | |
 | 05 | [`05-art-controls-ui-spec.md`](05-art-controls-ui-spec.md) | สเปกภาพ การควบคุม UI |

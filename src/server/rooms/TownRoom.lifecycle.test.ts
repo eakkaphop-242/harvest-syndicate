@@ -4,7 +4,7 @@ import { BoatState } from "../../shared/state.js";
 import { parseTiledMap } from "../../shared/tilemap.js";
 import { createMovement } from "../modules/movement/service.js";
 
-const mocks = vi.hoisted(() => ({ movement: undefined as unknown, forget: vi.fn() }));
+const mocks = vi.hoisted(() => ({ movement: undefined as unknown, forget: vi.fn(), fishingCancel: vi.fn() }));
 
 vi.mock("../modules/movement/index.js", () => ({ getMovement: () => mocks.movement }));
 vi.mock("../core/config.js", () => ({
@@ -15,6 +15,10 @@ vi.mock("../core/dispatch.js", () => ({
   playerKey: () => "test-player",
 }));
 vi.mock("../core/registry.js", () => ({ allMessages: () => [] }));
+vi.mock("../modules/fishing/index.js", () => ({
+  getFishing: () => ({ cancel: mocks.fishingCancel }),
+  setFishingNotifier: vi.fn(),
+}));
 
 import { TownRoom } from "./TownRoom.js";
 
@@ -58,7 +62,10 @@ function createRoomFixture() {
 }
 
 describe("TownRoom boat connection lifecycle", () => {
-  beforeEach(() => mocks.forget.mockClear());
+  beforeEach(() => {
+    mocks.forget.mockClear();
+    mocks.fishingCancel.mockClear();
+  });
 
   it("stops a dropped player and resumes the same boat state within reconnect grace", async () => {
     const { room, client, movement, reconnect, startReconnect } = createRoomFixture();
@@ -70,6 +77,7 @@ describe("TownRoom boat connection lifecycle", () => {
 
     room.onDrop(client);
     expect(player.away).toBe(true);
+    expect(mocks.fishingCancel).toHaveBeenCalledWith({ sessionId: client.sessionId });
     expect(room.state.boats.has(client.sessionId)).toBe(true);
     room.onReconnect(client);
     expect(player.away).toBe(false);
@@ -100,5 +108,6 @@ describe("TownRoom boat connection lifecycle", () => {
     expect(room.state.boats.has(client.sessionId)).toBe(false);
     expect(movement.locate(client.sessionId)).toBeNull();
     expect(mocks.forget).toHaveBeenCalledOnce();
+    expect(mocks.fishingCancel).toHaveBeenCalledTimes(2);
   });
 });

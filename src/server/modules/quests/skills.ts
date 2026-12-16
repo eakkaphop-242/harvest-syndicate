@@ -10,7 +10,7 @@ import {
   type SkillSummaryView,
 } from "../../../shared/skills.js";
 import { playerSkills } from "../../db/schema/index.js";
-import type { Database } from "../../db/types.js";
+import type { Database, Tx } from "../../db/types.js";
 
 /** Cache ความคืบหน้าทักษะปลูก (0..1) ในหน่วยความจำ เพื่อให้ rollHarvest (sync) อ่านได้ทันที */
 const farmingProgressCache = new Map<number, number>();
@@ -54,7 +54,7 @@ export async function addFarmingXp(
 }
 
 export async function addSkillXp(
-  db: Database,
+  db: Database | Tx,
   playerId: number,
   skill: SkillId,
   gain: number,

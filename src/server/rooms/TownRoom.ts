@@ -20,7 +20,7 @@ import { getTheft, setCrimeRoom } from "../modules/crime/index.js";
 import { getGround, setGroundListener } from "../modules/inventory/index.js";
 import type { GroundRow } from "../modules/inventory/ground.js";
 import { findTarget } from "../modules/crime/service.js";
-import { setFishingNotifier } from "../modules/fishing/index.js";
+import { getFishing, setFishingNotifier } from "../modules/fishing/index.js";
 import { setChatRoom } from "../modules/chat/index.js";
 
 // คิวและ limiter ใช้ร่วมทุกห้อง — ผู้เล่นคนเดียวมีคิวเดียวแม้เปิดหลายห้อง/แท็บ
@@ -97,7 +97,11 @@ export class TownRoom extends Room<{ state: TownState }> {
     refreshPlots();
     // ส่งถึงผู้เล่นตาม playerId (ไม่ออนไลน์ = ไม่ส่ง · เจ้าของออฟไลน์ดูใน Absence Summary)
     const send = (playerId: number, type: string, payload: unknown) => this.byPlayer.get(playerId)?.send(type, payload);
-    setFishingNotifier({ catch: (id, p) => send(id, ServerMessages.fishingCatch, p) });
+    setFishingNotifier({
+      progress: (id, p) => send(id, ServerMessages.fishingProgress, p),
+      catch: (id, p) => send(id, ServerMessages.fishingCatch, p),
+      escaped: (id, p) => send(id, ServerMessages.fishingEscaped, p),
+    });
     setChatRoom({
       broadcast: (msg) => this.broadcast(ServerMessages.chatMessage, msg),
       playerName: (sessionId) => this.state.players.get(sessionId)?.name ?? "",
@@ -191,6 +195,7 @@ export class TownRoom extends Room<{ state: TownState }> {
     // ร่ายขโมย: ครบเวลา/ห่างเป้า → จบหรือยกเลิกผ่านคิวคำสั่งของโจร (ไม่ชนคำสั่งอื่นของโจรเอง)
     this.setSimulationInterval((dt) => {
       movement.tick(this.state.players.entries(), dt, Date.now(), { mult: SPRINT_MULT, trySprint });
+      void getFishing().tick(runtime().db, Date.now()).catch((e) => log.error("Fishing minigame tick failed", { err: e }));
       for (const [id, p] of this.state.players.entries()) {
         p.atDock = movement.atDock(id);
         p.fishingZone = movement.fishingZone(id) ?? "";
@@ -244,6 +249,7 @@ export class TownRoom extends Room<{ state: TownState }> {
   /** หลุดเน็ต: ตัวละครค้างในโลก (หยุดเดิน) รอกลับมาภายใน RECONNECT_SECONDS */
   onDrop(client: Client) {
     getMovement().stop(client.sessionId);
+    getFishing().cancel({ sessionId: client.sessionId });
     const p = this.state.players.get(client.sessionId);
     if (p) p.away = true;
     const playerId = this.ctx(client).playerId!;
@@ -267,6 +273,7 @@ export class TownRoom extends Room<{ state: TownState }> {
     if (playerId != null && this.byPlayer.get(playerId)?.sessionId === client.sessionId) this.byPlayer.delete(playerId);
     this.kicked.delete(client.sessionId);
     const movement = getMovement();
+    getFishing().cancel({ sessionId: client.sessionId });
     movement.returnToDock(client.sessionId);
     movement.remove(client.sessionId);
     this.state.boats.delete(client.sessionId);

@@ -4,7 +4,18 @@ import { render, h } from "preact";
 import type { StoreId } from "../shared/inventory.js";
 import type { Season } from "../shared/items.js";
 import type { FarmingSkillView, SkillSummaryView } from "../shared/skills.js";
-import { AccountCode, type Ack, type CharacterAppearance, type CharacterCreateInput, type ChatMessage, type FishingCatch } from "../shared/protocol.js";
+import {
+  AccountCode,
+  FishingCatch as FishingCatchSchema,
+  FishingEscaped as FishingEscapedSchema,
+  FishingProgress as FishingProgressSchema,
+  type Ack,
+  type CharacterAppearance,
+  type CharacterCreateInput,
+  type ChatMessage,
+  type FishingCatch,
+  type FishingProgress,
+} from "../shared/protocol.js";
 import type { OnlinePlayerView } from "./ui/town-chat.js";
 import {
   formatAckToast,
@@ -808,18 +819,36 @@ function setupWorldHud(room: Awaited<ReturnType<typeof client.joinOrCreate>>) {
   let atDock = false;
   let fishingZone = "";
   let fishingOpen = false;
+  let fishingProgress: FishingProgress | null = null;
   let fishingCatchResult: FishingCatch | null = null;
   let fishingError: string | null = null;
 
-  const openFishing = () => {
+  const sendEnvelope = (name: string, data: unknown = {}) => {
+    room.send(name, { reqId: reqId++, data });
+  };
+
+  const startFishingRound = () => {
     if (!fishingZone) return;
     if (fishingZone !== "nearshore" && !boating) {
       setNotice("โซนนี้ต้องใช้เรือพาย");
       return;
     }
+    fishingProgress = null;
     fishingCatchResult = null;
     fishingError = null;
     fishingOpen = true;
+    renderHud();
+    sendEnvelope("fishing.cast");
+  };
+
+  const closeFishing = () => {
+    if (fishingProgress != null) {
+      sendEnvelope("fishing.cancel");
+    }
+    fishingOpen = false;
+    fishingProgress = null;
+    fishingCatchResult = null;
+    fishingError = null;
     renderHud();
   };
 
@@ -833,35 +862,23 @@ function setupWorldHud(room: Awaited<ReturnType<typeof client.joinOrCreate>>) {
           atDock,
           fishingZone,
           notice: hudNotice,
-          onStartFishing: openFishing,
+          onStartFishing: startFishingRound,
         }),
         fishingOpen
           ? h(FishingMinigame, {
               zone: fishingZone || "nearshore",
+              serverState: fishingProgress,
               catchResult: fishingCatchResult,
               errorText: fishingError,
-              onCastSuccess: () => {
-                sendEnvelope("fishing.cast");
-              },
-              onRetry: () => {
-                fishingCatchResult = null;
-                fishingError = null;
-                renderHud();
-              },
-              onClose: () => {
-                fishingOpen = false;
-                fishingCatchResult = null;
-                fishingError = null;
-                renderHud();
-              },
+              onHook: () => sendEnvelope("fishing.hook"),
+              onControl: (control) => sendEnvelope("fishing.control", control),
+              onRetry: startFishingRound,
+              onClose: closeFishing,
             })
           : null,
       ),
       root,
     );
-  const sendEnvelope = (name: string, data: unknown = {}) => {
-    room.send(name, { reqId: reqId++, data });
-  };
   const syncOwnPlayer = () => {
     const state = room.state as unknown as {
       players?: {
@@ -910,11 +927,12 @@ function setupWorldHud(room: Awaited<ReturnType<typeof client.joinOrCreate>>) {
     if (event.repeat) return;
     const tag = document.activeElement?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA") return;
+    if (fishingOpen) return;
     if ((event.key === "f" || event.key === "F") && (boating || atDock)) {
       sendEnvelope(boating ? "boat.exit" : "boat.enter");
-    } else if (event.key === " " && !fishingOpen && fishingZone && (fishingZone === "nearshore" || boating)) {
+    } else if (event.key === " " && fishingZone && (fishingZone === "nearshore" || boating)) {
       event.preventDefault();
-      openFishing();
+      startFishingRound();
     }
   };
 
@@ -930,18 +948,56 @@ function setupWorldHud(room: Awaited<ReturnType<typeof client.joinOrCreate>>) {
       }
     }
   });
+  room.onMessage("fishing.progress", (payload: unknown) => {
+    const parsed = FishingProgressSchema.safeParse(payload);
+    if (!parsed.success) {
+      console.error("Invalid fishing progress payload.", parsed.error);
+      return;
+    }
+    fishingProgress = parsed.data;
+    fishingCatchResult = null;
+    fishingError = null;
+    fishingOpen = true;
+    renderHud();
+  });
   room.onMessage("fishing.catch", (p: unknown) => {
-    if (typeof p === "object" && p && "name" in p && "itemId" in p) {
-      const c = p as FishingCatch;
-      if (fishingOpen) {
-        fishingCatchResult = c;
-        renderHud();
-      } else {
-        setNotice(`จับได้: ${c.name} (${c.rarity})`);
-      }
-      if (currentState.kind === "connected") {
-        void refreshHudSnapshots(currentState.name, currentState.appearance);
-      }
+    const parsed = FishingCatchSchema.safeParse(p);
+    if (!parsed.success) {
+      console.error("Invalid fishing catch payload.", parsed.error);
+      return;
+    }
+    fishingProgress = null;
+    fishingError = null;
+    if (fishingOpen) {
+      fishingCatchResult = parsed.data;
+      renderHud();
+    } else {
+      setNotice(`จับได้: ${parsed.data.name} (${parsed.data.rarity}) · ${parsed.data.star}★`);
+    }
+    if (currentState.kind === "connected") {
+      void refreshHudSnapshots(currentState.name, currentState.appearance);
+    }
+  });
+  room.onMessage("fishing.escaped", (payload: unknown) => {
+    const parsed = FishingEscapedSchema.safeParse(payload);
+    if (!parsed.success) {
+      console.error("Invalid fishing escape payload.", parsed.error);
+      return;
+    }
+    fishingProgress = null;
+    const reason = parsed.data.reason;
+    const message = reason === "missed_hook" ? "เกี่ยวไม่ทัน ปลาหนีไปแล้ว" :
+      reason === "too_slack" ? "สายหย่อนเกินไป ปลาหนีไปแล้ว" :
+      reason === "line_broke" ? "สายขาด ปลาหนีไปแล้ว" :
+      reason === "backpack_full" ? "กระเป๋าเต็ม รับปลาไม่ได้" :
+      reason === "cancelled" ? "ยกเลิกรอบตกปลา" :
+      reason === "left_zone" ? "ออกจากจุดตกปลา รอบถูกยกเลิก" :
+      "ตกปลาไม่สำเร็จ";
+    if (fishingOpen && reason !== "cancelled") {
+      fishingError = message;
+      renderHud();
+    } else {
+      setNotice(message);
     }
   });
   room.onMessage("ack", (ack: unknown) => {
@@ -951,8 +1007,14 @@ function setupWorldHud(room: Awaited<ReturnType<typeof client.joinOrCreate>>) {
       const msg = code === "fishing.boat_required" ? "โซนนี้ต้องใช้เรือพาย" :
         code === "fishing.not_in_zone" ? "อยู่ที่จุดตกปลาที่กำหนดก่อน" :
         code === "fishing.cooldown" ? "รอสักครู่ก่อนเหวี่ยงเบ็ดอีกครั้ง" :
+        code === "fishing.no_pool" ? "ฤดูนี้จุดนี้ไม่มีปลาให้ตก" :
+        code === "fishing.active" ? "กำลังตกปลาอยู่แล้ว" :
+        code === "fishing.not_active" ? "รอบตกปลาจบไปแล้ว" :
+        code === "fishing.not_biting" ? "ปลายังไม่กินเบ็ด" :
+        code === "fishing.not_fighting" ? "ยังไม่ได้สู้กับปลา" :
         code === "boat.not_at_dock" ? "ขึ้น/ลงเรือได้เฉพาะที่ท่า" : code;
       if (fishingOpen && code.startsWith("fishing.")) {
+        fishingProgress = null;
         fishingError = msg;
         renderHud();
       } else {

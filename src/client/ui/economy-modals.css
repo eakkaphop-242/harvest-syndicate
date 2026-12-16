@@ -1,0 +1,368 @@
+/* Shared Stardew-inspired wooden parchment modals for Storage & Mint Seed Shop */
+.econ-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgb(22 14 8 / 54%);
+  pointer-events: auto;
+}
+
+.econ-modal {
+  position: relative;
+  width: min(100%, 760px);
+  max-height: min(86vh, 640px);
+  display: flex;
+  flex-direction: column;
+  padding: 14px 18px 16px;
+  border: 20px solid transparent;
+  border-image-source: url("/game/sprites/ui/creator/panel-frame.png");
+  border-image-slice: 14 fill;
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
+  color: #3a2310;
+  font-family: "Itim", "Noto Sans Thai", system-ui, sans-serif;
+  box-shadow: 0 18px 40px rgb(15 8 2 / 55%);
+  overflow: hidden;
+}
+
+.econ-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid #d5b482;
+}
+
+.econ-modal-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.econ-modal-title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.2;
+  color: #4a2a10;
+}
+
+.econ-modal-subtitle {
+  margin: 0;
+  font-size: 13px;
+  color: #7c5630;
+}
+
+.econ-modal-header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.econ-gold-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: #f5e2ba;
+  border: 2px solid #b58648;
+  font-size: 15px;
+  font-weight: 700;
+  color: #4a2a10;
+}
+
+.econ-gold-icon {
+  width: 18px;
+  height: 18px;
+  image-rendering: pixelated;
+}
+
+.econ-close-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 2px solid #8a5628;
+  background: #f4d6a8;
+  color: #4a2a10;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.econ-close-btn:hover {
+  background: #ffe5bd;
+}
+
+.econ-tabs {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.econ-tab {
+  flex: 1;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 2px solid #b58648;
+  background: #eed3a5;
+  color: #5c3718;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+
+.econ-tab:hover {
+  background: #f6e0b8;
+}
+
+.econ-tab.is-active {
+  background: #4f7e34;
+  border-color: #2f521c;
+  color: #fffbe8;
+}
+
+.econ-status-banner {
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.econ-status-banner.is-ok {
+  background: #dff2ce;
+  border: 1px solid #7ab253;
+  color: #264815;
+}
+
+.econ-status-banner.is-err {
+  background: #fbe0da;
+  border: 1px solid #d4705e;
+  color: #6d1f14;
+}
+
+.econ-body {
+  margin-top: 10px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.econ-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+@media (max-width: 680px) {
+  .econ-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+.econ-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  background: rgb(255 246 226 / 75%);
+  border: 2px solid #cca46a;
+}
+
+.econ-col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #4a2a10;
+}
+
+.econ-cap-badge {
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e9cfa0;
+  color: #5c3718;
+}
+
+.econ-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.econ-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fff9ec;
+  border: 1.5px solid #d5b482;
+}
+
+.econ-row.is-disabled {
+  opacity: 0.52;
+}
+
+.econ-row-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.econ-row-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #3a2310;
+}
+
+.econ-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  color: #7c5630;
+}
+
+.econ-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  background: #efe0bd;
+  color: #5c3718;
+}
+
+.econ-tag.is-star {
+  background: #ffefc2;
+  color: #9e6500;
+}
+
+.econ-tag.is-fresh {
+  background: #dff2ce;
+  color: #2b5c14;
+}
+
+.econ-tag.is-warn {
+  background: #fde8c3;
+  color: #8f4e00;
+}
+
+.econ-tag.is-rotten {
+  background: #f5d1cc;
+  color: #842015;
+}
+
+.econ-tag.is-market {
+  background: #ddeeff;
+  color: #1f4f82;
+}
+
+.econ-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.econ-btn {
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 2px solid #8a5628;
+  background: #f2d5a4;
+  color: #3a2310;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.econ-btn:hover:not(:disabled) {
+  background: #ffe3b3;
+}
+
+.econ-btn.is-primary {
+  background: #4f7e34;
+  border-color: #2f521c;
+  color: #fffbe8;
+}
+
+.econ-btn.is-primary:hover:not(:disabled) {
+  background: #5e9440;
+}
+
+.econ-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.econ-empty {
+  padding: 18px 12px;
+  text-align: center;
+  font-size: 14px;
+  color: #8a643d;
+}
+
+.econ-seed-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .econ-seed-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.econ-seed-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fff9ec;
+  border: 2px solid #cca46a;
+}
+
+.econ-seed-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.econ-seed-price {
+  font-size: 15px;
+  font-weight: 700;
+  color: #8a4b00;
+  white-space: nowrap;
+}
+
+.econ-seed-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}

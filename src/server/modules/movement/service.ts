@@ -7,7 +7,12 @@ import { lotFront, placeBuilding, type BuildingKind } from "../../../shared/town
  * client ส่งแค่ทิศ → เก็บเป็นเจตนา → ทุก tick (20 Hz) server ขยับ/ชน/เข้าประตูเอง
  * ไม่ผูก Colyseus (รับ PlayerState ที่เป็นแค่ object มี x,y,zone) — ทดสอบได้
  */
-type Mover = Pick<PlayerState, "zone" | "x" | "y" | "facing" | "moving" | "away"> & { level?: Level; boating?: boolean; boatFacing?: BoatFacing };
+type Mover = Pick<PlayerState, "zone" | "x" | "y" | "facing" | "moving" | "away"> & {
+  level?: Level;
+  sprinting?: boolean;
+  boating?: boolean;
+  boatFacing?: BoatFacing;
+};
 
 export function createMovement(maps: Map<string, GameMap>, params: MoveParams, start: { zone: string; spawn: string }) {
   const startMap = maps.get(start.zone);
@@ -169,18 +174,31 @@ export function createMovement(maps: Map<string, GameMap>, params: MoveParams, s
     setIntent(id: string, i: MoveIntent) { intents.set(id, i); },
     stop(id: string) { intents.delete(id); },
     /** 1 tick: ขยับทุกคนตามเจตนา · ชนกำแพง/ขอบแมป · เหยียบประตู = ย้ายแมป */
-    tick(players: Iterable<[string, Mover]>, dtMs: number, now = Date.now()) {
+    tick(
+      players: Iterable<[string, Mover]>,
+      dtMs: number,
+      now = Date.now(),
+      sprint?: { mult: number; trySprint: (sessionId: string, dtMs: number) => boolean },
+    ) {
       for (const [id, p] of players) {
         const i = p.away ? STOP : intents.get(id) ?? STOP;
         p.moving = !!(i.dx || i.dy);
-        if (!p.moving) continue;
+        if (!p.moving) {
+          p.sprinting = false;
+          continue;
+        }
         p.facing = i.dx ? (i.dx > 0 ? "right" : "left") : i.dy > 0 ? "down" : "up";
         if (p.boating) p.boatFacing = boatFacingOf(i);
         const map = maps.get(p.zone);
         if (!map) continue;
         const sl = slows.get(id);
         if (sl && now >= sl.until) slows.delete(id);
-        const pp = sl && now < sl.until ? { ...params, speedTilesPerSec: params.speedTilesPerSec * sl.mult } : params;
+        const slowed = Boolean(sl && now < sl.until);
+        const isSprinting = Boolean(!p.boating && i.sprint && !slowed && sprint?.trySprint(id, dtMs));
+        p.sprinting = isSprinting;
+        let mult = slowed && sl ? sl.mult : 1;
+        if (isSprinting && sprint) mult *= sprint.mult;
+        const pp = mult !== 1 ? { ...params, speedTilesPerSec: params.speedTilesPerSec * mult } : params;
         const next = p.boating ? boatStep(map, p, i, dtMs, pp) : step(map, p, i, dtMs, pp);
         p.x = next.x; p.y = next.y; p.level = next.level ?? 0;
         if (p.boating) {

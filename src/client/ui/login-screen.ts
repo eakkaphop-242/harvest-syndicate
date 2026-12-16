@@ -1,7 +1,14 @@
 import { h, type ComponentChildren } from "preact";
+import type { StoreId } from "../../shared/inventory.js";
 import type { CharacterAppearance, CharacterCreateInput } from "../../shared/protocol.js";
 import { CharacterCreator } from "./character-creator.js";
 import { CharacterBaseWipPreview } from "./character-base-wip-preview.js";
+import { TownHud, type AdminAction, type EconomyAction, type OnboardingAction, type TownHudToast } from "./town-hud.js";
+import type { CharacterHudSnapshot, WorldClockSnapshot } from "../game/game-hud-model.js";
+import type { ShopCatalogSnapshot } from "../game/economy-model.js";
+import type { MinimapSnapshot } from "../game/minimap-builder.js";
+import type { OnboardingState } from "../game/onboarding-model.js";
+import type { AdminInspectorState } from "../scenes/town-scene.js";
 import "./login-screen.css";
 
 export type LoginState =
@@ -10,7 +17,25 @@ export type LoginState =
   | { kind: "session-error"; error: string; notice?: string }
   | { kind: "needs-character"; error?: string; notice?: string; submitting?: boolean }
   | { kind: "connecting"; name: string; appearance: CharacterAppearance }
-  | { kind: "connected"; name: string; appearance: CharacterAppearance }
+  | {
+      kind: "connected";
+      name: string;
+      appearance: CharacterAppearance;
+      zone?: string;
+      character?: CharacterHudSnapshot | null;
+      world?: WorldClockSnapshot | null;
+      selectedSlot?: number;
+      toast?: TownHudToast | null;
+      minimap?: MinimapSnapshot | null;
+      adminState?: AdminInspectorState | null;
+      onboarding?: OnboardingState | null;
+      shopOpen?: boolean;
+      shopCatalog?: ShopCatalogSnapshot | null;
+      activeStore?: { storeKind: StoreId; tileX: number; tileY: number } | null;
+      economyBusy?: boolean;
+      economyFeedback?: { tone: "ok" | "err"; text: string } | null;
+      worldReady?: boolean;
+    }
   | {
       kind: "connection-error";
       name: string;
@@ -28,20 +53,24 @@ type LoginScreenProps = {
   onCreateCharacter: (input: CharacterCreateInput) => void;
   onRetrySession: () => void;
   onRetryConnection: (name: string, appearance: CharacterAppearance) => void;
+  onSelectHotbarSlot?: (slot: number) => void;
+  onAdminAction?: (action: AdminAction) => void;
+  onOnboardingAction?: (action: OnboardingAction) => void;
+  onEconomyAction?: (action: EconomyAction) => void;
   onLogout: () => void;
 };
 
-function CharacterArrival({ name }: { name: string }) {
+function CharacterArrival({ name, appearance }: { name: string; appearance: CharacterAppearance }) {
   return h(
     "div",
     { className: "character-arrival", "aria-label": `ตัวละคร ${name}` },
-    h(CharacterBaseWipPreview, { direction: 0 }),
+    h(CharacterBaseWipPreview, { direction: 0, appearance }),
     h(
       "div",
       { className: "character-arrival__details" },
       h("p", { className: "character-arrival__eyebrow" }, "ตัวละครของคุณ"),
       h("p", { className: "character-arrival__name" }, name),
-      h("p", { className: "character-arrival__note" }, "รูปลักษณ์ถูกบันทึกแล้ว · sprite จริงยังอยู่ระหว่างทำ art"),
+      h("p", { className: "character-arrival__note" }, "รูปลักษณ์ถูกบันทึกแล้ว · พร้อมเข้าสู่หมู่บ้าน"),
     ),
   );
 }
@@ -54,6 +83,10 @@ export function LoginScreen({
   onCreateCharacter,
   onRetrySession,
   onRetryConnection,
+  onSelectHotbarSlot,
+  onAdminAction,
+  onOnboardingAction,
+  onEconomyAction,
   onLogout,
 }: LoginScreenProps) {
   const error = "error" in state ? state.error : undefined;
@@ -73,6 +106,24 @@ export function LoginScreen({
       },
       "ออกจากระบบ",
     );
+
+  if (state.kind === "checking") {
+    return h(
+      "div",
+      { className: "town-loading-curtain", role: "status", "aria-live": "polite" },
+      h(
+        "div",
+        { className: "town-loading-card" },
+        h("span", { className: "wood-plaque town-loading-card__plaque" }, "Harvest Syndicate"),
+        h(
+          "p",
+          { className: "town-loading-card__text" },
+          h("span", { className: "login-spinner", "aria-hidden": true }),
+          ` ${state.label ?? "กำลังตรวจสอบบัญชี..."}`,
+        ),
+      ),
+    );
+  }
 
   let title = "กลับสู่หมู่บ้าน";
   let intro = "เข้าสู่ระบบเพื่อกลับไปยังบ้านและเรื่องราวของคุณ";
@@ -101,7 +152,7 @@ export function LoginScreen({
         )
       : null,
   ];
-  let statusText = state.kind === "checking" ? (state.label ?? "กำลังตรวจสอบบัญชี...") : "";
+  let statusText = "";
 
   if (state.kind === "session-error") {
     title = "ประตูหมู่บ้านติดขัด";
@@ -122,12 +173,30 @@ export function LoginScreen({
     title = "กำลังเข้าสู่เมือง";
     intro = "กำลังพาตัวละครของคุณเข้าสู่หมู่บ้าน";
     statusText = "กำลังเชื่อมต่อเซิร์ฟเวอร์...";
-    content = h(CharacterArrival, { name: state.name });
+    content = h(CharacterArrival, { name: state.name, appearance: state.appearance });
   } else if (state.kind === "connected") {
-    title = "ยินดีต้อนรับสู่หมู่บ้าน";
-    intro = `ยินดีต้อนรับ ${state.name} กลับบ้าน`;
-    statusText = "เชื่อมต่อหมู่บ้านแล้ว";
-    content = [h(CharacterArrival, { name: state.name }), logoutButton()];
+    return h(TownHud, {
+      name: state.name,
+      zone: state.zone ?? "",
+      character: state.character ?? null,
+      world: state.world ?? null,
+      selectedSlot: state.selectedSlot ?? 0,
+      toast: state.toast ?? null,
+      minimap: state.minimap ?? null,
+      adminState: state.adminState ?? null,
+      onboarding: state.onboarding ?? null,
+      onOnboardingAction,
+      shopOpen: state.shopOpen ?? false,
+      shopCatalog: state.shopCatalog ?? null,
+      activeStore: state.activeStore ?? null,
+      economyBusy: state.economyBusy ?? false,
+      economyFeedback: state.economyFeedback ?? null,
+      onEconomyAction,
+      onAdminAction,
+      worldReady: state.worldReady ?? true,
+      onSelectSlot: (slot) => onSelectHotbarSlot?.(slot),
+      onLogout,
+    });
   } else if (state.kind === "connection-error") {
     title = state.replaced ? "มีการเข้าสู่ระบบจากที่อื่น" : "ยังเข้าเมืองไม่ได้";
     intro = state.replaced
@@ -135,7 +204,7 @@ export function LoginScreen({
       : "ตัวละครยังอยู่ครบ ลองเชื่อมต่อเข้าเมืองอีกครั้งหรือออกจากระบบได้";
     statusText = state.error;
     content = [
-      h(CharacterArrival, { name: state.name }),
+      h(CharacterArrival, { name: state.name, appearance: state.appearance }),
       state.allowRetry !== false
         ? h(
             "button",
@@ -166,10 +235,10 @@ export function LoginScreen({
           role: statusIsError ? "alert" : "status",
           "aria-live": "polite",
         },
-        state.kind === "checking" || state.kind === "connecting"
+        state.kind === "connecting"
           ? h("span", { className: "login-spinner", "aria-hidden": true })
           : null,
-        state.kind === "checking" || state.kind === "connecting" ? " " : null,
+        state.kind === "connecting" ? " " : null,
         statusText,
       )
     : null;

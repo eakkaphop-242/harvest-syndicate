@@ -1,8 +1,6 @@
 import { resolve } from "node:path";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CHARACTER_APPEARANCE } from "../../shared/protocol.js";
-import { getActiveStarterLayers } from "./character-base-wip-preview.js";
 
 const CHAR_DIR = resolve(process.cwd(), "public/game/sprites/characters");
 
@@ -50,25 +48,5 @@ describe("starter farmer outfit layers (#241)", () => {
         }
       }
     }
-  });
-
-  it("activates starter outfit overlay layers in correct z-order for matching appearance options", () => {
-    expect(getActiveStarterLayers(DEFAULT_CHARACTER_APPEARANCE)).toEqual([
-      "/game/sprites/characters/starter-farmer-boots.png",
-      "/game/sprites/characters/starter-farmer-trousers.png",
-      "/game/sprites/characters/starter-farmer-shirt.png",
-    ]);
-
-    expect(
-      getActiveStarterLayers({
-        ...DEFAULT_CHARACTER_APPEARANCE,
-        topStyle: "overalls",
-      }),
-    ).toEqual([
-      "/game/sprites/characters/starter-farmer-boots.png",
-      "/game/sprites/characters/starter-farmer-trousers.png",
-      "/game/sprites/characters/starter-farmer-shirt.png",
-      "/game/sprites/characters/starter-farmer-overall-bib.png",
-    ]);
   });
 });

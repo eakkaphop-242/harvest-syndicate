@@ -1,4 +1,12 @@
 @font-face {
+  font-family: Itim;
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/Itim-Regular.ttf") format("truetype");
+}
+
+@font-face {
   font-family: Sarabun;
   font-style: normal;
   font-weight: 400;
@@ -24,7 +32,7 @@
 
 :root {
   color-scheme: light;
-  --font-ui: "Sarabun", "Thonburi", "Noto Sans Thai", system-ui, sans-serif;
+  --font-ui: "Itim", "Sarabun", "Thonburi", "Noto Sans Thai", system-ui, sans-serif;
   font-family: var(--font-ui);
   font-synthesis: none;
   text-rendering: optimizeLegibility;

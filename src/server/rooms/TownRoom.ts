@@ -1,7 +1,10 @@
 import { Room, Client, ServerError, type AuthContext } from "@colyseus/core";
+import { eq } from "drizzle-orm";
 import { freshView } from "../../shared/spoilage.js";
-import { CloseCode, JoinErrorCode, ServerMessages, type Ack } from "../../shared/protocol.js";
+import { staminaNow } from "../../shared/stamina.js";
+import { CloseCode, DEFAULT_CHARACTER_APPEARANCE, JoinErrorCode, ServerMessages, type Ack } from "../../shared/protocol.js";
 import { BoatState, GroundItemState, TownState, PlayerState } from "../../shared/state.js";
+import { players } from "../db/schema/index.js";
 import { config } from "../core/config.js";
 import { CommandQueue, QueueFullError } from "../core/command-queue.js";
 import { createDispatcher, playerKey } from "../core/dispatch.js";
@@ -41,6 +44,8 @@ export class TownRoom extends Room<{ state: TownState }> {
   private waiting = new Map<number, ReturnType<Room["allowReconnection"]>>();
   /** sessionId ที่ server เตะเอง — onDrop ห้ามเปิดให้ต่อกลับ */
   private kicked = new Set<string>();
+  /** ตัวนับเวลาวิ่ง + cache Stamina คร่าวๆ ต่อ session สำหรับกันวิ่งเมื่อหมดแรง */
+  private sprintState = new Map<string, { accMs: number; exhaustedUntil: number; draining: boolean }>();
 
   private ctx(client: Client): MessageContext {
     return { sessionId: client.sessionId, playerId: (client.auth as { playerId?: number } | undefined)?.playerId ?? null };
@@ -51,7 +56,16 @@ export class TownRoom extends Room<{ state: TownState }> {
     const a = await getAccounts().authenticate({ bearer: context.token, cookieHeader: context.headers.get("cookie"), origin: context.headers.get("origin") });
     if (!a.ok) throw new ServerError(a.code === "account.bad_origin" ? JoinErrorCode.badOrigin : JoinErrorCode.unauthenticated, a.code);
     if (a.playerId == null) throw new ServerError(JoinErrorCode.noCharacter, "account.no_character");
-    return { playerId: a.playerId };
+    const [row] = await runtime()
+      .db.select({ name: players.name, appearance: players.appearance })
+      .from(players)
+      .where(eq(players.id, a.playerId))
+      .limit(1);
+    return {
+      playerId: a.playerId,
+      name: row?.name ?? "",
+      appearance: JSON.stringify(row?.appearance ?? DEFAULT_CHARACTER_APPEARANCE),
+    };
   }
 
   private kick(client: Client, code: number) {
@@ -117,9 +131,61 @@ export class TownRoom extends Room<{ state: TownState }> {
       getGround().sweep(runtime().db, Date.now()).catch((e) => log.error("ล้างของบนพื้นไม่ได้", { err: e }));
     }, 5_000);
     // เดินแบบ server ตัดสิน: ขยับทุก 50 ms ตามทิศที่ client ส่ง (`movement.move`)
+    // วิ่งเร็ว (Shift) = 1.45x และหัก Stamina 1 หน่วยทุก 500 ms (หยุดวิ่งอัตโนมัติถ้า Stamina เหลือน้อยกว่า 5)
+    const SPRINT_MULT = 1.45;
+    const SPRINT_DRAIN_MS = 500;
+    const SPRINT_MIN_STAMINA = 5;
+    const trySprint = (sessionId: string, dtMs: number): boolean => {
+      const now = Date.now();
+      let st = this.sprintState.get(sessionId);
+      if (!st) {
+        st = { accMs: 0, exhaustedUntil: 0, draining: false };
+        this.sprintState.set(sessionId, st);
+      }
+      if (now < st.exhaustedUntil) return false;
+      st.accMs += dtMs;
+      if (st.accMs >= SPRINT_DRAIN_MS && !st.draining) {
+        const cost = Math.floor(st.accMs / SPRINT_DRAIN_MS);
+        st.accMs -= cost * SPRINT_DRAIN_MS;
+        const client = this.clients.find((c) => c.sessionId === sessionId);
+        const playerId = (client?.auth as { playerId?: number } | undefined)?.playerId;
+        if (playerId != null) {
+          st.draining = true;
+          const db = runtime().db;
+          void db
+            .select({ stamina: players.stamina, staminaAt: players.staminaAt })
+            .from(players)
+            .where(eq(players.id, playerId))
+            .limit(1)
+            .then(async ([row]) => {
+              if (!row) return;
+              const state = {
+                value: row.stamina ?? 0,
+                updatedAtMs: row.staminaAt ? row.staminaAt.getTime() : now,
+              };
+              const cur = staminaNow(state, now);
+              if (cur < SPRINT_MIN_STAMINA + cost) {
+                st!.exhaustedUntil = now + 2_000;
+                return;
+              }
+              const nextValue = Math.max(0, cur - cost);
+              await db
+                .update(players)
+                .set({ stamina: nextValue, staminaAt: new Date(now) })
+                .where(eq(players.id, playerId));
+            })
+            .catch(() => {})
+            .finally(() => {
+              st!.draining = false;
+            });
+        }
+      }
+      return true;
+    };
+
     // ร่ายขโมย: ครบเวลา/ห่างเป้า → จบหรือยกเลิกผ่านคิวคำสั่งของโจร (ไม่ชนคำสั่งอื่นของโจรเอง)
     this.setSimulationInterval((dt) => {
-      movement.tick(this.state.players.entries(), dt);
+      movement.tick(this.state.players.entries(), dt, Date.now(), { mult: SPRINT_MULT, trySprint });
       for (const [id, p] of this.state.players.entries()) {
         p.atDock = movement.atDock(id);
         p.fishingZone = movement.fishingZone(id) ?? "";
@@ -162,7 +228,10 @@ export class TownRoom extends Room<{ state: TownState }> {
     else if (old && old !== client) this.kick(old, CloseCode.replaced);
     this.byPlayer.set(playerId, client);
 
+    const auth = client.auth as { playerId?: number; name?: string; appearance?: string } | undefined;
     const p = new PlayerState();
+    p.name = auth?.name ?? "";
+    p.appearance = auth?.appearance ?? JSON.stringify(DEFAULT_CHARACTER_APPEARANCE);
     getMovement().spawn(p, client.sessionId);
     this.state.players.set(client.sessionId, p);
   }

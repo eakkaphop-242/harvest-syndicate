@@ -66,6 +66,8 @@ export interface TheftDeps {
   binEpoch?: number;
   /** ทดสอบสุ่มรหัสของจาก Bin ได้โดยควบคุม seed */
   rng?: () => number;
+  /** คืนรายชื่อเจ้าของฟาร์มที่ `guardId` มีสัญญาจ้างเฝ้าฟาร์มที่ยังใช้งานได้ ณ `now` (F1 / #133) */
+  guardEmployersOf?: (db: Database, guardId: number, now: number) => Promise<number[]>;
 }
 
 interface Cast {
@@ -346,12 +348,12 @@ export function createTheft(deps: TheftDeps) {
 
   // ---------- หวดไล่ (D3) + ของหล่น ----------
   const swatCfg = BALANCE.theft.swat;
-  /** ต่อเป้า: อมตะถึงเมื่อไร + เวลาที่โดนแต่ละที แยกตามคนตี (ของหล่นนับเฉพาะคนตีคนเดียวกันครบ hitsToDrop) */
-  const hits = new Map<number, { immuneUntil: number; by: Map<number, number[]> }>();
+  /** ต่อเป้า: อมตะถึงเมื่อไร + เวลาที่โดนแต่ละที แยกตามฟาร์ม (`ownerId`) — นับรวมเจ้าของฟาร์ม + บอดี้การ์ดที่มีสัญญา (#133) */
+  const hits = new Map<number, { immuneUntil: number; byOwner: Map<number, number[]> }>();
 
   /**
    * หวดช่องตรงหน้า: ต้องมีคนยืนอยู่ · ไม่อยู่ในช่วงอมตะ → หัก Stamina `swat`
-   * ผล: ตัดร่าย (ถ้ากำลังร่าย) + กระเด็นไปทางที่คนตีหัน + ช้าลง · คนตีคนเดิมโดนครบ `hitsToDrop` ใน `hitsWindowSeconds` = ของที่ขโมยจากฟาร์มคนตีหล่น
+   * ผล: ตัดร่าย (ถ้ากำลังร่าย) + กระเด็นไปทางที่คนตีหัน + ช้าลง · เจ้าของฟาร์มและบอดี้การ์ดที่มีสัญญานับ hits รวมกันครบ `hitsToDrop` ใน `hitsWindowSeconds` = ของที่ขโมยจากฟาร์มนั้นหล่น (จองให้เจ้าของฟาร์ม)
    * หวดพลาด (ไม่มีใคร/อมตะ) = ไม่หัก Stamina · กำลังร่ายขโมยอยู่หวดไม่ได้
    */
   async function swat(db: Database, a: { playerId: number; body: TheftBody; tileX: number; tileY: number }, now: number) {
@@ -362,7 +364,7 @@ export function createTheft(deps: TheftDeps) {
     const t = { tx: a.tileX, ty: a.tileY };
     if (!same(t, frontTile(map, a.body, a.body.facing, BALANCE.actions.rangeTiles))) fail("farm.out_of_range");
     const target = world.playerAt(map.id, t, a.playerId, a.body) ?? fail("crime.no_target");
-    const h = hits.get(target) ?? { immuneUntil: 0, by: new Map<number, number[]>() };
+    const h = hits.get(target) ?? { immuneUntil: 0, byOwner: new Map<number, number[]>() };
     if (now < h.immuneUntil) fail("crime.target_immune");
     // จองอมตะแบบ sync ก่อน await — คนหวด 2 คนพร้อมกัน (คนละคิว) ผ่านได้คนเดียว · หัก Stamina ไม่ผ่าน = คืนสิทธิ์
     const prevImmune = h.immuneUntil;
@@ -375,10 +377,9 @@ export function createTheft(deps: TheftDeps) {
       throw e;
     }
     deps.farm.markAction(a.playerId, now);
-    const mine = (h.by.get(a.playerId) ?? []).filter((at) => now - at < swatCfg.hitsWindowSeconds * 1000);
-    mine.push(now);
-    h.by.set(a.playerId, mine);
-    hits.set(target, h);
+
+    const employers = deps.guardEmployersOf ? await deps.guardEmployersOf(db, a.playerId, now) : [];
+    const authorizedOwners = Array.from(new Set([a.playerId, ...employers]));
 
     // ตัดร่าย — จองแบบ sync ก่อน await (ถ้า tick จองไปจบแล้ว = ช้าไป ร่ายนั้นจบตามปกติ)
     const c = casts.get(target);
@@ -387,11 +388,19 @@ export function createTheft(deps: TheftDeps) {
     world.knockback(target, a.body.facing, swatCfg.knockbackTiles);
     world.slow(target, swatCfg.slowMultiplier, now + swatCfg.slowSeconds * 1000);
 
-    let dropped: { itemId: string; star: number | null; qty: number }[] = [];
-    if (mine.length >= swatCfg.hitsToDrop) {
-      h.by.delete(a.playerId);
-      dropped = await dropStolen(db, target, a.playerId, now);
+    const dropped: { itemId: string; star: number | null; qty: number }[] = [];
+    for (const ownerId of authorizedOwners) {
+      const list = (h.byOwner.get(ownerId) ?? []).filter((at) => now - at < swatCfg.hitsWindowSeconds * 1000);
+      list.push(now);
+      if (list.length >= swatCfg.hitsToDrop) {
+        h.byOwner.delete(ownerId);
+        dropped.push(...(await dropStolen(db, target, ownerId, now)));
+      } else {
+        h.byOwner.set(ownerId, list);
+      }
     }
+    hits.set(target, h);
+
     deps.notify.swatted(target, { slowUntil: now + swatCfg.slowSeconds * 1000, dropped: dropped.length > 0 });
     return { cut, dropped };
   }

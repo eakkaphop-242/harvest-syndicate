@@ -13,6 +13,7 @@ import { standInFarmRules } from "../farm/stand-in-rules.js";
 import { loadMaps } from "../movement/maps.js";
 import { lastCutoff } from "../world/clock.js";
 import { createGround } from "../inventory/ground.js";
+import { acceptGuardContract, activeEmployersForGuard, cancelGuardContract, createGuardContract } from "../contracts/service.js";
 import { createTheft, findTarget, type TheftBody } from "./service.js";
 
 // dev-sandbox: แปลง "1" = ช่อง x 1–6, y 5–8 (โจร) · แปลง "2" = ช่อง x 13–18, y 9–11 (เหยื่อ)
@@ -100,6 +101,7 @@ beforeEach(async () => {
     staminaUsedLast24h: (tx, id, at) => staminaGate(tx, id, at),
     binEpoch: EPOCH,
     rng: () => 0,
+    guardEmployersOf: activeEmployersForGuard,
     notify: {
       raidAlert: (to, p) => sent.push({ to, type: "raidAlert", p }),
       raidEnded: (to, p) => sent.push({ to, type: "raidEnded", p }),
@@ -526,5 +528,84 @@ describe("เกณฑ์ Stamina ผลิตจริงของโจร (#1
     await tickAt(now + BALANCE.theft.castSecondsCrop * 1000);
     expect((await db.select().from(theftEvents)).map((e) => e.outcome)).toEqual(["success"]);
     expect(await productiveStaminaLast24h(db, thief, now)).toBe(MIN_STAMINA);
+  });
+});
+
+describe("บอดี้การ์ดมีสัญญาจ้าง F1 ทำของโจรหล่นได้ (#133)", () => {
+  const SW = BALANCE.theft.swat;
+  const swat = (who: number, tx = 13, ty = 11, t = (now += 600)) => {
+    now = t;
+    return theft.swat(db, { playerId: who, body: facingTo(tx, ty), tileX: tx, tileY: ty }, t);
+  };
+
+  it("บอดี้การ์ดที่มีสัญญา active หวดครบ 3 ที → ของหล่นและจองให้เจ้าของฟาร์ม 60 วิ (บอดี้การ์ดเก็บไม่ได้)", async () => {
+    await ripe([13, 14, 15, 16]);
+    const { endsAt } = await steal(thief, 13);
+    await tickAt(endsAt);
+
+    const c = await createGuardContract(db, { employerId: victim, guardId: thief2, wage: 0, durationSeconds: 300 }, now);
+    await acceptGuardContract(db, { contractId: c.id, guardId: thief2 }, now);
+
+    let r;
+    for (let i = 0; i < SW.hitsToDrop; i++) {
+      bodies.set(thief, facingTo(13, 10));
+      r = await swat(thief2, 13, 11, now + 1_000);
+    }
+    expect(r!.dropped).toEqual([{ itemId: "crop.spring.fast", star: 4, qty: 1 }]);
+    expect(await bag(thief)).toEqual([]);
+
+    const [g] = await db.select().from(groundItems);
+    expect(g).toMatchObject({ itemId: "crop.spring.fast", qty: 1, star: 4, reservedFor: victim });
+
+    const pick = (who: number) => ground.pickup(db, { playerId: who, body: facingTo(13, 10), tileX: 13, tileY: 10 }, now + 1_000);
+    expect(await code(pick(thief2))).toBe("inventory.reserved");
+    expect(await code(pick(victim))).toBe("ok");
+  });
+
+  it("นับ hits รวมกันระหว่างเจ้าของฟาร์มกับบอดี้การ์ดที่มีสัญญา (เจ้าของ 1 + บอดี้การ์ด 2 = 3 ที → ของหล่น)", async () => {
+    await ripe([13, 14, 15, 16]);
+    const { endsAt } = await steal(thief, 13);
+    await tickAt(endsAt);
+
+    const c = await createGuardContract(db, { employerId: victim, guardId: thief2, wage: 0, durationSeconds: 300 }, now);
+    await acceptGuardContract(db, { contractId: c.id, guardId: thief2 }, now);
+
+    bodies.set(thief, facingTo(13, 10));
+    expect((await swat(victim, 13, 11, now + 1_000)).dropped).toEqual([]);
+    bodies.set(thief, facingTo(13, 10));
+    expect((await swat(thief2, 13, 11, now + 1_000)).dropped).toEqual([]);
+    bodies.set(thief, facingTo(13, 10));
+    const r3 = await swat(thief2, 13, 11, now + 1_000);
+    expect(r3.dropped).toEqual([{ itemId: "crop.spring.fast", star: 4, qty: 1 }]);
+
+    const [g] = await db.select().from(groundItems);
+    expect(g).toMatchObject({ reservedFor: victim });
+  });
+
+  it("สัญญาหมดอายุหรือถูกยกเลิก → บอดี้การ์ดหมดสิทธิ์ทันที หวดครบ 3 ทีของไม่หล่น", async () => {
+    await ripe([13, 14, 15, 16]);
+    const { endsAt } = await steal(thief, 13);
+    await tickAt(endsAt);
+
+    const c = await createGuardContract(db, { employerId: victim, guardId: thief2, wage: 0, durationSeconds: 60 }, now);
+    await acceptGuardContract(db, { contractId: c.id, guardId: thief2 }, now);
+
+    // กรณี 1: สัญญาถูกยกเลิก → หมดสิทธิ์ทันที
+    await cancelGuardContract(db, { contractId: c.id, actorId: victim }, now);
+    for (let i = 0; i < SW.hitsToDrop; i++) {
+      bodies.set(thief, facingTo(13, 10));
+      expect((await swat(thief2, 13, 11, now + 1_000)).dropped).toEqual([]);
+    }
+    expect(await bag(thief)).toHaveLength(1);
+
+    // กรณี 2: สัญญาใหม่หมดอายุ → หมดสิทธิ์ทันที
+    const c2 = await createGuardContract(db, { employerId: victim, guardId: thief2, wage: 0, durationSeconds: 60 }, now);
+    await acceptGuardContract(db, { contractId: c2.id, guardId: thief2 }, now);
+    now += 61_000;
+    for (let i = 0; i < SW.hitsToDrop; i++) {
+      bodies.set(thief, facingTo(13, 10));
+      expect((await swat(thief2, 13, 11, now + 1_000)).dropped).toEqual([]);
+    }
+    expect(await bag(thief)).toHaveLength(1);
   });
 });

@@ -81,6 +81,11 @@ export const AckCode = z.enum([
   "boat.not_at_dock", // ไม่อยู่จุดขึ้นเรือ
   "boat.not_in_boat", // ไม่ได้กำลังบังคับเรือ
   "boat.no_safe_dock", // ไม่มีจุดลงเรือปลอดภัย
+  // --- สัญญาจ้างบอดี้การ์ด (F1 / #133) ---
+  "contracts.self_hire", // จ้างตัวเองไม่ได้
+  "contracts.not_found", // ไม่พบสัญญาจ้าง
+  "contracts.already_exists", // มีสัญญาจ้างที่รอรับหรือกำลังใช้งานกับคนนี้อยู่แล้ว
+  "contracts.invalid_state", // สถานะสัญญาไม่รองรับคำสั่งนี้
 ]);
 export type AckCode = z.infer<typeof AckCode>;
 

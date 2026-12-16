@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildLandLevelsView,
+  LAND_MAX_LEVEL,
+  nextLandPrice,
+  nextToolTier,
+  parseToolItem,
+  TOOL_UPGRADE_PRICE,
+  toolAoELabelTh,
+} from "./upgrades.js";
+
+describe("shared upgrades (tools & B6 land expansion)", () => {
+  it("parses valid tool item IDs and rejects invalid ones", () => {
+    expect(parseToolItem("tool.hoe.wood")).toEqual({ kind: "hoe", tier: "wood" });
+    expect(parseToolItem("tool.wateringCan.iridium")).toEqual({ kind: "wateringCan", tier: "iridium" });
+    expect(parseToolItem("tool.hoe.diamond")).toBeNull();
+    expect(parseToolItem("crop.spring.fast")).toBeNull();
+  });
+
+  it("advances tool tiers from wood up to iridium and stops at max", () => {
+    expect(nextToolTier("wood")).toBe("copper");
+    expect(nextToolTier("copper")).toBe("iron");
+    expect(nextToolTier("iron")).toBe("gold");
+    expect(nextToolTier("gold")).toBe("iridium");
+    expect(nextToolTier("iridium")).toBeNull();
+    expect(TOOL_UPGRADE_PRICE.copper).toBe(500);
+    expect(toolAoELabelTh("hoe", "gold")).toBe("3×3 ช่อง");
+  });
+
+  it("builds 6 B6 land levels matching BALANCE.land.levels", () => {
+    const view = buildLandLevelsView(2);
+    expect(view).toHaveLength(LAND_MAX_LEVEL);
+    expect(view[0]?.unlocked).toBe(true);
+    expect(view[1]?.unlocked).toBe(true);
+    expect(view[2]?.unlocked).toBe(false);
+    expect(nextLandPrice(1)).toBe(3000);
+    expect(nextLandPrice(2)).toBe(7000);
+    expect(nextLandPrice(6)).toBeNull();
+  });
+});

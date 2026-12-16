@@ -1,7 +1,8 @@
 import { BALANCE } from "../../shared/balance-config.js";
 import { CROPS } from "../../shared/crops.js";
+import { FISH_ROSTER } from "../../shared/fishing.js";
 import type { StoreId } from "../../shared/inventory.js";
-import { parseCropItem, parseFertilizerItem, type Season } from "../../shared/items.js";
+import { parseCropItem, parseFertilizerItem, parseFishItem, type Season } from "../../shared/items.js";
 
 export interface StoreMeta {
   id: StoreId;
@@ -75,12 +76,22 @@ export interface ShopCatalogSnapshot {
 }
 
 const TOOL_NAMES_TH: Record<string, string> = {
-  hoe: "จอบไม้",
-  wateringCan: "บัวรดน้ำไม้",
-  axe: "ขวานไม้",
-  pickaxe: "อีเต้อไม้",
-  scythe: "เคียวไม้",
+  hoe: "จอบ",
+  wateringCan: "บัวรดน้ำ",
+  axe: "ขวาน",
+  pickaxe: "อีเต้อ",
+  scythe: "เคียว",
 };
+
+const TOOL_TIERS_TH: Record<string, string> = {
+  wood: "ไม้",
+  copper: "ทองแดง",
+  iron: "เหล็ก",
+  gold: "ทอง",
+  iridium: "อิริเดียม",
+};
+
+const FISH_BY_ID = new Map(FISH_ROSTER.map((f) => [f.itemId, f]));
 
 const FERTILIZER_NAMES_TH: Record<string, string> = {
   compost: "ปุ๋ยหมัก (Compost)",
@@ -111,7 +122,7 @@ export function freshnessLabelTh(stage: string): { label: string; tone: "fresh" 
   return { label: "สดใหม่", tone: "fresh" };
 }
 
-export function describeItemTh(itemId: string): { nameTh: string; kind: "seed" | "crop" | "tool" | "fertilizer" | "other" } {
+export function describeItemTh(itemId: string): { nameTh: string; kind: "seed" | "crop" | "tool" | "fertilizer" | "fish" | "other" } {
   const crop = parseCropItem(itemId);
   if (crop) {
     const def = CROPS.find((c) => c.season === crop.season && c.slot === crop.slot);
@@ -125,9 +136,15 @@ export function describeItemTh(itemId: string): { nameTh: string; kind: "seed" |
   if (fert) {
     return { nameTh: FERTILIZER_NAMES_TH[fert] ?? fert, kind: "fertilizer" };
   }
+  const fish = parseFishItem(itemId);
+  if (fish) {
+    return { nameTh: FISH_BY_ID.get(itemId)?.name ?? itemId, kind: "fish" };
+  }
   if (itemId.startsWith("tool.")) {
-    const toolKind = itemId.split(".")[1] ?? "";
-    return { nameTh: TOOL_NAMES_TH[toolKind] ?? itemId, kind: "tool" };
+    const [, toolKind = "", tier = "wood"] = itemId.split(".");
+    const base = TOOL_NAMES_TH[toolKind];
+    const tierTh = TOOL_TIERS_TH[tier] ?? "";
+    return { nameTh: base ? `${base}${tierTh}` : itemId, kind: "tool" };
   }
   return { nameTh: itemId, kind: "other" };
 }

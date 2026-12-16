@@ -8,6 +8,7 @@ import {
   STORE_META,
   type StoreSnapshot,
 } from "../game/economy-model.js";
+import { ItemIcon } from "./item-icon.js";
 import "./economy-modals.css";
 
 export interface StorageModalProps {
@@ -109,21 +110,26 @@ export function StorageModal({
                       { key: `${item.slot}-${item.itemId}`, class: `econ-row${allowed ? "" : " is-disabled"}` },
                       h(
                         "div",
-                        { class: "econ-row-info" },
+                        { class: "econ-row-leading" },
+                        h(ItemIcon, { itemId: item.itemId, rotten, size: 30 }),
                         h(
                           "div",
-                          { class: "econ-row-title" },
-                          h("span", null, `${desc.nameTh} ×${item.qty}`),
-                          item.star != null ? h("span", { class: "econ-tag is-star" }, `${item.star}★`) : null,
-                        ),
-                        h(
-                          "div",
-                          { class: "econ-row-meta" },
-                          h("span", null, `ช่อง ${item.slot + 1}`),
-                          fresh && desc.kind === "crop"
-                            ? h("span", { class: `econ-tag is-${fresh.tone}` }, fresh.label)
-                            : null,
-                          !allowed ? h("span", null, "ใส่ที่เก็บนี้ไม่ได้") : null,
+                          { class: "econ-row-info" },
+                          h(
+                            "div",
+                            { class: "econ-row-title" },
+                            h("span", null, `${desc.nameTh} ×${item.qty}`),
+                            item.star != null ? h("span", { class: "econ-tag is-star" }, `${item.star}★`) : null,
+                          ),
+                          h(
+                            "div",
+                            { class: "econ-row-meta" },
+                            h("span", null, `ช่อง ${item.slot + 1}`),
+                            fresh && desc.kind === "crop"
+                              ? h("span", { class: `econ-tag is-${fresh.tone}` }, fresh.label)
+                              : null,
+                            !allowed ? h("span", null, "ใส่ที่เก็บนี้ไม่ได้") : null,
+                          ),
                         ),
                       ),
                       h(
@@ -179,19 +185,24 @@ export function StorageModal({
                       { key: item.id, class: "econ-row" },
                       h(
                         "div",
-                        { class: "econ-row-info" },
+                        { class: "econ-row-leading" },
+                        h(ItemIcon, { itemId: item.itemId, rotten: item.freshness === "rotten", size: 30 }),
                         h(
                           "div",
-                          { class: "econ-row-title" },
-                          h("span", null, `${desc.nameTh} ×${item.qty}`),
-                          item.star != null ? h("span", { class: "econ-tag is-star" }, `${item.star}★`) : null,
-                        ),
-                        h(
-                          "div",
-                          { class: "econ-row-meta" },
-                          desc.kind === "crop"
-                            ? h("span", { class: `econ-tag is-${fresh.tone}` }, fresh.label)
-                            : null,
+                          { class: "econ-row-info" },
+                          h(
+                            "div",
+                            { class: "econ-row-title" },
+                            h("span", null, `${desc.nameTh} ×${item.qty}`),
+                            item.star != null ? h("span", { class: "econ-tag is-star" }, `${item.star}★`) : null,
+                          ),
+                          h(
+                            "div",
+                            { class: "econ-row-meta" },
+                            desc.kind === "crop"
+                              ? h("span", { class: `econ-tag is-${fresh.tone}` }, fresh.label)
+                              : null,
+                          ),
                         ),
                       ),
                       h(

@@ -1,5 +1,6 @@
 import { CROPS } from "../../shared/crops.js";
-import { parseCropItem, parseFertilizerItem } from "../../shared/items.js";
+import { FISH_ROSTER } from "../../shared/fishing.js";
+import { parseCropItem, parseFertilizerItem, parseFishItem } from "../../shared/items.js";
 import type { Ack } from "../../shared/protocol.js";
 import type { FacingDir } from "./character-sprite-baker.js";
 import type { StoresSnapshot } from "./economy-model.js";
@@ -46,9 +47,10 @@ export type FarmTileView = {
 export type ItemDisplay = {
   label: string;
   icon: string;
-  kind: "tool" | "seed" | "crop" | "fertilizer" | "other";
+  kind: "tool" | "seed" | "crop" | "fertilizer" | "fish" | "other";
   cropSlug?: string;
   toolSprite?: { col: number; row: number };
+  spriteUrl?: string;
 };
 
 const TOOL_LABELS: Record<string, { label: string; icon: string; col: number }> = {
@@ -74,6 +76,7 @@ const FERT_LABELS: Record<string, { label: string; icon: string }> = {
 };
 
 const CROP_BY_ID = new Map(CROPS.map((c) => [c.id, c]));
+const FISH_BY_ID = new Map(FISH_ROSTER.map((f) => [f.itemId, f]));
 
 export function cropSlugFromId(cropId: string): string | null {
   const def = CROP_BY_ID.get(cropId);
@@ -105,7 +108,22 @@ export function describeItem(itemId: string): ItemDisplay {
   const fert = parseFertilizerItem(itemId);
   if (fert) {
     const f = FERT_LABELS[fert];
-    return { label: f?.label ?? "ปุ๋ย", icon: f?.icon ?? "🧪", kind: "fertilizer" };
+    return {
+      label: f?.label ?? "ปุ๋ย",
+      icon: f?.icon ?? "🧪",
+      kind: "fertilizer",
+      spriteUrl: fert === "compost" ? "/game/sprites/items/compost-bag.png" : undefined,
+    };
+  }
+  if (parseFishItem(itemId)) {
+    const def = FISH_BY_ID.get(itemId);
+    const slug = itemId.slice("fish.".length);
+    return {
+      label: def?.name ?? itemId,
+      icon: "🐟",
+      kind: "fish",
+      spriteUrl: `/game/sprites/items/fish/${slug}.png`,
+    };
   }
   return { label: itemId, icon: "📦", kind: "other" };
 }
@@ -264,6 +282,7 @@ const ACK_ERRORS_TH: Record<string, string> = {
   "farm.already_fertilized": "ช่องนี้ใส่ปุ๋ยรอบนี้ไปแล้ว",
   "farm.cooldown": "รอสักครู่ก่อนทำรายการถัดไป",
   "farm.backpack_full": "กระเป๋าเต็มแล้ว เก็บของเข้าคลังก่อน",
+  "farm.land_locked": "โซนที่ดินนี้ยังไม่ปลดล็อก — ไปที่ร้านมิ้นท์เพื่อขยายที่ดิน (B6)",
   "inventory.nothing_here": "ไม่มีของตกบนพื้นตรงนี้",
   "inventory.reserved": "ของกองนี้ยังติดสิทธิ์เจ้าของแปลง",
 };

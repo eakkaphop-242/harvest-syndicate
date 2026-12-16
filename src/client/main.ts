@@ -4,7 +4,7 @@ import { render, h } from "preact";
 import type { StoreId } from "../shared/inventory.js";
 import type { Season } from "../shared/items.js";
 import type { FarmingSkillView } from "../shared/skills.js";
-import { AccountCode, type Ack, type CharacterAppearance, type CharacterCreateInput } from "../shared/protocol.js";
+import { AccountCode, type Ack, type CharacterAppearance, type CharacterCreateInput, type FishingCatch } from "../shared/protocol.js";
 import {
   formatAckToast,
   type CharacterHudSnapshot,
@@ -18,6 +18,7 @@ import {
   type TheftCastState,
 } from "./game/crime-farm-model.js";
 import type { ShopCatalogSnapshot } from "./game/economy-model.js";
+import type { UpgradesSnapshot } from "../server/modules/upgrades/service.js";
 import { buildNpcDialogue, type NpcDialogueView, type TownNpcId } from "./game/town-npcs.js";
 import type { ActiveQuestItem, QuestsSnapshot } from "./ui/journal-modal.js";
 import type { MarketSummarySnapshot } from "./ui/mailbox-modal.js";
@@ -44,6 +45,7 @@ import {
 } from "./game/onboarding-model.js";
 import { LoginScreen, type LoginState } from "./ui/login-screen.js";
 import { WorldHud } from "./ui/world-hud.js";
+import { FishingMinigame } from "./ui/fishing-minigame.js";
 import "./styles/theme.css";
 import "./styles/base.css";
 
@@ -63,6 +65,7 @@ let hudAdminState: AdminInspectorState | null = null;
 let hudOnboarding: OnboardingState | null = null;
 let hudShopOpen = false;
 let hudShopCatalog: ShopCatalogSnapshot | null = null;
+let hudUpgrades: UpgradesSnapshot | null = null;
 let hudActiveStore: { storeKind: StoreId; tileX: number; tileY: number } | null = null;
 let hudBackpackOpen = false;
 let hudMailboxOpen = false;
@@ -101,6 +104,7 @@ function renderConnectedHud(name: string, appearance: CharacterAppearance) {
     onboarding: hudOnboarding,
     shopOpen: hudShopOpen,
     shopCatalog: hudShopCatalog,
+    upgrades: hudUpgrades,
     activeStore: hudActiveStore,
     backpackOpen: hudBackpackOpen,
     mailboxOpen: hudMailboxOpen,
@@ -154,6 +158,18 @@ async function refreshHudSnapshots(name: string, appearance: CharacterAppearance
     renderConnectedHud(name, appearance);
   } catch {
     // Non-fatal: HUD will retry on next action
+  }
+}
+
+async function fetchUpgrades(name: string, appearance: CharacterAppearance) {
+  try {
+    const res = await fetch("/api/upgrades", { credentials: "same-origin" });
+    if (res.ok) {
+      hudUpgrades = (await res.json()) as UpgradesSnapshot;
+      renderConnectedHud(name, appearance);
+    }
+  } catch {
+    // Non-fatal
   }
 }
 
@@ -235,7 +251,70 @@ async function handleEconomyAction(action: EconomyAction, name: string, appearan
     hudShopOpen = true;
     hudEconomyFeedback = null;
     renderConnectedHud(name, appearance);
-    await Promise.all([fetchShopCatalog(name, appearance), refreshHudSnapshots(name, appearance)]);
+    await Promise.all([
+      fetchShopCatalog(name, appearance),
+      fetchUpgrades(name, appearance),
+      refreshHudSnapshots(name, appearance),
+    ]);
+    return;
+  }
+  if (action.kind === "upgrade-tool") {
+    hudEconomyBusy = true;
+    hudEconomyFeedback = null;
+    renderConnectedHud(name, appearance);
+    try {
+      const res = await fetch("/api/upgrades/tool", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ kind: action.toolKind }),
+      });
+      const body = (await res.json()) as { ok?: boolean; code?: string; toTier?: string; price?: number };
+      if (!res.ok || !body.ok) {
+        hudEconomyFeedback = { tone: "err", text: economyErrorText(body.code) };
+      } else {
+        hudEconomyFeedback = {
+          tone: "ok",
+          text: `อัปเกรดเครื่องมือสำเร็จ! (-${(body.price ?? 0).toLocaleString("en-US")} G)`,
+        };
+        await Promise.all([fetchUpgrades(name, appearance), refreshHudSnapshots(name, appearance)]);
+      }
+    } catch {
+      hudEconomyFeedback = { tone: "err", text: "อัปเกรดเครื่องมือไม่สำเร็จ ลองใหม่อีกครั้ง" };
+    } finally {
+      hudEconomyBusy = false;
+      renderConnectedHud(name, appearance);
+    }
+    return;
+  }
+  if (action.kind === "expand-land") {
+    hudEconomyBusy = true;
+    hudEconomyFeedback = null;
+    renderConnectedHud(name, appearance);
+    try {
+      const res = await fetch("/api/upgrades/land", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+      });
+      const body = (await res.json()) as { ok?: boolean; code?: string; level?: number; price?: number };
+      if (!res.ok || !body.ok) {
+        hudEconomyFeedback = { tone: "err", text: economyErrorText(body.code) };
+      } else {
+        hudEconomyFeedback = {
+          tone: "ok",
+          text: `ปลดล็อกที่ดินขั้น ${body.level ?? ""} แล้ว! รั้วและต้นไม้ถูกรื้อออกเรียบร้อย (-${(body.price ?? 0).toLocaleString("en-US")} G)`,
+        };
+        await Promise.all([fetchUpgrades(name, appearance), refreshHudSnapshots(name, appearance)]);
+        const town = game.scene.getScene(TownScene.KEY) as TownScene | undefined;
+        void town?.refreshLandLevels();
+      }
+    } catch {
+      hudEconomyFeedback = { tone: "err", text: "ขยายที่ดินไม่สำเร็จ ลองใหม่อีกครั้ง" };
+    } finally {
+      hudEconomyBusy = false;
+      renderConnectedHud(name, appearance);
+    }
     return;
   }
   if (action.kind === "open-backpack") {
@@ -679,8 +758,58 @@ function setupWorldHud(room: Awaited<ReturnType<typeof client.joinOrCreate>>) {
   let boating = false;
   let atDock = false;
   let fishingZone = "";
+  let fishingOpen = false;
+  let fishingCatchResult: FishingCatch | null = null;
+  let fishingError: string | null = null;
 
-  const renderHud = () => render(h(WorldHud, { boating, atDock, fishingZone, notice: hudNotice }), root);
+  const openFishing = () => {
+    if (!fishingZone) return;
+    if (fishingZone !== "nearshore" && !boating) {
+      setNotice("โซนนี้ต้องใช้เรือพาย");
+      return;
+    }
+    fishingCatchResult = null;
+    fishingError = null;
+    fishingOpen = true;
+    renderHud();
+  };
+
+  const renderHud = () =>
+    render(
+      h(
+        "div",
+        null,
+        h(WorldHud, {
+          boating,
+          atDock,
+          fishingZone,
+          notice: hudNotice,
+          onStartFishing: openFishing,
+        }),
+        fishingOpen
+          ? h(FishingMinigame, {
+              zone: fishingZone || "nearshore",
+              catchResult: fishingCatchResult,
+              errorText: fishingError,
+              onCastSuccess: () => {
+                sendEnvelope("fishing.cast");
+              },
+              onRetry: () => {
+                fishingCatchResult = null;
+                fishingError = null;
+                renderHud();
+              },
+              onClose: () => {
+                fishingOpen = false;
+                fishingCatchResult = null;
+                fishingError = null;
+                renderHud();
+              },
+            })
+          : null,
+      ),
+      root,
+    );
   const sendEnvelope = (name: string, data: unknown = {}) => {
     room.send(name, { reqId: reqId++, data });
   };
@@ -714,16 +843,25 @@ function setupWorldHud(room: Awaited<ReturnType<typeof client.joinOrCreate>>) {
     if (tag === "INPUT" || tag === "TEXTAREA") return;
     if ((event.key === "f" || event.key === "F") && (boating || atDock)) {
       sendEnvelope(boating ? "boat.exit" : "boat.enter");
-    } else if (event.key === " " && boating) {
-      sendEnvelope("fishing.cast");
-      setNotice("กำลังตรวจจุดตกปลา...");
+    } else if (event.key === " " && !fishingOpen && fishingZone && (fishingZone === "nearshore" || boating)) {
+      event.preventDefault();
+      openFishing();
     }
   };
 
   room.onStateChange(syncOwnPlayer);
   room.onMessage("fishing.catch", (p: unknown) => {
-    if (typeof p === "object" && p && "name" in p) {
-      setNotice(`จับได้: ${String(p.name)}${"rarity" in p ? ` (${String(p.rarity)})` : ""}`);
+    if (typeof p === "object" && p && "name" in p && "itemId" in p) {
+      const c = p as FishingCatch;
+      if (fishingOpen) {
+        fishingCatchResult = c;
+        renderHud();
+      } else {
+        setNotice(`จับได้: ${c.name} (${c.rarity})`);
+      }
+      if (currentState.kind === "connected") {
+        void refreshHudSnapshots(currentState.name, currentState.appearance);
+      }
     }
   });
   room.onMessage("ack", (ack: unknown) => {
@@ -732,8 +870,14 @@ function setupWorldHud(room: Awaited<ReturnType<typeof client.joinOrCreate>>) {
       if (!code.startsWith("fishing.") && !code.startsWith("boat.")) return;
       const msg = code === "fishing.boat_required" ? "โซนนี้ต้องใช้เรือพาย" :
         code === "fishing.not_in_zone" ? "อยู่ที่จุดตกปลาที่กำหนดก่อน" :
+        code === "fishing.cooldown" ? "รอสักครู่ก่อนเหวี่ยงเบ็ดอีกครั้ง" :
         code === "boat.not_at_dock" ? "ขึ้น/ลงเรือได้เฉพาะที่ท่า" : code;
-      setNotice(msg);
+      if (fishingOpen && code.startsWith("fishing.")) {
+        fishingError = msg;
+        renderHud();
+      } else {
+        setNotice(msg);
+      }
     }
   });
   window.addEventListener("keydown", onKeyDown);

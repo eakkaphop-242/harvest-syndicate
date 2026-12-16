@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import type { Room } from "@colyseus/sdk";
+import { BALANCE } from "../../shared/balance-config.js";
 import { CROPS } from "../../shared/crops.js";
 import { STORE_IDS, type StoreId } from "../../shared/inventory.js";
 import type { Season } from "../../shared/items.js";
@@ -253,6 +254,9 @@ export class TownScene extends Phaser.Scene {
   private onReady?: () => void;
   private lastInspectedTileSig = "";
   private plotSignLabels = new Map<string, Phaser.GameObjects.Text>();
+  private landLevelsByPlot = new Map<string, number>();
+  private landLevelsFetched = false;
+  private lockedLandOverlays = new Map<string, Phaser.GameObjects.GameObject[]>();
 
   private atmosphere: AtmosphereState = computeAtmosphere("spring", 10, "sunny");
   private liveWorldAtmos: { season: Season; minuteOfDay: number; weather: string } = {
@@ -645,6 +649,11 @@ export class TownScene extends Phaser.Scene {
       sign.destroy();
     }
     this.plotSignLabels.clear();
+    for (const objs of this.lockedLandOverlays.values()) {
+      for (const obj of objs) obj.destroy();
+    }
+    this.lockedLandOverlays.clear();
+    this.landLevelsFetched = false;
     this.clearFarmVisuals();
     this.clearWeatherParticles();
     this.seasonTintRect?.destroy();
@@ -1933,6 +1942,183 @@ export class TownScene extends Phaser.Scene {
     this.syncGroundItems(viewZone);
     this.syncBoats(viewZone);
     this.syncPlotSigns();
+    if (!this.landLevelsFetched && this.mountedChunks.has("farm-lane-1")) {
+      this.landLevelsFetched = true;
+      void this.refreshLandLevels();
+    }
+    this.syncLockedLandZones();
+  }
+
+  public async refreshLandLevels(): Promise<void> {
+    try {
+      const res = await fetch("/api/land/levels?zone=farm-lane-1", { credentials: "same-origin" });
+      if (!res.ok) return;
+      const body = (await res.json()) as { levels?: Record<string, number> };
+      if (!body.levels) return;
+      this.landLevelsByPlot.clear();
+      for (const [plot, lv] of Object.entries(body.levels)) {
+        this.landLevelsByPlot.set(plot, lv);
+      }
+      this.syncLockedLandZones();
+    } catch {
+      // Non-fatal
+    }
+  }
+
+  private syncLockedLandZones() {
+    const seen = new Set<string>();
+    const hasTree = this.textures.exists("nat:tree-broadleaf");
+    const hasBushLg = this.textures.exists("nat:bush-large");
+    const hasBushSm = this.textures.exists("nat:bush-small");
+    const hasStone = this.textures.exists("nat:stone-small");
+    const hasGrass = this.textures.exists("nature-tall-grass");
+    const hasWeeds = this.textures.exists("nature-weeds");
+
+    for (const chunk of this.mountedChunks.values()) {
+      const layers = Array.isArray(chunk.mapData.layers) ? (chunk.mapData.layers as TiledLayer[]) : [];
+      const zonesLayer = layers.find((l) => l.name === "Zones" && l.type === "objectgroup");
+      for (const obj of zonesLayer?.objects ?? []) {
+        if (obj.visible === false || obj.type !== "land") continue;
+        const rawProps = (obj as { properties?: unknown }).properties;
+        const propList = Array.isArray(rawProps)
+          ? (rawProps as Array<{ name: string; value: unknown }>)
+          : [];
+        const plotVal = propList.find((p) => p.name === "plot")?.value;
+        const tierVal = propList.find((p) => p.name === "tier")?.value;
+        if (plotVal == null || typeof tierVal !== "number") continue;
+        const plotId = String(plotVal);
+        const unlockedLevel = this.landLevelsByPlot.get(plotId) ?? 1;
+        if (tierVal <= unlockedLevel) continue;
+
+        const key = `${chunk.zone}:${plotId}:${tierVal}`;
+        seen.add(key);
+        if (this.lockedLandOverlays.has(key)) continue;
+
+        const objs: Phaser.GameObjects.GameObject[] = [];
+        const x = chunk.ox + (obj.x ?? 0);
+        const y = chunk.oy + (obj.y ?? 0);
+        const w = obj.width ?? 192;
+        const h = obj.height ?? 288;
+
+        // 1. Subtle overgrown tint + rustic wooden fence perimeter
+        const gfx = this.add.graphics().setDepth(16);
+        gfx.fillStyle(0x28421b, 0.14);
+        gfx.fillRect(x + 2, y + 2, w - 4, h - 4);
+
+        const drawHorizontalFence = (fy: number) => {
+          // Two wooden rails
+          gfx.fillStyle(0x6b4423, 1);
+          gfx.fillRect(x, fy - 7, w, 3);
+          gfx.fillRect(x, fy - 2, w, 3);
+          gfx.fillStyle(0x9a6939, 1);
+          gfx.fillRect(x, fy - 7, w, 1);
+          gfx.fillRect(x, fy - 2, w, 1);
+          // Fence posts every 32px
+          for (let px = x; px <= x + w - 4; px += 32) {
+            gfx.fillStyle(0x4a2d15, 1);
+            gfx.fillRect(px, fy - 11, 6, 13);
+            gfx.fillStyle(0x8a5b2e, 1);
+            gfx.fillRect(px + 1, fy - 10, 4, 10);
+          }
+        };
+        const drawVerticalFence = (fx: number) => {
+          gfx.fillStyle(0x5b391d, 1);
+          gfx.fillRect(fx, y, 4, h);
+          gfx.fillStyle(0x8a5b2e, 1);
+          gfx.fillRect(fx + 1, y, 2, h);
+          for (let py = y; py <= y + h - 8; py += 32) {
+            gfx.fillStyle(0x4a2d15, 1);
+            gfx.fillRect(fx - 1, py, 6, 10);
+            gfx.fillStyle(0x9a6939, 1);
+            gfx.fillRect(fx, py + 1, 4, 7);
+          }
+        };
+
+        drawHorizontalFence(y + 10);
+        drawHorizontalFence(y + h - 2);
+        drawVerticalFence(x + 2);
+        drawVerticalFence(x + w - 6);
+        objs.push(gfx);
+
+        // 2. Deterministic overgrown vegetation inside the locked zone (grass, weeds, bushes, stones, trees)
+        const seedBase = Number(plotId) * 97 + tierVal * 31;
+        const rand = (n: number) => {
+          const v = Math.sin(seedBase + n * 127.1) * 43758.5453;
+          return v - Math.floor(v);
+        };
+
+        // Scatter tall grass & weeds across interior tiles
+        const cols = Math.max(2, Math.floor(w / 32) - 1);
+        const rows = Math.max(2, Math.floor(h / 32) - 1);
+        let idx = 1;
+        for (let r = 1; r < rows; r++) {
+          for (let c = 1; c < cols; c++) {
+            const p = rand(idx++);
+            const tx = x + c * 32 + 16;
+            const ty = y + r * 32 + 16;
+            if (p < 0.24 && hasGrass) {
+              objs.push(this.add.image(tx, ty, "nature-tall-grass", Math.floor(rand(idx++) * 4)).setDepth(17));
+            } else if (p < 0.42 && hasWeeds) {
+              objs.push(this.add.image(tx, ty, "nature-weeds", Math.floor(rand(idx++) * 4)).setDepth(17));
+            } else if (p < 0.5 && hasStone) {
+              objs.push(this.add.image(tx, ty, "nat:stone-small", 0).setDepth(17));
+            }
+          }
+        }
+
+        // Place 2–3 bushes
+        for (let b = 0; b < 2; b++) {
+          const bx = x + 36 + rand(50 + b * 3) * Math.max(24, w - 72);
+          const by = y + 40 + rand(51 + b * 3) * Math.max(24, h - 80);
+          if (b === 0 && hasBushLg) {
+            objs.push(this.add.image(bx, by, "nat:bush-large", tierVal % 2).setOrigin(0.5, 0.85).setDepth(by));
+          } else if (hasBushSm) {
+            objs.push(this.add.image(bx, by, "nat:bush-small", 0).setOrigin(0.5, 0.85).setDepth(by));
+          }
+        }
+
+        // Place 1–2 broadleaf trees
+        if (hasTree) {
+          const treeCount = w >= 224 ? 2 : 1;
+          for (let t = 0; t < treeCount; t++) {
+            const tx = x + (w / (treeCount + 1)) * (t + 1) + (rand(80 + t) - 0.5) * 28;
+            const ty = y + 72 + rand(90 + t) * Math.max(24, h - 110);
+            objs.push(
+              this.add
+                .image(tx, ty, "nat:tree-broadleaf", (tierVal + t) % 2)
+                .setOrigin(0.5, 0.92)
+                .setDepth(ty),
+            );
+          }
+        }
+
+        // 3. Wooden lock sign with tier & price
+        const price = BALANCE.land.levels[tierVal - 1]?.price ?? 0;
+        const signText = `🔒 โซน ${tierVal} · ${price.toLocaleString("en-US")} G`;
+        const sign = this.add
+          .text(x + w / 2, y + h - 16, signText, {
+            fontFamily: '"Itim", "Noto Sans Thai", system-ui, sans-serif',
+            fontSize: "11px",
+            color: "#ffeec2",
+            backgroundColor: "rgba(48, 28, 12, 0.82)",
+            padding: { x: 6, y: 2 },
+            resolution: 2,
+          })
+          .setOrigin(0.5, 1)
+          .setDepth(y + h + 5);
+        objs.push(sign);
+
+        this.lockedLandOverlays.set(key, objs);
+      }
+    }
+
+    // Destroy overlays for any zone that just got unlocked or unmounted
+    for (const [key, objs] of this.lockedLandOverlays) {
+      if (!seen.has(key)) {
+        for (const obj of objs) obj.destroy();
+        this.lockedLandOverlays.delete(key);
+      }
+    }
   }
 
   private syncPlotSigns() {

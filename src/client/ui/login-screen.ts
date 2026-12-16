@@ -7,6 +7,7 @@ import { CharacterBaseWipPreview } from "./character-base-wip-preview.js";
 import { TownHud, type AdminAction, type EconomyAction, type OnboardingAction, type TownHudToast } from "./town-hud.js";
 import type { CharacterHudSnapshot, FarmTileView, WorldClockSnapshot } from "../game/game-hud-model.js";
 import type { RaidAlertState, TheftCastState } from "../game/crime-farm-model.js";
+import type { UpgradesSnapshot } from "../../server/modules/upgrades/service.js";
 import type { ShopCatalogSnapshot } from "../game/economy-model.js";
 import type { NpcDialogueView } from "../game/town-npcs.js";
 import type { ActiveQuestItem, QuestsSnapshot } from "./journal-modal.js";
@@ -36,6 +37,7 @@ export type LoginState =
       onboarding?: OnboardingState | null;
       shopOpen?: boolean;
       shopCatalog?: ShopCatalogSnapshot | null;
+      upgrades?: UpgradesSnapshot | null;
       activeStore?: { storeKind: StoreId; tileX: number; tileY: number } | null;
       backpackOpen?: boolean;
       mailboxOpen?: boolean;
@@ -205,6 +207,7 @@ export function LoginScreen({
       onOnboardingAction,
       shopOpen: state.shopOpen ?? false,
       shopCatalog: state.shopCatalog ?? null,
+      upgrades: state.upgrades ?? null,
       activeStore: state.activeStore ?? null,
       backpackOpen: state.backpackOpen ?? false,
       mailboxOpen: state.mailboxOpen ?? false,

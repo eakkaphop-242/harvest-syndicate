@@ -28,8 +28,8 @@ const ZONE_TH: Record<string, string> = {
 
 export function TownChat({ messages, onlinePlayers, disabled = false, onSend }: TownChatProps) {
   const [draft, setDraft] = useState("");
+  const [focused, setFocused] = useState(false);
   const [rosterOpen, setRosterOpen] = useState(false);
-  const [open, setOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
 
@@ -37,9 +37,9 @@ export function TownChat({ messages, onlinePlayers, disabled = false, onSend }: 
     if (logRef.current) {
       logRef.current.scrollTop = logRef.current.scrollHeight;
     }
-  }, [messages.length, open]);
+  }, [messages.length, focused]);
 
-  // Press Enter anywhere (when no modal/input is focused) to open & focus chat
+  // Press Enter anywhere (when no modal/input is focused) to focus chat immediately
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (disabled) return;
@@ -47,7 +47,8 @@ export function TownChat({ messages, onlinePlayers, disabled = false, onSend }: 
       if (tag === "INPUT" || tag === "TEXTAREA") return;
       if (e.key === "Enter" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault();
-        setOpen(true);
+        setRosterOpen(false);
+        setFocused(true);
         requestAnimationFrame(() => inputRef.current?.focus());
       }
     };
@@ -60,121 +61,110 @@ export function TownChat({ messages, onlinePlayers, disabled = false, onSend }: 
     const clean = draft.trim();
     if (!clean) {
       inputRef.current?.blur();
-      setOpen(false);
+      setFocused(false);
       return;
     }
     onSend(clean);
     setDraft("");
-    // Keep input open and focused so the player can keep chatting continuously;
-    // press Esc or empty Enter to close and return to movement.
     requestAnimationFrame(() => inputRef.current?.focus());
   };
 
-  const recent = messages.slice(-8);
+  const recent = messages.slice(focused ? -8 : -3);
 
   return h(
     "div",
-    { class: `town-chat${open ? " is-open" : ""}`, "aria-label": "แชทและชาวบ้านออนไลน์" },
-    h(
-      "div",
-      { class: "town-chat__bar" },
-      h(
-        "button",
-        {
-          type: "button",
-          class: `town-chat__tab${rosterOpen ? " is-active" : ""}`,
-          onClick: () => setRosterOpen((v) => !v),
-        },
-        h("span", { class: "town-chat__dot", "aria-hidden": true }),
-        h("span", null, `ชาวบ้าน (${onlinePlayers.length})`),
-      ),
-      h(
-        "button",
-        {
-          type: "button",
-          class: `town-chat__tab${open ? " is-active" : ""}`,
-          onClick: () => {
-            setOpen((v) => {
-              const next = !v;
-              if (next) requestAnimationFrame(() => inputRef.current?.focus());
-              else inputRef.current?.blur();
-              return next;
-            });
-          },
-        },
-        h("span", null, open ? "พับแชท" : "แชท"),
-        h("kbd", { class: "town-chat__kbd" }, "Enter"),
-      ),
-    ),
-
+    { class: `town-chat${focused ? " is-focused" : ""}`, "aria-label": "แชทและชาวบ้านออนไลน์" },
     rosterOpen
       ? h(
           "div",
-          { class: "town-chat__panel town-chat__roster", role: "region", "aria-label": "รายชื่อชาวบ้านออนไลน์" },
-          h("div", { class: "town-chat__panel-head" }, `ชาวบ้านออนไลน์ตอนนี้ (${onlinePlayers.length})`),
-          onlinePlayers.length === 0
-            ? h("div", { class: "town-chat__empty" }, "ยังไม่มีชาวบ้านออนไลน์")
-            : h(
-                "ul",
-                { class: "town-chat__roster-list" },
-                onlinePlayers.map((p) =>
-                  h(
-                    "li",
-                    { key: p.sessionId, class: "town-chat__roster-item" },
-                    h("span", { class: "town-chat__dot", "aria-hidden": true }),
-                    h("strong", null, p.isSelf ? `${p.name} (คุณ)` : p.name),
-                    h("span", { class: "town-chat__roster-zone" }, ZONE_TH[p.zone] ?? p.zone),
-                  ),
-                ),
+          { class: "town-chat__roster-box" },
+          h(
+            "div",
+            { class: "town-chat__roster-head" },
+            h("span", null, `ชาวบ้านออนไลน์ (${onlinePlayers.length})`),
+            h(
+              "button",
+              {
+                type: "button",
+                class: "town-chat__roster-close",
+                onClick: () => setRosterOpen(false),
+                "aria-label": "ปิดรายชื่อชาวบ้าน",
+              },
+              "×",
+            ),
+          ),
+          h(
+            "ul",
+            { class: "town-chat__roster-list" },
+            onlinePlayers.map((p) =>
+              h(
+                "li",
+                { key: p.sessionId, class: "town-chat__roster-item" },
+                h("span", { class: "town-chat__dot", "aria-hidden": true }),
+                h("strong", null, p.isSelf ? `${p.name} (คุณ)` : p.name),
+                h("span", { class: "town-chat__roster-zone" }, ZONE_TH[p.zone] ?? p.zone),
               ),
+            ),
+          ),
         )
       : null,
 
-    recent.length > 0 || open
-      ? h(
-          "div",
-          { class: "town-chat__panel town-chat__log-wrap" },
-          h(
+    h(
+      "div",
+      { class: "town-chat__feed", ref: logRef, "aria-live": "polite" },
+      recent.length === 0
+        ? h(
             "div",
-            { class: "town-chat__log", ref: logRef, "aria-live": "polite" },
-            recent.length === 0
-              ? h("div", { class: "town-chat__empty" }, "พิมพ์ทักทายชาวบ้านได้เลย (กด Esc เพื่อปิดช่องพิมพ์)")
-              : recent.map((m) =>
-                  h(
-                    "div",
-                    { key: m.id, class: "town-chat__line" },
-                    h("span", { class: "town-chat__zone" }, ZONE_TH[m.zone] ?? m.zone),
-                    h("strong", { class: "town-chat__sender" }, `${m.name}:`),
-                    h("span", { class: "town-chat__text" }, m.text),
-                  ),
-                ),
+            { class: "town-chat__line town-chat__line--hint" },
+            h("strong", { class: "town-chat__sender" }, "มิ้นท์:"),
+            h("span", { class: "town-chat__text" }, "ทักทายชาวบ้านได้เลย (Esc ปิด)"),
+          )
+        : recent.map((m) =>
+            h(
+              "div",
+              { key: m.id, class: "town-chat__line" },
+              h("strong", { class: "town-chat__sender" }, `${m.name}:`),
+              h("span", { class: "town-chat__text" }, m.text),
+            ),
           ),
-          open
-            ? h(
-                "form",
-                { class: "town-chat__form", onSubmit: submit },
-                h("input", {
-                  ref: inputRef,
-                  type: "text",
-                  maxLength: 160,
-                  class: "town-chat__input",
-                  placeholder: "พิมพ์ข้อความ... (Enter ส่ง · Esc ปิด)",
-                  value: draft,
-                  onInput: (e: Event) => setDraft((e.target as HTMLInputElement).value),
-                  onKeyDown: (e: KeyboardEvent) => {
-                    e.stopPropagation();
-                    if (e.key === "Escape") {
-                      e.preventDefault();
-                      inputRef.current?.blur();
-                      setOpen(false);
-                    }
-                  },
-                  onKeyUp: (e: KeyboardEvent) => e.stopPropagation(),
-                }),
-                h("button", { type: "submit", class: "town-chat__send" }, "ส่ง"),
-              )
-            : null,
-        )
-      : null,
+    ),
+
+    h(
+      "form",
+      { class: "town-chat__bar", onSubmit: submit },
+      h("input", {
+        ref: inputRef,
+        type: "text",
+        maxLength: 160,
+        class: "town-chat__input",
+        placeholder: "พิมพ์ข้อความ... [Enter]",
+        value: draft,
+        onFocus: () => setFocused(true),
+        onBlur: () => setFocused(false),
+        onInput: (e: Event) => setDraft((e.target as HTMLInputElement).value),
+        onKeyDown: (e: KeyboardEvent) => {
+          e.stopPropagation();
+          if (e.key === "Escape") {
+            e.preventDefault();
+            inputRef.current?.blur();
+            setFocused(false);
+          }
+        },
+        onKeyUp: (e: KeyboardEvent) => e.stopPropagation(),
+      }),
+      h(
+        "button",
+        {
+          type: "button",
+          class: `town-chat__online-btn${rosterOpen ? " is-active" : ""}`,
+          onClick: () => setRosterOpen((v) => !v),
+          title: `ชาวบ้านออนไลน์ ${onlinePlayers.length} คน`,
+          "aria-label": `ดูรายชื่อชาวบ้านออนไลน์ (${onlinePlayers.length})`,
+        },
+        h("span", { class: "town-chat__dot", "aria-hidden": true }),
+        h("span", null, String(onlinePlayers.length)),
+      ),
+      h("button", { type: "submit", class: "town-chat__send" }, "ส่ง"),
+    ),
   );
 }

@@ -86,7 +86,7 @@ export const PROP_SPRITES: Record<string, WorldSpriteSpec> = {
   "planter-0": { key: "town:planter", url: "/game/sprites/town/planter.png", frameWidth: 64, frameHeight: 32, frame: 0 },
   "planter-1": { key: "town:planter", url: "/game/sprites/town/planter.png", frameWidth: 64, frameHeight: 32, frame: 1 },
   sign: { key: "town:signpost", url: "/game/sprites/town/signpost.png", frameWidth: 64, frameHeight: 64, frame: 0 },
-  streetlamp: { key: "town:streetlamp", url: "/game/sprites/town/streetlamp.png", frameWidth: 48, frameHeight: 96, frame: 0 },
+  streetlamp: { key: "town:streetlamp", url: "/game/sprites/town/streetlamp.png", frameWidth: 64, frameHeight: 96, frame: 0 },
   "stall-empty": { key: "town:stall-empty", url: "/game/sprites/town/stall-empty.png", frameWidth: 96, frameHeight: 96, frame: 0 },
   "topiary-0": { key: "town:topiary", url: "/game/sprites/town/topiary.png", frameWidth: 32, frameHeight: 64, frame: 0 },
   "topiary-1": { key: "town:topiary", url: "/game/sprites/town/topiary.png", frameWidth: 32, frameHeight: 64, frame: 1 },

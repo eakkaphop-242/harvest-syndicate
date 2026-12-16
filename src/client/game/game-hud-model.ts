@@ -1,6 +1,6 @@
 import { CROPS } from "../../shared/crops.js";
 import { FISH_ROSTER } from "../../shared/fishing.js";
-import { parseCropItem, parseFertilizerItem, parseFishItem } from "../../shared/items.js";
+import { parseCropItem, parseFertilizerItem, parseFishItem, parseResourceItem } from "../../shared/items.js";
 import type { Ack } from "../../shared/protocol.js";
 import type { FacingDir } from "./character-sprite-baker.js";
 import type { StoresSnapshot } from "./economy-model.js";
@@ -125,6 +125,16 @@ export function describeItem(itemId: string): ItemDisplay {
       spriteUrl: `/game/sprites/items/fish/${slug}.png`,
     };
   }
+  const res = parseResourceItem(itemId);
+  if (res) {
+    const RES_META = {
+      wood: { label: "ไม้", icon: "🪵", spriteUrl: "/game/sprites/nature/tree-stump.png" },
+      stone: { label: "หิน", icon: "🪨", spriteUrl: "/game/sprites/nature/stone-small.png" },
+      fiber: { label: "เส้นใยพืช", icon: "🌿", spriteUrl: "/game/sprites/nature/weeds.png" },
+    } as const;
+    const m = RES_META[res];
+    return { label: m.label, icon: m.icon, kind: "other", spriteUrl: m.spriteUrl };
+  }
   return { label: itemId, icon: "📦", kind: "other" };
 }
 
@@ -149,7 +159,8 @@ export type PlannedAction =
   | { type: "farm.till"; payload: { tileX: number; tileY: number } }
   | { type: "farm.water"; payload: { tileX: number; tileY: number } }
   | { type: "farm.plant"; payload: { tileX: number; tileY: number; itemId: string } }
-  | { type: "farm.fertilize"; payload: { tileX: number; tileY: number; itemId: string } };
+  | { type: "farm.fertilize"; payload: { tileX: number; tileY: number; itemId: string } }
+  | { type: "foraging.clear"; payload: { tileX: number; tileY: number } };
 
 export type TargetTileHighlight = {
   mode: "none" | "farm" | "interact";
@@ -238,6 +249,13 @@ export function resolvePrimaryAction(
   if (selectedItemId.startsWith("tool.wateringCan.")) {
     return { type: "farm.water", payload: target };
   }
+  if (
+    selectedItemId.startsWith("tool.axe.") ||
+    selectedItemId.startsWith("tool.pickaxe.") ||
+    selectedItemId.startsWith("tool.scythe.")
+  ) {
+    return { type: "foraging.clear", payload: target };
+  }
   const crop = parseCropItem(selectedItemId);
   if (crop?.kind === "seed") {
     return { type: "farm.plant", payload: { ...target, itemId: selectedItemId } };
@@ -285,6 +303,8 @@ const ACK_ERRORS_TH: Record<string, string> = {
   "farm.land_locked": "โซนที่ดินนี้ยังไม่ปลดล็อก — ไปที่ร้านมิ้นท์เพื่อขยายที่ดิน (B6)",
   "inventory.nothing_here": "ไม่มีของตกบนพื้นตรงนี้",
   "inventory.reserved": "ของกองนี้ยังติดสิทธิ์เจ้าของแปลง",
+  "foraging.no_node": "ไม่มีตอไม้ หิน หรือกอหญ้าให้เก็บตรงช่องนี้",
+  "foraging.wrong_tool": "ต้องใช้เครื่องมือให้ตรงชนิด (ขวาน=ตอไม้ · อีเต้อ=หิน · เคียว=หญ้า)",
 };
 
 export function formatAckToast(ack: Ack): { text: string; isError: boolean } | null {
@@ -303,6 +323,8 @@ export function formatAckToast(ack: Ack): { text: string; isError: boolean } | n
         return { text: "เก็บเกี่ยวสำเร็จ!", isError: false };
       case "inventory.pickup":
         return { text: "เก็บของใส่กระเป๋าแล้ว", isError: false };
+      case "foraging.clear":
+        return { text: "เก็บทรัพยากรเข้ากระเป๋าแล้ว!", isError: false };
       default:
         return null;
     }

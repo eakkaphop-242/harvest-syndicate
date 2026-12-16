@@ -2,9 +2,11 @@ import Phaser from "phaser";
 import type { Room } from "@colyseus/sdk";
 import { BALANCE } from "../../shared/balance-config.js";
 import { CROPS } from "../../shared/crops.js";
+import { WILD_NODES } from "../../shared/foraging.js";
 import { STORE_IDS, type StoreId } from "../../shared/inventory.js";
 import type { Season } from "../../shared/items.js";
 import { ServerMessages, type Ack, type CharacterAppearance } from "../../shared/protocol.js";
+import { audioEngine } from "../game/audio-engine.js";
 import { computeAtmosphere, type AtmosphereState } from "../game/economy-model.js";
 import { formatPlotOwnerLabel } from "../game/crime-farm-model.js";
 import { TOWN_NPCS, type TownNpcDef, type TownNpcId } from "../game/town-npcs.js";
@@ -174,6 +176,37 @@ async function loadWorldLayout(): Promise<WorldLayout> {
   return cachedWorldLayout;
 }
 
+type StreetLampGlow = {
+  sprite?: Phaser.GameObjects.Image;
+  footX: number;
+  footY: number;
+  outer: Phaser.GameObjects.Arc;
+  inner: Phaser.GameObjects.Arc;
+};
+
+function resolveLampVisual(zone: string, winter: boolean, lit: boolean): { frame: number; glowDx: number; glowDy: number } {
+  const litOffset = lit ? 1 : 0;
+  if (zone === "town-plaza") {
+    return winter
+      ? { frame: 4 + litOffset, glowDx: 0, glowDy: -74 } // Double-headed wrought-iron plaza lamppost (snow)
+      : { frame: 0 + litOffset, glowDx: 0, glowDy: -76 }; // Classic wrought-iron town lamppost
+  }
+  if (zone === "town-civic") {
+    return winter
+      ? { frame: 2 + litOffset, glowDx: 0, glowDy: -76 } // Tall slender iron park lamppost (snow)
+      : { frame: 0 + litOffset, glowDx: 0, glowDy: -76 }; // Classic wrought-iron town lamppost
+  }
+  if (zone === "mountain") {
+    return winter
+      ? { frame: 10 + litOffset, glowDx: 0, glowDy: -64 } // Wooden post lantern with snow-capped stone base
+      : { frame: 8 + litOffset, glowDx: 18, glowDy: -58 }; // Rustic wooden hanging lantern post
+  }
+  // farm-lane-1, town-docks, beach — rustic wooden beam hanging lantern post
+  return winter
+    ? { frame: 6 + litOffset, glowDx: 18, glowDy: -58 } // Snow-capped wooden hanging lantern
+    : { frame: 8 + litOffset, glowDx: 18, glowDy: -58 }; // Standard wooden hanging lantern
+}
+
 type MountedZoneChunk = {
   zone: string;
   ox: number;
@@ -185,7 +218,7 @@ type MountedZoneChunk = {
   animatedTiles: Array<{ tile: Phaser.Tilemaps.Tile; frames: number[]; duration: number; firstgid: number }>;
   canalPoints: Array<{ x: number; y: number }>;
   fountainPoints: Array<{ x: number; y: number; depth: number }>;
-  lampGlows: Array<{ sprite?: Phaser.GameObjects.Image; outer: Phaser.GameObjects.Arc; inner: Phaser.GameObjects.Arc }>;
+  lampGlows: StreetLampGlow[];
 };
 
 async function loadBuildingsManifest(): Promise<BuildingsManifest> {
@@ -258,6 +291,9 @@ export class TownScene extends Phaser.Scene {
   private landLevelsByPlot = new Map<string, number>();
   private landLevelsFetched = false;
   private lockedLandOverlays = new Map<string, Phaser.GameObjects.GameObject[]>();
+  private clearedWildNodeIds = new Set<string>();
+  private wildNodesFetched = false;
+  private wildNodeSprites = new Map<string, Phaser.GameObjects.Image>();
 
   private atmosphere: AtmosphereState = computeAtmosphere("spring", 10, "sunny");
   private liveWorldAtmos: { season: Season; minuteOfDay: number; weather: string } = {
@@ -323,6 +359,8 @@ export class TownScene extends Phaser.Scene {
   private reqSeq = 0;
 
   private avatars = new Map<string, PlayerAvatar>();
+  private actionMotion: { until: number; duration: number; facing: FacingDir } | null = null;
+  private npcTalkPrompt?: Phaser.GameObjects.Text;
   private speechBubbles = new Map<string, { container: Phaser.GameObjects.Container; expiresAt: number }>();
   private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
   private wasd?: {
@@ -418,6 +456,18 @@ export class TownScene extends Phaser.Scene {
         frameHeight: 32,
       });
     }
+    if (!this.textures.exists("nature-tree-stump")) {
+      this.load.image("nature-tree-stump", "/game/sprites/nature/tree-stump.png");
+    }
+    if (!this.textures.exists("items-tools")) {
+      this.load.spritesheet("items-tools", "/game/sprites/items/tools.png", {
+        frameWidth: 32,
+        frameHeight: 32,
+      });
+    }
+    if (!this.textures.exists("items-compost")) {
+      this.load.image("items-compost", "/game/sprites/items/compost-bag.png");
+    }
     if (!this.textures.exists("town:bridge-cozy")) {
       this.load.image("town:bridge-cozy", "/game/sprites/town/bridge-cozy.png");
     }
@@ -436,6 +486,13 @@ export class TownScene extends Phaser.Scene {
         this.load.spritesheet(key, `/game/sprites/crops/${slug}-stages.png`, {
           frameWidth: 32,
           frameHeight: crop.tall ? 64 : 32,
+        });
+      }
+      const iconKey = `crop-icon:${slug}`;
+      if (!this.textures.exists(iconKey)) {
+        this.load.spritesheet(iconKey, `/game/sprites/crops/${slug}-icons.png`, {
+          frameWidth: 32,
+          frameHeight: 32,
         });
       }
     }
@@ -487,6 +544,27 @@ export class TownScene extends Phaser.Scene {
         const wx = pointer.worldX;
         const wy = pointer.worldY;
         const meW = this.toScenePos(me.zone, me.x, me.y);
+
+        // Left-clicking directly on an NPC: talk only when standing right next to them (<= 54px); otherwise walk over!
+        for (const npc of this.npcActors.values()) {
+          if (npc.def.zone !== this.activeZone || !npc.sprite.visible) continue;
+          const hitNpc = Math.hypot(wx - npc.sprite.x, wy - (npc.sprite.y - 20)) <= 26;
+          if (hitNpc) {
+            const distToNpc = Math.hypot(me.x - npc.x, me.y - npc.y);
+            if (distToNpc <= 54) {
+              this.clickMoveTarget = null;
+              const dx = me.x - npc.x;
+              const dy = me.y - npc.y;
+              npc.facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up";
+              npc.pauseMs = 3000;
+              this.onTalkNpc?.(npc.def.id);
+              return;
+            }
+            this.setClickMoveTarget(npc.sprite.x, npc.sprite.y + 16);
+            return;
+          }
+        }
+
         const dist = Math.hypot(wx - meW.wx, wy - meW.wy);
         const selected = this.getSelectedItemId?.() ?? null;
         const holdingActionItem = Boolean(
@@ -647,6 +725,9 @@ export class TownScene extends Phaser.Scene {
       npc.label.destroy();
     }
     this.npcActors.clear();
+    this.actionMotion = null;
+    this.npcTalkPrompt?.destroy();
+    this.npcTalkPrompt = undefined;
     for (const b of this.speechBubbles.values()) {
       b.container.destroy();
     }
@@ -660,6 +741,11 @@ export class TownScene extends Phaser.Scene {
     }
     this.lockedLandOverlays.clear();
     this.landLevelsFetched = false;
+    for (const img of this.wildNodeSprites.values()) {
+      img.destroy();
+    }
+    this.wildNodeSprites.clear();
+    this.wildNodesFetched = false;
     this.clearFarmVisuals();
     this.clearWeatherParticles();
     this.seasonTintRect?.destroy();
@@ -760,6 +846,8 @@ export class TownScene extends Phaser.Scene {
   }
 
   private initAtmosphereOverlays() {
+    const src = this.atmosPreview ?? this.liveWorldAtmos;
+    this.atmosphere = computeAtmosphere(src.season, src.minuteOfDay, src.weather);
     const w = this.scale.width;
     const h = this.scale.height;
     this.seasonTintRect = this.add
@@ -783,17 +871,14 @@ export class TownScene extends Phaser.Scene {
     this.atmosphere = next;
     this.seasonTintRect?.setFillStyle(next.seasonTintColor, next.seasonTintAlpha);
     this.ambientTintRect?.setFillStyle(next.ambientColor, next.ambientAlpha);
-    const lampFrame =
-      this.liveWorldAtmos.season === "winter" || this.atmosPreview?.season === "winter"
-        ? 2
-        : next.lampGlowAlpha >= 0.2
-          ? 1
-          : 0;
+    const isWinter = (this.atmosPreview?.season ?? this.liveWorldAtmos.season) === "winter";
+    const isLit = next.lampGlowAlpha >= 0.2;
     for (const chunk of this.mountedChunks.values()) {
+      const lampVis = resolveLampVisual(chunk.zone, isWinter, isLit);
       for (const glow of chunk.lampGlows) {
-        glow.sprite?.setFrame(lampFrame);
-        glow.outer.setAlpha(next.lampGlowAlpha * 0.16);
-        glow.inner.setAlpha(next.lampGlowAlpha * 0.28);
+        glow.sprite?.setFrame(lampVis.frame);
+        glow.outer.setPosition(glow.footX + lampVis.glowDx, glow.footY + lampVis.glowDy).setAlpha(next.lampGlowAlpha * 0.24);
+        glow.inner.setPosition(glow.footX + lampVis.glowDx, glow.footY + lampVis.glowDy).setAlpha(next.lampGlowAlpha * 0.48);
       }
     }
     if (modeChanged) this.clearWeatherParticles();
@@ -880,10 +965,10 @@ export class TownScene extends Phaser.Scene {
 
     const layers = Array.isArray(this.activeMapData.layers) ? (this.activeMapData.layers as TiledLayer[]) : [];
 
-    // 0) Check nearby live town NPCs (Mint / Mochi)
+    // 0) Check nearby live town NPCs (Mint / Mochi — must be visible/daytime and within 54px)
     for (const npc of this.npcActors.values()) {
-      if (npc.def.zone !== this.activeZone) continue;
-      if (Math.hypot(me.x - npc.x, me.y - npc.y) <= 62) {
+      if (npc.def.zone !== this.activeZone || !npc.sprite.visible) continue;
+      if (Math.hypot(me.x - npc.x, me.y - npc.y) <= 54) {
         const dx = me.x - npc.x;
         const dy = me.y - npc.y;
         npc.facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up";
@@ -995,6 +1080,7 @@ export class TownScene extends Phaser.Scene {
     const reqId = ++this.reqSeq;
     try {
       this.room.send(planned.type, { reqId, data: planned.payload });
+      this.triggerActionAnimation(planned.type, selectedItemId, normalizeFacing(me.facing), target.tileX, target.tileY);
     } catch {
       // Ignore if socket closed
     }
@@ -1409,7 +1495,7 @@ export class TownScene extends Phaser.Scene {
     oy: number,
     out: Phaser.GameObjects.GameObject[],
     fountains: Array<{ x: number; y: number; depth: number }>,
-    lampGlows: Array<{ outer: Phaser.GameObjects.Arc; inner: Phaser.GameObjects.Arc }>,
+    lampGlows: StreetLampGlow[],
   ) {
     const layers = Array.isArray(mapData.layers) ? (mapData.layers as TiledLayer[]) : [];
 
@@ -1446,17 +1532,21 @@ export class TownScene extends Phaser.Scene {
         fountains.push({ x: footX, y: footY - 68, depth: depth + 0.2 });
       }
       if (obj.name === "streetlamp") {
-        const lampY = footY - 46;
+        const isWinter = (this.atmosPreview?.season ?? this.liveWorldAtmos.season) === "winter";
+        const lampVis = resolveLampVisual(zone, isWinter, this.atmosphere.lampGlowAlpha >= 0.2);
+        img.setFrame(lampVis.frame);
+        const lampX = footX + lampVis.glowDx;
+        const lampY = footY + lampVis.glowDy;
         const outer = this.add
-          .circle(footX, lampY, 44, 0xffc66b, this.atmosphere.lampGlowAlpha * 0.28)
+          .circle(lampX, lampY, 44, 0xffc66b, this.atmosphere.lampGlowAlpha * 0.24)
           .setBlendMode(Phaser.BlendModes.ADD)
           .setDepth(1901.4);
         const inner = this.add
-          .circle(footX, lampY, 16, 0xfff0b3, this.atmosphere.lampGlowAlpha * 0.62)
+          .circle(lampX, lampY, 15, 0xfff0aa, this.atmosphere.lampGlowAlpha * 0.48)
           .setBlendMode(Phaser.BlendModes.ADD)
           .setDepth(1901.5);
         out.push(outer, inner);
-        lampGlows.push({ outer, inner });
+        lampGlows.push({ sprite: img, footX, footY, outer, inner });
       }
     }
   }
@@ -1464,6 +1554,32 @@ export class TownScene extends Phaser.Scene {
   private applyCameraBounds() {
     if (this.adminActive) return;
     if (this.inOutdoorWorld && this.worldLayout) {
+      const active = this.mountedChunks.get(this.activeZone);
+      if (active) {
+        let minX = active.ox;
+        let maxX = active.ox + active.map.widthInPixels;
+        let minY = active.oy;
+        let maxY = active.oy + active.map.heightInPixels;
+
+        // Only extend camera bounds along sides that have an actual mounted neighbor chunk
+        // so the camera stays seamless across roads but NEVER pans into blank L-shaped corners!
+        for (const other of this.mountedChunks.values()) {
+          if (other.zone === active.zone) continue;
+          const oMinX = other.ox;
+          const oMaxX = other.ox + other.map.widthInPixels;
+          const oMinY = other.oy;
+          const oMaxY = other.oy + other.map.heightInPixels;
+          const overlapY = oMinY < maxY - 32 && oMaxY > minY + 32;
+          const overlapX = oMinX < maxX - 32 && oMaxX > minX + 32;
+          if (overlapY && Math.abs(oMaxX - active.ox) <= 32) minX = Math.min(minX, oMinX);
+          if (overlapY && Math.abs(oMinX - (active.ox + active.map.widthInPixels)) <= 32) maxX = Math.max(maxX, oMaxX);
+          if (overlapX && Math.abs(oMaxY - active.oy) <= 32) minY = Math.min(minY, oMinY);
+          if (overlapX && Math.abs(oMinY - (active.oy + active.map.heightInPixels)) <= 32) maxY = Math.max(maxY, oMaxY);
+        }
+
+        this.cameras.main.setBounds(minX, minY, maxX - minX, maxY - minY);
+        return;
+      }
       const b = this.worldLayout.bounds;
       this.cameras.main.setBounds(b.minX, b.minY, b.maxX - b.minX, b.maxY - b.minY);
     } else if (this.currentMap) {
@@ -1496,12 +1612,8 @@ export class TownScene extends Phaser.Scene {
       const canalPoints: MountedZoneChunk["canalPoints"] = [];
       const fountainPoints: MountedZoneChunk["fountainPoints"] = [];
       const lampGlows: MountedZoneChunk["lampGlows"] = [];
-      const lampFrame =
-        this.liveWorldAtmos.season === "winter" || this.atmosPreview?.season === "winter"
-          ? 2
-          : this.atmosphere.lampGlowAlpha >= 0.2
-            ? 1
-            : 0;
+      const isWinter = (this.atmosPreview?.season ?? this.liveWorldAtmos.season) === "winter";
+      const lampVis = resolveLampVisual(zone, isWinter, this.atmosphere.lampGlowAlpha >= 0.2);
 
       if (tileset) {
         const animMap = cachedGroundMeta?.animations;
@@ -1526,20 +1638,21 @@ export class TownScene extends Phaser.Scene {
                   const footY = oy + (tile.y + 1) * 32;
                   const depth = worldYDepth(10, footY);
                   const sprite = this.add
-                    .image(footX, footY, "town:streetlamp", lampFrame)
+                    .image(footX, footY, "town:streetlamp", lampVis.frame)
                     .setOrigin(0.5, 1)
                     .setDepth(depth);
-                  const lampY = footY - 72;
+                  const lampX = footX + lampVis.glowDx;
+                  const lampY = footY + lampVis.glowDy;
                   const outer = this.add
-                    .circle(footX, lampY, 36, 0xffc66b, this.atmosphere.lampGlowAlpha * 0.16)
+                    .circle(lampX, lampY, 44, 0xffc66b, this.atmosphere.lampGlowAlpha * 0.24)
                     .setBlendMode(Phaser.BlendModes.ADD)
                     .setDepth(1901.4);
                   const inner = this.add
-                    .circle(footX, lampY, 12, 0xffe49a, this.atmosphere.lampGlowAlpha * 0.28)
+                    .circle(lampX, lampY, 15, 0xfff0aa, this.atmosphere.lampGlowAlpha * 0.48)
                     .setBlendMode(Phaser.BlendModes.ADD)
                     .setDepth(1901.5);
                   worldObjects.push(sprite, outer, inner);
-                  lampGlows.push({ sprite, outer, inner });
+                  lampGlows.push({ sprite, footX, footY, outer, inner });
                 }
                 return;
               }
@@ -1596,6 +1709,7 @@ export class TownScene extends Phaser.Scene {
         lampGlows,
       };
       this.mountedChunks.set(zone, chunk);
+      this.applyCameraBounds();
       return chunk;
     } catch (err) {
       console.error(`Failed to mount chunk "${zone}":`, err);
@@ -2090,7 +2204,260 @@ export class TownScene extends Phaser.Scene {
       void this.refreshLandLevels();
     }
     this.syncLockedLandZones();
+    if (!this.wildNodesFetched && this.mountedChunks.size > 0) {
+      this.wildNodesFetched = true;
+      void this.refreshWildNodes();
+    }
+    this.syncWildNodes();
+    this.updateLocalActionMotion();
+    this.updateNpcTalkPrompt();
     this.updateSpeechBubbles();
+  }
+
+  private triggerActionAnimation(
+    actionType: string,
+    itemId: string | null,
+    facing: FacingDir,
+    tileX: number,
+    tileY: number,
+  ) {
+    const duration = 230;
+    this.actionMotion = { until: Date.now() + duration, duration, facing };
+    const myAv = this.avatars.get(this.room?.sessionId);
+    if (!myAv || !myAv.sprite.visible) return;
+    const { wx, wy } = this.toScenePos(this.activeZone, tileX * 32 + 16, tileY * 32 + 16);
+    const depth = myAv.sprite.depth + 0.2;
+    this.spawnActionVfx(actionType, itemId, myAv.sprite.x, myAv.sprite.y - 14, facing, wx, wy, depth);
+  }
+
+  private updateLocalActionMotion() {
+    const myAv = this.avatars.get(this.room?.sessionId);
+    if (!myAv) return;
+    const motion = this.actionMotion;
+    if (!motion) {
+      if (myAv.sprite.scaleX !== 1 || myAv.sprite.scaleY !== 1 || myAv.sprite.angle !== 0) {
+        myAv.sprite.setScale(1, 1).setAngle(0);
+      }
+      return;
+    }
+    const now = Date.now();
+    if (now >= motion.until) {
+      this.actionMotion = null;
+      myAv.sprite.setScale(1, 1).setAngle(0);
+      return;
+    }
+    const t = 1 - (motion.until - now) / motion.duration;
+    // Snappy anticipation → forward lunge → settle (classic 2D pixel action punch)
+    const punch = Math.sin(t * Math.PI);
+    const tiltDir = motion.facing === "left" ? -1 : motion.facing === "right" ? 1 : 0;
+    const sx = 1 + punch * 0.1;
+    const sy = 1 - punch * 0.09;
+    myAv.sprite.setScale(sx, sy).setAngle(tiltDir * punch * 7);
+  }
+
+  private spawnActionVfx(
+    actionType: string,
+    itemId: string | null,
+    fromX: number,
+    fromY: number,
+    facing: FacingDir,
+    targetX: number,
+    targetY: number,
+    depth: number,
+  ) {
+    const id = itemId ?? "";
+    const isWater = actionType === "farm.water" || id.startsWith("tool.watering");
+    const isSeed = actionType === "farm.plant" || actionType === "farm.fertilize";
+    const isHarvest = actionType === "farm.harvest";
+    const isClear = actionType === "foraging.clear";
+
+    // Pixel slash / swing arc in front of player for physical tool actions
+    if (!isSeed && !isWater && !isHarvest) {
+      const dx = facing === "left" ? -14 : facing === "right" ? 14 : 0;
+      const dy = facing === "up" ? -14 : facing === "down" ? 12 : -2;
+      const arcColor = isClear && id.includes("pickaxe") ? 0xdde6f2 : 0xfff3c4;
+      const arc = this.add.rectangle(fromX + dx * 0.6, fromY + dy * 0.6, 14, 3, arcColor, 0.92).setDepth(depth + 0.1);
+      const startAngle = facing === "left" ? 45 : facing === "right" ? -45 : -35;
+      const endAngle = facing === "left" ? -55 : facing === "right" ? 55 : 40;
+      arc.setAngle(startAngle);
+      this.tweens.add({
+        targets: arc,
+        x: fromX + dx,
+        y: fromY + dy,
+        angle: endAngle,
+        alpha: 0,
+        scaleX: 1.35,
+        duration: 180,
+        ease: "Cubic.easeOut",
+        onComplete: () => arc.destroy(),
+      });
+    }
+
+    // Pixel-locked particles tailored to the action
+    if (isWater) {
+      const colors = [0x4fb3f6, 0x9be2ff, 0xe8fbff];
+      for (let i = 0; i < 7; i++) {
+        const drop = this.add
+          .rectangle(fromX + (Math.random() - 0.5) * 6, fromY, 3, 3, colors[i % colors.length], 0.95)
+          .setDepth(depth + 0.15);
+        this.tweens.add({
+          targets: drop,
+          x: targetX + (Math.random() - 0.5) * 18,
+          y: targetY + (Math.random() - 0.5) * 12,
+          alpha: 0,
+          duration: 240 + i * 24,
+          ease: "Quad.easeIn",
+          onComplete: () => drop.destroy(),
+        });
+      }
+      return;
+    }
+
+    if (isSeed) {
+      const colors = actionType === "farm.fertilize" ? [0x88b848, 0x5c8532, 0xc9a050] : [0xf3db7c, 0xc7a246, 0x9bd15a];
+      for (let i = 0; i < 6; i++) {
+        const speck = this.add
+          .rectangle(fromX, fromY - 2, 3, 3, colors[i % colors.length], 1)
+          .setDepth(depth + 0.15);
+        this.tweens.add({
+          targets: speck,
+          x: targetX + (Math.random() - 0.5) * 18,
+          y: targetY + (Math.random() - 0.5) * 12,
+          alpha: 0,
+          duration: 230 + i * 20,
+          ease: "Quad.easeOut",
+          onComplete: () => speck.destroy(),
+        });
+      }
+      return;
+    }
+
+    if (isHarvest) {
+      const colors = [0xffe77a, 0x8be25c, 0xffffff];
+      for (let i = 0; i < 6; i++) {
+        const spark = this.add
+          .rectangle(targetX + (Math.random() - 0.5) * 16, targetY, 3, 3, colors[i % colors.length], 1)
+          .setDepth(depth + 0.15);
+        this.tweens.add({
+          targets: spark,
+          y: targetY - 18 - Math.random() * 10,
+          alpha: 0,
+          duration: 300 + i * 25,
+          ease: "Quad.easeOut",
+          onComplete: () => spark.destroy(),
+        });
+      }
+      return;
+    }
+
+    // Dirt / wood / stone / leaf chips on impact
+    const colors = isClear
+      ? id.includes("pickaxe")
+        ? [0x9ea8b4, 0xdce4ee, 0x67707c]
+        : id.includes("scythe")
+          ? [0x67b844, 0x9ce06c, 0x3b7a28]
+          : [0xc48a4c, 0x8c5628, 0xe8ba7a]
+      : [0x8f5b31, 0x623b1c, 0xba8856];
+    for (let i = 0; i < 6; i++) {
+      const chip = this.add
+        .rectangle(targetX + (Math.random() - 0.5) * 10, targetY, 3, 3, colors[i % colors.length], 1)
+        .setDepth(depth + 0.15);
+      const vx = (Math.random() - 0.5) * 24;
+      const vy = -12 - Math.random() * 12;
+      this.tweens.add({
+        targets: chip,
+        x: targetX + vx,
+        y: targetY + vy,
+        alpha: 0,
+        duration: 240 + i * 20,
+        ease: "Quad.easeOut",
+        onComplete: () => chip.destroy(),
+      });
+    }
+  }
+
+  private updateNpcTalkPrompt() {
+    const playersMap = (this.room?.state as { players?: Map<string, RemotePlayerState> } | undefined)?.players;
+    const me = playersMap?.get(this.room?.sessionId);
+    if (!me) {
+      this.npcTalkPrompt?.setVisible(false);
+      return;
+    }
+    let nearest: { x: number; y: number; text: string } | null = null;
+    let bestDist = 54;
+    for (const npc of this.npcActors.values()) {
+      if (npc.def.zone !== this.activeZone || !npc.sprite.visible) continue;
+      const d = Math.hypot(me.x - npc.x, me.y - npc.y);
+      if (d < bestDist) {
+        bestDist = d;
+        nearest = {
+          x: npc.sprite.x,
+          y: npc.sprite.y - 64,
+          text: npc.def.id === "mint" ? "[F / คลิก] คุยกับมิ้นท์ · ร้านเมล็ด" : `[F / คลิก] คุยกับ${npc.def.nameTh}`,
+        };
+      }
+    }
+    if (!nearest) {
+      this.npcTalkPrompt?.setVisible(false);
+      return;
+    }
+    if (!this.npcTalkPrompt) {
+      this.npcTalkPrompt = this.add
+        .text(nearest.x, nearest.y, nearest.text, {
+          fontFamily: '"Itim", "Noto Sans Thai", system-ui, sans-serif',
+          fontSize: "10px",
+          color: "#fff8d6",
+          backgroundColor: "rgba(58, 35, 16, 0.88)",
+          padding: { x: 6, y: 2 },
+          resolution: 2,
+        })
+        .setOrigin(0.5, 1)
+        .setDepth(900);
+    } else {
+      if (this.npcTalkPrompt.text !== nearest.text) this.npcTalkPrompt.setText(nearest.text);
+      this.npcTalkPrompt.setPosition(nearest.x, nearest.y).setVisible(true);
+    }
+  }
+
+  public async refreshWildNodes(): Promise<void> {
+    try {
+      const res = await fetch("/api/foraging/nodes", { credentials: "same-origin" });
+      if (!res.ok) return;
+      const body = (await res.json()) as { clearedIds?: string[] };
+      this.clearedWildNodeIds = new Set(body.clearedIds ?? []);
+      this.syncWildNodes();
+    } catch {
+      // Non-fatal
+    }
+  }
+
+  private syncWildNodes() {
+    const seen = new Set<string>();
+    for (const node of WILD_NODES) {
+      if (this.clearedWildNodeIds.has(node.id)) continue;
+      const chunk = this.mountedChunks.get(node.zone);
+      if (!chunk) continue;
+      seen.add(node.id);
+      if (this.wildNodeSprites.has(node.id)) continue;
+
+      const wx = chunk.ox + node.tx * 32 + 16;
+      const wy = chunk.oy + node.ty * 32 + 22;
+      let img: Phaser.GameObjects.Image | null = null;
+      if (node.kind === "stump" && this.textures.exists("nature-tree-stump")) {
+        img = this.add.image(wx, wy, "nature-tree-stump").setOrigin(0.5, 0.78).setDepth(wy);
+      } else if (node.kind === "rock" && this.textures.exists("nat:stone-small")) {
+        img = this.add.image(wx, wy, "nat:stone-small", 0).setOrigin(0.5, 0.78).setDepth(wy);
+      } else if (node.kind === "weeds" && this.textures.exists("nature-weeds")) {
+        img = this.add.image(wx, wy, "nature-weeds", 0).setOrigin(0.5, 0.78).setDepth(wy);
+      }
+      if (img) this.wildNodeSprites.set(node.id, img);
+    }
+    for (const [id, img] of this.wildNodeSprites) {
+      if (!seen.has(id)) {
+        img.destroy();
+        this.wildNodeSprites.delete(id);
+      }
+    }
   }
 
   public showSpeechBubble(sessionId: string, text: string): void {
@@ -2403,8 +2770,9 @@ export class TownScene extends Phaser.Scene {
 
   private updateTownNpcs(delta: number) {
     const dt = delta / 1000;
+    const isNightCurfew = this.atmosphere.phase === "night";
     for (const def of TOWN_NPCS) {
-      const visible = this.inOutdoorWorld ? this.mountedChunks.has(def.zone) : this.activeZone === def.zone;
+      const visible = !isNightCurfew && (this.inOutdoorWorld ? this.mountedChunks.has(def.zone) : this.activeZone === def.zone);
       let actor = this.npcActors.get(def.id);
       if (!visible) {
         if (actor) {

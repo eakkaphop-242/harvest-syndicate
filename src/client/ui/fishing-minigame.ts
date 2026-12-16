@@ -2,6 +2,7 @@ import { h } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import { FISHING_PLAYTEST } from "../../shared/fishing.js";
 import type { FishingCatch, FishingProgress } from "../../shared/protocol.js";
+import { audioEngine } from "../game/audio-engine.js";
 import { ItemIcon } from "./item-icon.js";
 import "./fishing-minigame.css";
 
@@ -78,6 +79,8 @@ export function FishingMinigame({
     if (phase !== "fight") {
       resetControls(false);
     }
+    if (phase === "hook") audioEngine.playSfx("fishBite");
+    else if (phase === "caught") audioEngine.playSfx("fishCatch");
   }, [phase]);
 
   useEffect(() => {

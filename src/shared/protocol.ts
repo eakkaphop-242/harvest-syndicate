@@ -81,6 +81,9 @@ export const AckCode = z.enum([
   "boat.not_at_dock", // ไม่อยู่จุดขึ้นเรือ
   "boat.not_in_boat", // ไม่ได้กำลังบังคับเรือ
   "boat.no_safe_dock", // ไม่มีจุดลงเรือปลอดภัย
+  // --- เคลียร์พื้นที่/ของป่า ---
+  "foraging.no_node", // ไม่มีตอไม้/หิน/หญ้าตรงช่องนี้ (หรือเพิ่งถูกเก็บไป)
+  "foraging.wrong_tool", // ต้องใช้เครื่องมือให้ตรงชนิด (ขวาน/อีเต้อ/เคียว)
   // --- สัญญาจ้างบอดี้การ์ด (F1 / #133) ---
   "contracts.self_hire", // จ้างตัวเองไม่ได้
   "contracts.not_found", // ไม่พบสัญญาจ้าง
@@ -331,6 +334,8 @@ export const ClientMessages = {
   "fishing.cancel": z.object({}).strict(),
   /** แชทในเมือง: ส่งข้อความสั้น ๆ ออกไปให้เพื่อนในหมู่บ้านเห็น + บอลลูนบนหัว */
   "chat.send": z.object({ text: z.string().trim().min(1).max(160) }).strict(),
+  /** เคลียร์ตอไม้/ก้อนหิน/หญ้ารก ด้วยขวาน/อีเต้อ/เคียว */
+  "foraging.clear": z.object(Tile).strict(),
   /** ปุ่ม "ทำปุ๋ย": ผักเน่าในกระเป๋า → ปุ๋ยหมัก `bags` ถุง (client คิดจำนวนสูงสุดด้วย `compostFromRotten`) · เพดาน 1000 กันค่ามหาศาล ไม่ใช่ค่าเกม */
   "inventory.makeCompost": z.object({ bags: posInt(1000) }).strict(),
   /** ฝาก: กระเป๋าช่อง `slot` → ที่เก็บที่ช่อง tileX,tileY (ตรงหน้าหรือช่องที่ยืน) */
@@ -341,6 +346,7 @@ export const ClientMessages = {
   "dev.echo": z.object({ n: uint(1000) }).strict(),
   "dev.fail": z.object({}).strict(),
   "dev.spend": z.object({ amount: posInt(1000) }).strict(),
+  "dev.teleport": z.object({ zone: z.string().min(1).max(64) }).strict(),
 } satisfies Record<string, z.ZodType>;
 export type ClientMessageName = keyof typeof ClientMessages;
 

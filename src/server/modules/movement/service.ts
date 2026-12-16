@@ -109,6 +109,25 @@ export function createMovement(maps: Map<string, GameMap>, params: MoveParams, s
     startZone: start.zone,
     /** ผู้เล่นใหม่ — วางที่จุดเกิด (ตำแหน่งล่าสุดจาก DB รอ auth #37) */
     spawn(p: Mover, id?: string) { placeAt(p, start.zone, start.spawn); if (id) bodies.set(id, p); },
+    /** วาร์ปสำหรับโหมดทดสอบในเครื่อง (dev.teleport เท่านั้น — ปิดบน production) */
+    teleport(id: string, zone: string): boolean {
+      const p = bodies.get(id);
+      const map = maps.get(zone);
+      if (!p || !map) return false;
+      const firstSpawn = [...map.spawns.keys()][0];
+      p.boating = false;
+      p.moving = false;
+      intents.delete(id);
+      if (firstSpawn) {
+        placeAt(p, zone, firstSpawn);
+      } else {
+        p.zone = zone;
+        p.x = Math.floor(map.widthPx / 2);
+        p.y = Math.floor(map.heightPx / 2);
+        p.level = 0;
+      }
+      return true;
+    },
     /** ตำแหน่ง/ทิศปัจจุบัน (ของจริงจาก server) — null = ไม่อยู่ในโลก */
     locate(id: string): Readonly<Mover> | null { return bodies.get(id) ?? null; },
     /** ออกจากโลกจริง */

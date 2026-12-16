@@ -9,16 +9,22 @@ import {
   seasonLabelTh,
   type ShopCatalogSnapshot,
 } from "../game/economy-model.js";
+import type { ToolKind } from "../../shared/upgrades.js";
+import type { UpgradesSnapshot } from "../../server/modules/upgrades/service.js";
+import { ItemIcon } from "./item-icon.js";
 import "./economy-modals.css";
 
 export interface ShopModalProps {
   coins: number;
   bag: readonly BagItem[];
   catalog: ShopCatalogSnapshot | null;
+  upgrades?: UpgradesSnapshot | null;
   busy: boolean;
   feedback: { tone: "ok" | "err"; text: string } | null;
   onBuySeed: (itemId: string, qty: number) => void;
   onSellCrop: (slot: number, itemId: string, qty: number) => void;
+  onUpgradeTool?: (kind: ToolKind) => void;
+  onExpandLand?: () => void;
   onClose: () => void;
 }
 
@@ -26,13 +32,16 @@ export function ShopModal({
   coins,
   bag,
   catalog,
+  upgrades = null,
   busy,
   feedback,
   onBuySeed,
   onSellCrop,
+  onUpgradeTool,
+  onExpandLand,
   onClose,
 }: ShopModalProps) {
-  const [tab, setTab] = useState<"buy" | "sell">("buy");
+  const [tab, setTab] = useState<"buy" | "sell" | "upgrades">("buy");
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -111,6 +120,17 @@ export function ShopModal({
           },
           `ขายผลผลิตสด (${sellableItems.length})`,
         ),
+        h(
+          "button",
+          {
+            type: "button",
+            role: "tab",
+            "aria-selected": tab === "upgrades",
+            class: `econ-tab${tab === "upgrades" ? " is-active" : ""}`,
+            onClick: () => setTab("upgrades"),
+          },
+          "เครื่องมือ & ที่ดิน (B6)",
+        ),
       ),
       feedback
         ? h("div", { class: `econ-status-banner ${feedback.tone === "ok" ? "is-ok" : "is-err"}` }, feedback.text)
@@ -118,7 +138,157 @@ export function ShopModal({
       h(
         "div",
         { class: "econ-body" },
-        !catalog
+        tab === "upgrades"
+          ? !upgrades
+            ? h("div", { class: "econ-empty" }, "กำลังโหลดข้อมูลเครื่องมือและที่ดิน...")
+            : h(
+                "div",
+                { class: "econ-list" },
+                // B6 Land Expansion section
+                h(
+                  "section",
+                  { class: "econ-col" },
+                  h(
+                    "div",
+                    { class: "econ-col-head" },
+                    h("span", null, "ขยายที่ดินแปลงฟาร์ม (B6)"),
+                    h(
+                      "span",
+                      { class: "econ-cap-badge" },
+                      upgrades.land
+                        ? `แปลง #${upgrades.land.plot} · เปิดแล้ว ${upgrades.land.level}/${upgrades.land.maxLevel} โซน`
+                        : "ยังไม่มีแปลงฟาร์ม",
+                    ),
+                  ),
+                  upgrades.land
+                    ? h(
+                        "div",
+                        { class: "econ-list" },
+                        h(
+                          "div",
+                          { class: "econ-row" },
+                          h(
+                            "div",
+                            { class: "econ-row-info" },
+                            h(
+                              "div",
+                              { class: "econ-row-title" },
+                              upgrades.land.nextLevel != null
+                                ? `เปิดโซนที่ดินขั้น ${upgrades.land.nextLevel} (รื้อรั้วและเคลียร์ต้นไม้)`
+                                : "ปลดล็อกที่ดินครบทั้ง 6 โซนแล้ว!",
+                            ),
+                            h(
+                              "div",
+                              { class: "econ-row-meta" },
+                              upgrades.land.levels.map((lv) =>
+                                h(
+                                  "span",
+                                  {
+                                    key: lv.level,
+                                    class: `econ-tag${lv.unlocked ? " is-fresh" : ""}`,
+                                  },
+                                  `${lv.unlocked ? "✓" : "🔒"} ขั้น ${lv.level} (${lv.w}×${lv.h})`,
+                                ),
+                              ),
+                            ),
+                          ),
+                          upgrades.land.nextPrice != null
+                            ? h(
+                                "div",
+                                { class: "econ-row-actions" },
+                                h(
+                                  "button",
+                                  {
+                                    type: "button",
+                                    class: "econ-btn is-primary",
+                                    disabled: busy || coins < upgrades.land.nextPrice,
+                                    onClick: () => onExpandLand?.(),
+                                  },
+                                  `ขยายที่ดิน (${upgrades.land.nextPrice.toLocaleString("en-US")} G)`,
+                                ),
+                              )
+                            : null,
+                        ),
+                      )
+                    : h("div", { class: "econ-empty" }, "ต้องมีแปลงฟาร์มในซอยฟาร์มก่อนจึงจะขยายที่ดินได้"),
+                ),
+                // Tool Upgrade section
+                h(
+                  "section",
+                  { class: "econ-col" },
+                  h(
+                    "div",
+                    { class: "econ-col-head" },
+                    h("span", null, "อัปเกรดเครื่องมือช่างตีเหล็ก"),
+                    h("span", { class: "econ-cap-badge" }, "ไม้ → ทองแดง → เหล็ก → ทอง → อิริเดียม"),
+                  ),
+                  h(
+                    "div",
+                    { class: "econ-list" },
+                    upgrades.tools.map((tool) => {
+                      const canUpgrade =
+                        !busy &&
+                        tool.owned &&
+                        tool.nextTier != null &&
+                        tool.nextPrice != null &&
+                        coins >= tool.nextPrice;
+                      return h(
+                        "div",
+                        { key: tool.kind, class: "econ-row" },
+                        h(
+                          "div",
+                          { class: "econ-row-leading" },
+                          h(ItemIcon, {
+                            itemId: tool.nextItemId ?? tool.currentItemId ?? `tool.${tool.kind}.wood`,
+                            size: 34,
+                          }),
+                          h(
+                            "div",
+                            { class: "econ-row-info" },
+                            h(
+                              "div",
+                              { class: "econ-row-title" },
+                              `${tool.nameTh}${tool.currentTierLabelTh ? ` (${tool.currentTierLabelTh})` : ""}`,
+                              tool.nextTierLabelTh
+                                ? h("span", { class: "econ-tag is-market" }, `→ ${tool.nextTierLabelTh}`)
+                                : h("span", { class: "econ-tag is-fresh" }, "ระดับสูงสุด"),
+                            ),
+                            h(
+                              "div",
+                              { class: "econ-row-meta" },
+                              tool.currentEffectTh
+                                ? h("span", { class: "econ-tag" }, `ปัจจุบัน: ${tool.currentEffectTh}`)
+                                : null,
+                              tool.nextEffectTh
+                                ? h("span", { class: "econ-tag is-fresh" }, `ขั้นถัดไป: ${tool.nextEffectTh}`)
+                                : null,
+                            ),
+                          ),
+                        ),
+                        h(
+                          "div",
+                          { class: "econ-row-actions" },
+                          tool.owned && tool.nextPrice != null
+                            ? h(
+                                "button",
+                                {
+                                  type: "button",
+                                  class: "econ-btn is-primary",
+                                  disabled: !canUpgrade,
+                                  onClick: () => onUpgradeTool?.(tool.kind),
+                                },
+                                `อัปเกรด (${tool.nextPrice.toLocaleString("en-US")} G)`,
+                              )
+                            : !tool.owned
+                              ? h("span", { class: "econ-tag" }, "ไม่มีในกระเป๋า")
+                              : h("span", { class: "econ-tag is-star" }, "MAX"),
+                        ),
+                      );
+                    }),
+                  ),
+                ),
+              )
+          : !catalog
           ? h("div", { class: "econ-empty" }, "กำลังโหลดข้อมูลตลาด...")
           : tab === "buy"
             ? h(
@@ -138,16 +308,21 @@ export function ShopModal({
                       { class: "econ-seed-top" },
                       h(
                         "div",
-                        { class: "econ-row-info" },
-                        h("div", { class: "econ-row-title" }, `เมล็ด${seed.nameTh}`),
+                        { class: "econ-row-leading" },
+                        h(ItemIcon, { itemId: seed.itemId, size: 34 }),
                         h(
                           "div",
-                          { class: "econ-row-meta" },
-                          h("span", { class: "econ-tag" }, `โต ${formatGrowMinutesTh(seed.growRealMinutes)}`),
-                          seed.regrowRealMinutes != null
-                            ? h("span", { class: "econ-tag is-fresh" }, `เก็บซ้ำ ×${seed.yieldPerHarvest}`)
-                            : null,
-                          h("span", { class: "econ-tag is-market" }, `ราคาตลาด ${marketPct}% (~${estSell} G)`),
+                          { class: "econ-row-info" },
+                          h("div", { class: "econ-row-title" }, `เมล็ด${seed.nameTh}`),
+                          h(
+                            "div",
+                            { class: "econ-row-meta" },
+                            h("span", { class: "econ-tag" }, `โต ${formatGrowMinutesTh(seed.growRealMinutes)}`),
+                            seed.regrowRealMinutes != null
+                              ? h("span", { class: "econ-tag is-fresh" }, `เก็บซ้ำ ×${seed.yieldPerHarvest}`)
+                              : null,
+                            h("span", { class: "econ-tag is-market" }, `ราคาตลาด ${marketPct}% (~${estSell} G)`),
+                          ),
                         ),
                       ),
                       h("div", { class: "econ-seed-price" }, `${seed.seedPrice} G`),
@@ -198,20 +373,25 @@ export function ShopModal({
                       { key: `${item.slot}-${item.itemId}`, class: `econ-row${rotten ? " is-disabled" : ""}` },
                       h(
                         "div",
-                        { class: "econ-row-info" },
+                        { class: "econ-row-leading" },
+                        h(ItemIcon, { itemId: item.itemId, rotten, size: 32 }),
                         h(
                           "div",
-                          { class: "econ-row-title" },
-                          h("span", null, `${desc.nameTh} ×${item.qty}`),
-                          item.star != null ? h("span", { class: "econ-tag is-star" }, `${item.star}★`) : null,
-                        ),
-                        h(
-                          "div",
-                          { class: "econ-row-meta" },
-                          fresh ? h("span", { class: `econ-tag is-${fresh.tone}` }, fresh.label) : null,
-                          rotten
-                            ? h("span", null, "ขายไม่ได้ (ใช้ทำปุ๋ยหมักแทนได้)")
-                            : h("span", { class: "econ-tag is-market" }, `~${estUnit} G/ชิ้น (ตลาด ${Math.round(mult * 100)}%)`),
+                          { class: "econ-row-info" },
+                          h(
+                            "div",
+                            { class: "econ-row-title" },
+                            h("span", null, `${desc.nameTh} ×${item.qty}`),
+                            item.star != null ? h("span", { class: "econ-tag is-star" }, `${item.star}★`) : null,
+                          ),
+                          h(
+                            "div",
+                            { class: "econ-row-meta" },
+                            fresh ? h("span", { class: `econ-tag is-${fresh.tone}` }, fresh.label) : null,
+                            rotten
+                              ? h("span", null, "ขายไม่ได้ (ใช้ทำปุ๋ยหมักแทนได้)")
+                              : h("span", { class: "econ-tag is-market" }, `~${estUnit} G/ชิ้น (ตลาด ${Math.round(mult * 100)}%)`),
+                          ),
                         ),
                       ),
                       h(

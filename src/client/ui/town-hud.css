@@ -755,3 +755,11 @@
   color: var(--ink-soft);
   line-height: 1.25;
 }
+
+.town-hotbar__img {
+  width: 28px;
+  height: 28px;
+  image-rendering: pixelated;
+  object-fit: contain;
+  pointer-events: none;
+}

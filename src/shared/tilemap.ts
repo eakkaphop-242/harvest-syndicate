@@ -30,6 +30,8 @@ export interface Lot extends Rect { name: string; level: Level }
 export interface Store extends Rect { kind: StoreId; plot?: string; level: Level }
 export interface BoatDock extends Rect { name: string; level: Level }
 export interface FishingZone extends Rect { name: string; kind: "nearshore" | "offshore" | "reef"; level: Level }
+/** โซนขยายที่ดิน B6 (type = "land", properties: plot, tier 1..6) */
+export interface LandZone extends Rect { name: string; plot: string; tier: number; level: Level }
 /** ประตูในห้องที่ออกไปหน้าอาคาร — ปลายทางตามล็อตที่อาคารตั้งอยู่ตอนนั้น (ย้ายอาคารแล้วไม่ต้องแก้แมปห้อง) */
 export const OUTSIDE = "@outside";
 
@@ -60,6 +62,8 @@ export interface GameMap {
   doors: Door[];
   /** แปลงฟาร์ม: ชื่อ → สี่เหลี่ยม (พิกเซล) */
   plots: Map<string, Rect & { level?: Level }>;
+  /** โซนขยายที่ดิน B6 ของแต่ละแปลง (tier 1..6) */
+  lands: LandZone[];
   stores: Store[];
   boatDocks: BoatDock[];
   fishingZones: FishingZone[];
@@ -123,6 +127,7 @@ export function parseTiledMap(id: string, json: unknown, opts: { boatableGids?: 
   const spawns: GameMap["spawns"] = new Map();
   const doors: Door[] = [];
   const plots: GameMap["plots"] = new Map();
+  const lands: LandZone[] = [];
   const stores: Store[] = [];
   const boatDocks: BoatDock[] = [];
   const fishingZones: FishingZone[] = [];
@@ -161,6 +166,20 @@ export function parseTiledMap(id: string, json: unknown, opts: { boatableGids?: 
         if (plots.has(o.name)) throw new Error(`map ${id}: ชื่อแปลง "${o.name}" ซ้ำ`);
         plots.set(o.name, { x: o.x, y: o.y, w: o.width!, h: o.height!, ...lv });
       }
+      if (kindOf(o) === "land") {
+        if ((o.width ?? 0) > 0 && (o.height ?? 0) > 0 && p.plot !== undefined && typeof p.tier === "number") {
+          lands.push({
+            name: o.name || `${String(p.plot)}-${p.tier}`,
+            plot: String(p.plot),
+            tier: p.tier,
+            x: o.x,
+            y: o.y,
+            w: o.width!,
+            h: o.height!,
+            level: level ?? 0,
+          });
+        }
+      }
       if (kindOf(o) === "store") {
         const kind = STORE_IDS.find((k) => k === o.name);
         if (!kind || !((o.width ?? 0) > 0 && (o.height ?? 0) > 0)) throw new Error(`map ${id}: store #${o.id} ชื่อต้องเป็น ${STORE_IDS.join("/")} และมีขนาด`);
@@ -178,7 +197,7 @@ export function parseTiledMap(id: string, json: unknown, opts: { boatableGids?: 
     }
   }
   for (const s of stores) if (s.plot != null && !plots.has(s.plot)) throw new Error(`map ${id}: store ${s.kind} ผูกกับแปลง "${s.plot}" ที่ไม่มี`);
-  return { id, widthPx: m.width * tile, heightPx: m.height * tile, tile, cols: m.width, rows: m.height, solid, solidRects, water, upper, levelZones, edges, lots, built: new Map(), outside: null, spawns, doors, plots, stores, boatDocks, fishingZones, properties: props(m.properties) };
+  return { id, widthPx: m.width * tile, heightPx: m.height * tile, tile, cols: m.width, rows: m.height, solid, solidRects, water, upper, levelZones, edges, lots, built: new Map(), outside: null, spawns, doors, plots, lands, stores, boatDocks, fishingZones, properties: props(m.properties) };
 }
 
 /** ช่องต่อระหว่างชิ้นแมปยาวเท่ากันทุกจุด ชิ้นไหนก็ต่อกันได้ */
@@ -252,6 +271,15 @@ export function levelsReach(map: GameMap, a: { level?: number; tile: TileXY }, b
 export function plotAt(map: GameMap, t: TileXY, level: number = 0): string | null {
   const cx = (t.tx + 0.5) * map.tile, cy = (t.ty + 0.5) * map.tile;
   for (const [name, r] of map.plots) if ((r.level ?? 0) === level && cx >= r.x && cx < r.x + r.w && cy >= r.y && cy < r.y + r.h) return name;
+  return null;
+}
+
+/** โซนขยายที่ดิน B6 ที่ช่องนี้อยู่ (tier 1..6) — null = อยู่นอกเขตที่ดิน */
+export function landAt(map: GameMap, t: TileXY, level: number = 0): LandZone | null {
+  const cx = (t.tx + 0.5) * map.tile, cy = (t.ty + 0.5) * map.tile;
+  for (const lz of map.lands) {
+    if (lz.level === level && cx >= lz.x && cx < lz.x + lz.w && cy >= lz.y && cy < lz.y + lz.h) return lz;
+  }
   return null;
 }
 

@@ -3,7 +3,7 @@ import { BALANCE } from "../../../shared/balance-config.js";
 import { compostFromRotten } from "../../../shared/fertilizer.js";
 import { cropItemId, fertilizerItemId, parseCropItem, parseFertilizerItem, type FertilizerKind } from "../../../shared/items.js";
 import { agedHoursAt, freshView } from "../../../shared/spoilage.js";
-import { frontTile, plotAt, standingTile, tileSolid, type Facing, type GameMap, type Level, type TileXY } from "../../../shared/tilemap.js";
+import { frontTile, landAt, plotAt, standingTile, tileSolid, type Facing, type GameMap, type Level, type TileXY } from "../../../shared/tilemap.js";
 import { GameError } from "../../core/errors.js";
 import { farmPlots, farmTiles, inventoryItems, players } from "../../db/schema/index.js";
 import { recordProductiveWork, recordStaminaSpend } from "../../db/stamina.js";
@@ -224,12 +224,17 @@ export function createFarm(deps: FarmDeps) {
     const inReach = same(t, frontTile(map, a.body, a.body.facing, BALANCE.actions.rangeTiles))
       || (action === "water" && same(t, standingTile(map, a.body)));
     if (!inReach) fail("farm.out_of_range");
-    const plot = plotAt(map, t, a.body.level);
+    const land = map.lands.length > 0 ? landAt(map, t, a.body.level) : null;
+    const plot = land ? land.plot : plotAt(map, t, a.body.level);
     if (!plot || tileSolid(map, t, a.body.level)) fail("farm.invalid_tile");
 
     const out = await withTx(db, async (tx) => {
-      const [owner] = await tx.select({ id: farmPlots.ownerId }).from(farmPlots).where(and(eq(farmPlots.zone, map.id), eq(farmPlots.plot, plot!)));
+      const [owner] = await tx
+        .select({ id: farmPlots.ownerId, landLevel: farmPlots.landLevel })
+        .from(farmPlots)
+        .where(and(eq(farmPlots.zone, map.id), eq(farmPlots.plot, plot!)));
       if (owner?.id !== a.playerId) fail("farm.no_permission");
+      if (land && land.tier > (owner.landLevel ?? 1)) fail("farm.land_locked");
       const [tile] = await tx.select().from(farmTiles)
         .where(and(eq(farmTiles.zone, map.id), eq(farmTiles.tx, t.tx), eq(farmTiles.ty, t.ty))).for("update");
       const set = (v: Partial<typeof farmTiles.$inferInsert>) => tx.update(farmTiles).set({ ...v, updatedAt: new Date(now) }).where(eq(farmTiles.id, tile!.id));

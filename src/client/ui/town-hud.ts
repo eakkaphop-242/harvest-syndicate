@@ -15,6 +15,8 @@ import { CropInspectorPill, RaidAlertBanner, TheftCastBar } from "./crime-farm-o
 import { JournalModal, type ActiveQuestItem, type QuestsSnapshot } from "./journal-modal.js";
 import { MailboxModal, type MarketSummarySnapshot } from "./mailbox-modal.js";
 import { NpcDialogueModal } from "./npc-dialogue-modal.js";
+import type { ToolKind } from "../../shared/upgrades.js";
+import type { UpgradesSnapshot } from "../../server/modules/upgrades/service.js";
 import { ShopModal } from "./shop-modal.js";
 import { StorageModal } from "./storage-modal.js";
 import {
@@ -38,6 +40,8 @@ export type EconomyAction =
   | { kind: "close-shop" }
   | { kind: "buy-seed"; itemId: string; qty: number }
   | { kind: "sell-crop"; slot: number; itemId: string; qty: number }
+  | { kind: "upgrade-tool"; toolKind: ToolKind }
+  | { kind: "expand-land" }
   | { kind: "close-store" }
   | { kind: "deposit"; storeKind: StoreId; tileX: number; tileY: number; slot: number; itemId: string; qty: number }
   | { kind: "withdraw"; storeKind: StoreId; tileX: number; tileY: number; id: number; qty: number }
@@ -75,6 +79,7 @@ type TownHudProps = {
   onOnboardingAction?: (action: OnboardingAction) => void;
   shopOpen?: boolean;
   shopCatalog?: ShopCatalogSnapshot | null;
+  upgrades?: UpgradesSnapshot | null;
   activeStore?: { storeKind: StoreId; tileX: number; tileY: number } | null;
   backpackOpen?: boolean;
   mailboxOpen?: boolean;
@@ -145,6 +150,7 @@ export function TownHud({
   onOnboardingAction,
   shopOpen = false,
   shopCatalog = null,
+  upgrades = null,
   activeStore = null,
   backpackOpen = false,
   mailboxOpen = false,
@@ -655,9 +661,16 @@ export function TownHud({
                     style: { backgroundImage: iconBg },
                     "aria-hidden": true,
                   })
-                : info
-                  ? h("span", { className: "town-hotbar__emoji", "aria-hidden": true }, info.icon)
-                  : null,
+                : info?.spriteUrl
+                  ? h("img", {
+                      className: "town-hotbar__img",
+                      src: entry?.freshness === "rotten" ? "/game/sprites/items/rotten-crop.png" : info.spriteUrl,
+                      alt: "",
+                      "aria-hidden": true,
+                    })
+                  : info
+                    ? h("span", { className: "town-hotbar__emoji", "aria-hidden": true }, info.icon)
+                    : null,
             entry && entry.qty > 1 ? h("span", { className: "town-hotbar__qty" }, String(entry.qty)) : null,
           );
         }),
@@ -863,10 +876,13 @@ export function TownHud({
           coins: character?.cash ?? 0,
           bag: character?.backpack ?? [],
           catalog: shopCatalog,
+          upgrades,
           busy: economyBusy,
           feedback: economyFeedback,
           onBuySeed: (itemId, qty) => onEconomyAction?.({ kind: "buy-seed", itemId, qty }),
           onSellCrop: (slot, itemId, qty) => onEconomyAction?.({ kind: "sell-crop", slot, itemId, qty }),
+          onUpgradeTool: (toolKind) => onEconomyAction?.({ kind: "upgrade-tool", toolKind }),
+          onExpandLand: () => onEconomyAction?.({ kind: "expand-land" }),
           onClose: () => onEconomyAction?.({ kind: "close-shop" }),
         })
       : null,

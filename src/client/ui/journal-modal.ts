@@ -4,6 +4,7 @@ import type { FarmingSkillView } from "../../shared/skills.js";
 import type { QuestNpcId } from "../../shared/quests.js";
 import type { BagItem } from "../game/game-hud-model.js";
 import { describeItemTh } from "../game/economy-model.js";
+import { ItemIcon } from "./item-icon.js";
 import "./economy-modals.css";
 
 export interface ActiveQuestItem {
@@ -149,9 +150,14 @@ export function JournalModal({ farmingSkill, quests, bag, onClose }: JournalModa
                       { class: "econ-seed-top" },
                       h(
                         "div",
-                        { class: "econ-row-info" },
-                        h("div", { class: "econ-row-title" }, `${q.titleTh} (${NPC_NAME_TH[q.npcId]})`),
-                        h("p", { class: "econ-modal-subtitle", style: { marginTop: "4px" } }, q.storyAsk),
+                        { class: "econ-row-leading" },
+                        h(ItemIcon, { itemId: q.wantItemId, size: 32 }),
+                        h(
+                          "div",
+                          { class: "econ-row-info" },
+                          h("div", { class: "econ-row-title" }, `${q.titleTh} (${NPC_NAME_TH[q.npcId]})`),
+                          h("p", { class: "econ-modal-subtitle", style: { marginTop: "4px" } }, q.storyAsk),
+                        ),
                       ),
                       h("span", { class: `econ-tag ${ready ? "is-fresh" : "is-warn"}` }, `${have}/${q.wantQty} ${want.nameTh}`),
                     ),

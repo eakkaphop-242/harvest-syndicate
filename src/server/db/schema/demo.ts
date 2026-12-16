@@ -18,6 +18,8 @@ export const farmPlots = pgTable("farm_plots", {
   /** ชื่อ object plot ในแมป (เช่น "1") */
   plot: text("plot").notNull(),
   ownerId: integer("owner_id").notNull().references(() => players.id, { onDelete: "cascade" }),
+  /** ระดับการเปิดที่ดิน B6 (1–6 · ติดตัวข้ามรอบ 36 วัน) */
+  landLevel: smallint("land_level").notNull().default(1),
   assignedAt: tstz("assigned_at").notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.zone, t.plot] }), index("farm_plots_owner_idx").on(t.ownerId)]);
 

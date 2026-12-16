@@ -155,7 +155,7 @@ async function refreshHudSnapshots(name: string, appearance: CharacterAppearance
     if (worldRes.ok) {
       hudWorld = (await worldRes.json()) as WorldClockSnapshot;
       const town = game.scene.getScene(TownScene.KEY) as TownScene | undefined;
-      if (town && game.scene.isActive(TownScene.KEY) && hudWorld) {
+      if (town && hudWorld) {
         const season = (hudWorld.season === "summer" || hudWorld.season === "autumn" || hudWorld.season === "winter"
           ? hudWorld.season
           : "spring") as Season;
@@ -1142,6 +1142,14 @@ function enterTownScene(
           worldReadyFallbackTimer = undefined;
         }
         hudWorldReady = true;
+        const town = game.scene.getScene(TownScene.KEY) as TownScene | undefined;
+        if (town && hudWorld) {
+          const season = (hudWorld.season === "summer" || hudWorld.season === "autumn" || hudWorld.season === "winter"
+            ? hudWorld.season
+            : "spring") as Season;
+          const weather = hudWorld.weather?.[0]?.weather ?? "sunny";
+          town.setWorldAtmosphere(season, hudWorld.minuteOfDay ?? 10, weather);
+        }
         renderConnectedHud(name, appearance);
       }
     },

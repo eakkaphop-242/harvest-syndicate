@@ -175,6 +175,37 @@ async function loadWorldLayout(): Promise<WorldLayout> {
   return cachedWorldLayout;
 }
 
+type StreetLampGlow = {
+  sprite?: Phaser.GameObjects.Image;
+  footX: number;
+  footY: number;
+  outer: Phaser.GameObjects.Arc;
+  inner: Phaser.GameObjects.Arc;
+};
+
+function resolveLampVisual(zone: string, winter: boolean, lit: boolean): { frame: number; glowDx: number; glowDy: number } {
+  const litOffset = lit ? 1 : 0;
+  if (zone === "town-plaza") {
+    return winter
+      ? { frame: 4 + litOffset, glowDx: 0, glowDy: -74 } // Double-headed wrought-iron plaza lamppost (snow)
+      : { frame: 0 + litOffset, glowDx: 0, glowDy: -76 }; // Classic wrought-iron town lamppost
+  }
+  if (zone === "town-civic") {
+    return winter
+      ? { frame: 2 + litOffset, glowDx: 0, glowDy: -76 } // Tall slender iron park lamppost (snow)
+      : { frame: 0 + litOffset, glowDx: 0, glowDy: -76 }; // Classic wrought-iron town lamppost
+  }
+  if (zone === "mountain") {
+    return winter
+      ? { frame: 10 + litOffset, glowDx: 0, glowDy: -64 } // Wooden post lantern with snow-capped stone base
+      : { frame: 8 + litOffset, glowDx: 18, glowDy: -58 }; // Rustic wooden hanging lantern post
+  }
+  // farm-lane-1, town-docks, beach — rustic wooden beam hanging lantern post
+  return winter
+    ? { frame: 6 + litOffset, glowDx: 18, glowDy: -58 } // Snow-capped wooden hanging lantern
+    : { frame: 8 + litOffset, glowDx: 18, glowDy: -58 }; // Standard wooden hanging lantern
+}
+
 type MountedZoneChunk = {
   zone: string;
   ox: number;
@@ -186,7 +217,7 @@ type MountedZoneChunk = {
   animatedTiles: Array<{ tile: Phaser.Tilemaps.Tile; frames: number[]; duration: number; firstgid: number }>;
   canalPoints: Array<{ x: number; y: number }>;
   fountainPoints: Array<{ x: number; y: number; depth: number }>;
-  lampGlows: Array<{ sprite?: Phaser.GameObjects.Image; outer: Phaser.GameObjects.Arc; inner: Phaser.GameObjects.Arc }>;
+  lampGlows: StreetLampGlow[];
 };
 
 async function loadBuildingsManifest(): Promise<BuildingsManifest> {
@@ -814,6 +845,8 @@ export class TownScene extends Phaser.Scene {
   }
 
   private initAtmosphereOverlays() {
+    const src = this.atmosPreview ?? this.liveWorldAtmos;
+    this.atmosphere = computeAtmosphere(src.season, src.minuteOfDay, src.weather);
     const w = this.scale.width;
     const h = this.scale.height;
     this.seasonTintRect = this.add
@@ -837,17 +870,14 @@ export class TownScene extends Phaser.Scene {
     this.atmosphere = next;
     this.seasonTintRect?.setFillStyle(next.seasonTintColor, next.seasonTintAlpha);
     this.ambientTintRect?.setFillStyle(next.ambientColor, next.ambientAlpha);
-    const lampFrame =
-      this.liveWorldAtmos.season === "winter" || this.atmosPreview?.season === "winter"
-        ? 2
-        : next.lampGlowAlpha >= 0.2
-          ? 1
-          : 0;
+    const isWinter = (this.atmosPreview?.season ?? this.liveWorldAtmos.season) === "winter";
+    const isLit = next.lampGlowAlpha >= 0.2;
     for (const chunk of this.mountedChunks.values()) {
+      const lampVis = resolveLampVisual(chunk.zone, isWinter, isLit);
       for (const glow of chunk.lampGlows) {
-        glow.sprite?.setFrame(lampFrame);
-        glow.outer.setAlpha(next.lampGlowAlpha * 0.16);
-        glow.inner.setAlpha(next.lampGlowAlpha * 0.28);
+        glow.sprite?.setFrame(lampVis.frame);
+        glow.outer.setPosition(glow.footX + lampVis.glowDx, glow.footY + lampVis.glowDy).setAlpha(next.lampGlowAlpha * 0.24);
+        glow.inner.setPosition(glow.footX + lampVis.glowDx, glow.footY + lampVis.glowDy).setAlpha(next.lampGlowAlpha * 0.48);
       }
     }
     if (modeChanged) this.clearWeatherParticles();
@@ -1327,7 +1357,7 @@ export class TownScene extends Phaser.Scene {
     oy: number,
     out: Phaser.GameObjects.GameObject[],
     fountains: Array<{ x: number; y: number; depth: number }>,
-    lampGlows: Array<{ outer: Phaser.GameObjects.Arc; inner: Phaser.GameObjects.Arc }>,
+    lampGlows: StreetLampGlow[],
   ) {
     const layers = Array.isArray(mapData.layers) ? (mapData.layers as TiledLayer[]) : [];
 
@@ -1364,17 +1394,21 @@ export class TownScene extends Phaser.Scene {
         fountains.push({ x: footX, y: footY - 68, depth: depth + 0.2 });
       }
       if (obj.name === "streetlamp") {
-        const lampY = footY - 46;
+        const isWinter = (this.atmosPreview?.season ?? this.liveWorldAtmos.season) === "winter";
+        const lampVis = resolveLampVisual(zone, isWinter, this.atmosphere.lampGlowAlpha >= 0.2);
+        img.setFrame(lampVis.frame);
+        const lampX = footX + lampVis.glowDx;
+        const lampY = footY + lampVis.glowDy;
         const outer = this.add
-          .circle(footX, lampY, 44, 0xffc66b, this.atmosphere.lampGlowAlpha * 0.28)
+          .circle(lampX, lampY, 44, 0xffc66b, this.atmosphere.lampGlowAlpha * 0.24)
           .setBlendMode(Phaser.BlendModes.ADD)
           .setDepth(1901.4);
         const inner = this.add
-          .circle(footX, lampY, 16, 0xfff0b3, this.atmosphere.lampGlowAlpha * 0.62)
+          .circle(lampX, lampY, 15, 0xfff0aa, this.atmosphere.lampGlowAlpha * 0.48)
           .setBlendMode(Phaser.BlendModes.ADD)
           .setDepth(1901.5);
         out.push(outer, inner);
-        lampGlows.push({ outer, inner });
+        lampGlows.push({ sprite: img, footX, footY, outer, inner });
       }
     }
   }
@@ -1440,12 +1474,8 @@ export class TownScene extends Phaser.Scene {
       const canalPoints: MountedZoneChunk["canalPoints"] = [];
       const fountainPoints: MountedZoneChunk["fountainPoints"] = [];
       const lampGlows: MountedZoneChunk["lampGlows"] = [];
-      const lampFrame =
-        this.liveWorldAtmos.season === "winter" || this.atmosPreview?.season === "winter"
-          ? 2
-          : this.atmosphere.lampGlowAlpha >= 0.2
-            ? 1
-            : 0;
+      const isWinter = (this.atmosPreview?.season ?? this.liveWorldAtmos.season) === "winter";
+      const lampVis = resolveLampVisual(zone, isWinter, this.atmosphere.lampGlowAlpha >= 0.2);
 
       if (tileset) {
         const animMap = cachedGroundMeta?.animations;
@@ -1470,20 +1500,21 @@ export class TownScene extends Phaser.Scene {
                   const footY = oy + (tile.y + 1) * 32;
                   const depth = worldYDepth(10, footY);
                   const sprite = this.add
-                    .image(footX, footY, "town:streetlamp", lampFrame)
+                    .image(footX, footY, "town:streetlamp", lampVis.frame)
                     .setOrigin(0.5, 1)
                     .setDepth(depth);
-                  const lampY = footY - 72;
+                  const lampX = footX + lampVis.glowDx;
+                  const lampY = footY + lampVis.glowDy;
                   const outer = this.add
-                    .circle(footX, lampY, 36, 0xffc66b, this.atmosphere.lampGlowAlpha * 0.16)
+                    .circle(lampX, lampY, 44, 0xffc66b, this.atmosphere.lampGlowAlpha * 0.24)
                     .setBlendMode(Phaser.BlendModes.ADD)
                     .setDepth(1901.4);
                   const inner = this.add
-                    .circle(footX, lampY, 12, 0xffe49a, this.atmosphere.lampGlowAlpha * 0.28)
+                    .circle(lampX, lampY, 15, 0xfff0aa, this.atmosphere.lampGlowAlpha * 0.48)
                     .setBlendMode(Phaser.BlendModes.ADD)
                     .setDepth(1901.5);
                   worldObjects.push(sprite, outer, inner);
-                  lampGlows.push({ sprite, outer, inner });
+                  lampGlows.push({ sprite, footX, footY, outer, inner });
                 }
                 return;
               }

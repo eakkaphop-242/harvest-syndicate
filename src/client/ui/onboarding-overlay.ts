@@ -181,14 +181,13 @@ export function StarterChecklistWidget({
                 {
                   key: item.id,
                   className: `starter-checklist__item${done ? " is-done" : ""}${isActive ? " is-active" : ""}`,
+                  title: item.hint,
                 },
-                h("span", { className: "starter-checklist__check", "aria-hidden": true }, done ? "✓" : ""),
-                h(
-                  "div",
-                  { className: "starter-checklist__text" },
-                  h("span", { className: "starter-checklist__label" }, item.title),
-                  isActive ? h("span", { className: "starter-checklist__hint" }, item.hint) : null,
-                ),
+                h("span", {
+                  className: `starter-checklist__check${done ? " is-done" : ""}`,
+                  "aria-hidden": true,
+                }),
+                h("span", { className: "starter-checklist__label" }, item.title),
               );
             }),
           ),

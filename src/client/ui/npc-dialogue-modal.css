@@ -1,0 +1,172 @@
+/* Stardew-style bottom-docked wooden parchment NPC Dialogue Box */
+.npc-dlg-wrap {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  z-index: 62;
+  width: min(640px, calc(100vw - 28px));
+  pointer-events: auto;
+  font-family: "Itim", "Noto Sans Thai", system-ui, sans-serif;
+}
+
+.npc-dlg-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px 12px;
+  border: 16px solid transparent;
+  border-image-source: url("/game/sprites/ui/creator/panel-frame.png");
+  border-image-slice: 14 fill;
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
+  color: #3a2310;
+  filter: drop-shadow(0 10px 24px rgb(16 9 2 / 55%));
+}
+
+.npc-dlg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: -26px;
+}
+
+.npc-dlg-speaker {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 12px;
+  border: 6px solid transparent;
+  border-image-source: url("/game/sprites/ui/creator/header-strip.png");
+  border-image-slice: 8 fill;
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
+  color: #fff3d2;
+  text-shadow: 0 1px 0 #3a1f0b;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.npc-dlg-close {
+  width: 28px;
+  height: 28px;
+  border: 2px solid #2b1b12;
+  background: #f4d6a8;
+  box-shadow: inset 0 2px 0 #fff2cf, inset 0 -2px 0 #b88b4e;
+  color: #3a1f0b;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.npc-dlg-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.npc-dlg-portrait {
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 8px solid transparent;
+  border-image-source: url("/game/sprites/ui/creator/preview-frame.png");
+  border-image-slice: 10 fill;
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
+}
+
+.npc-dlg-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.npc-dlg-text {
+  margin: 0;
+  font-size: 15.5px;
+  line-height: 1.45;
+  color: #3a2310;
+}
+
+.npc-dlg-quest-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 9px;
+  background: #f2dfb8;
+  border: 2px solid #8a5b2e;
+  box-shadow: inset 0 1px 0 #fff5d8;
+  font-size: 13px;
+  color: #4a260c;
+}
+
+.npc-dlg-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 6px;
+  border-top: 2px solid #d5b482;
+}
+
+.npc-dlg-dots {
+  display: flex;
+  gap: 5px;
+}
+
+.npc-dlg-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: #c7a675;
+}
+
+.npc-dlg-dot.is-active {
+  background: #6c401d;
+}
+
+.npc-dlg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.npc-dlg-btn {
+  padding: 5px 12px;
+  border: 2px solid #2b1b12;
+  background: #e8c389;
+  box-shadow: inset 0 2px 0 #fff0c4, inset 0 -2px 0 #a8773c;
+  color: #3a1f0b;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.npc-dlg-btn:hover:not(:disabled) {
+  background: #f5d8a2;
+}
+
+.npc-dlg-btn.is-primary {
+  background: #4e8b36;
+  border-color: #2b1b12;
+  box-shadow: inset 0 2px 0 #7ec456, inset 0 -2px 0 #2e5c1c;
+  color: #fffdf0;
+  text-shadow: 1px 1px 0 #1f4212;
+}
+
+.npc-dlg-btn.is-primary:hover:not(:disabled) {
+  background: #5b9e41;
+}
+
+.npc-dlg-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

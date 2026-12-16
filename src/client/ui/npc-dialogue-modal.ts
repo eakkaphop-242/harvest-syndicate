@@ -4,7 +4,8 @@ import type { BagItem } from "../game/game-hud-model.js";
 import { describeItemTh } from "../game/economy-model.js";
 import type { NpcDialogueView } from "../game/town-npcs.js";
 import type { ActiveQuestItem } from "./journal-modal.js";
-import "./onboarding-overlay.css";
+import { ItemIcon } from "./item-icon.js";
+import "./npc-dialogue-modal.css";
 
 export interface NpcDialogueModalProps {
   dialogue: NpcDialogueView;
@@ -32,10 +33,8 @@ export function NpcDialogueModal({
   const lines = questCompletedText
     ? [questCompletedText]
     : activeQuest
-      ? [activeQuest.storyAsk]
+      ? [dialogue.lines[0] ?? "", activeQuest.storyAsk]
       : dialogue.lines;
-  const isLast = idx >= lines.length - 1;
-  const line = lines[idx] ?? "";
 
   useEffect(() => {
     setIdx(0);
@@ -47,21 +46,23 @@ export function NpcDialogueModal({
         e.preventDefault();
         e.stopPropagation();
         onClose();
-      } else if (e.key === "Enter" || e.key === " ") {
+      } else if (e.key === " " || e.key === "Enter" || e.key === "f" || e.key === "F") {
         e.preventDefault();
         e.stopPropagation();
-        if (isLast) onClose();
-        else setIdx((i) => i + 1);
+        if (idx < lines.length - 1) setIdx((n) => n + 1);
       }
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [isLast, onClose]);
+  }, [idx, lines.length, onClose]);
+
+  const isLast = idx >= lines.length - 1;
+  const line = lines[idx] ?? "";
 
   const haveQty = activeQuest
     ? bag
         .filter((b) => b.itemId === activeQuest.wantItemId && b.freshness !== "rotten")
-        .reduce((sum, b) => sum + b.qty, 0)
+        .reduce((s, b) => s + b.qty, 0)
     : 0;
   const canDeliver = Boolean(activeQuest && !questCompletedText && haveQty >= activeQuest.wantQty && !busy);
   const wantName = activeQuest ? describeItemTh(activeQuest.wantItemId).nameTh : "";
@@ -69,62 +70,79 @@ export function NpcDialogueModal({
   return h(
     "div",
     {
-      className: "mint-intro-backdrop",
-      onClick: (e: MouseEvent) => {
-        if (e.target === e.currentTarget) onClose();
-      },
+      class: "npc-dlg-wrap",
+      role: "dialog",
+      "aria-label": `บทสนทนากับ${dialogue.nameTh}`,
     },
     h(
       "div",
-      { className: "mint-intro-box", role: "dialog", "aria-label": `บทสนทนากับ${dialogue.nameTh}` },
-      h("div", { className: "wood-plaque mint-intro-speaker" }, `${dialogue.nameTh} · ${dialogue.roleTh}`),
+      { class: "npc-dlg-box" },
       h(
         "div",
-        { className: "mint-intro-body" },
+        { class: "npc-dlg-head" },
+        h("span", { class: "npc-dlg-speaker" }, `${dialogue.nameTh} · ${dialogue.roleTh}`),
+        h(
+          "button",
+          { type: "button", class: "npc-dlg-close", onClick: onClose, "aria-label": "ปิดบทสนทนา" },
+          "×",
+        ),
+      ),
+      h(
+        "div",
+        { class: "npc-dlg-body" },
         h(
           "div",
-          { className: "mint-intro-emblem", "aria-hidden": true },
-          h("img", {
-            src: dialogue.npcId === "mint" ? "/game/sprites/crops/green-onion-seed.png" : "/game/sprites/ui/hud/coin-icon.png",
-            alt: "",
+          { class: "npc-dlg-portrait", "aria-hidden": true },
+          h(ItemIcon, {
+            itemId: activeQuest
+              ? activeQuest.wantItemId
+              : dialogue.npcId === "mint"
+                ? "seed.spring.fast"
+                : "crop.spring.mid",
+            size: 44,
           }),
         ),
         h(
           "div",
-          { className: "mint-intro-copy" },
-          h("p", { className: "mint-intro-text" }, line),
+          { class: "npc-dlg-content" },
+          h("p", { class: "npc-dlg-text" }, line),
           activeQuest && !questCompletedText
             ? h(
-                "p",
-                { className: "mint-intro-tip" },
-                `คำขอ: ${wantName} ${haveQty}/${activeQuest.wantQty} ชิ้น · รางวัล +${activeQuest.rewardGold} G และความสนิท +${activeQuest.rewardAffinity}`,
+                "div",
+                { class: "npc-dlg-quest-strip" },
+                h(ItemIcon, { itemId: activeQuest.wantItemId, size: 22 }),
+                h(
+                  "span",
+                  null,
+                  `คำขอ: ${wantName} (${haveQty}/${activeQuest.wantQty}) · รางวัล +${activeQuest.rewardGold} G · ความสนิท +${activeQuest.rewardAffinity}`,
+                ),
               )
             : null,
         ),
       ),
       h(
         "div",
-        { className: "mint-intro-footer" },
+        { class: "npc-dlg-footer" },
         h(
           "div",
-          { className: "mint-intro-dots", "aria-hidden": true },
+          { class: "npc-dlg-dots", "aria-hidden": true },
           lines.map((_, i) =>
-            h("span", { key: i, className: `mint-intro-dot${i === idx ? " is-active" : ""}` }),
+            h("span", { key: i, class: `npc-dlg-dot${i === idx ? " is-active" : ""}` }),
           ),
         ),
         h(
           "div",
-          { className: "mint-intro-actions" },
+          { class: "npc-dlg-actions" },
           activeQuest && !questCompletedText
             ? h(
                 "button",
                 {
                   type: "button",
-                  className: "mint-intro-btn mint-intro-btn--primary",
+                  class: "npc-dlg-btn is-primary",
                   disabled: !canDeliver,
                   onClick: () => onDeliverQuest(activeQuest.id),
                 },
-                canDeliver ? `ส่ง${wantName} (${activeQuest.wantQty} ชิ้น)` : `ยังมีไม่ครบ (${haveQty}/${activeQuest.wantQty})`,
+                canDeliver ? `ส่ง${wantName} (${activeQuest.wantQty})` : `ยังมีไม่ครบ (${haveQty}/${activeQuest.wantQty})`,
               )
             : null,
           dialogue.canOpenShop
@@ -132,27 +150,34 @@ export function NpcDialogueModal({
                 "button",
                 {
                   type: "button",
-                  className: `mint-intro-btn${activeQuest && !questCompletedText ? "" : " mint-intro-btn--primary"}`,
+                  class: `npc-dlg-btn${activeQuest && !questCompletedText ? "" : " is-primary"}`,
                   onClick: () => {
                     onClose();
                     onOpenShop();
                   },
                 },
-                "เปิดร้านเมล็ดพันธุ์",
+                "เปิดร้านเมล็ด & อัปเกรด",
               )
             : null,
-          h(
-            "button",
-            {
-              type: "button",
-              className: `mint-intro-btn${dialogue.canOpenShop || (activeQuest && !questCompletedText) ? "" : " mint-intro-btn--primary"}`,
-              onClick: () => {
-                if (isLast) onClose();
-                else setIdx((i) => i + 1);
-              },
-            },
-            isLast ? "ปิด (Esc)" : "ถัดไป",
-          ),
+          !isLast
+            ? h(
+                "button",
+                {
+                  type: "button",
+                  class: "npc-dlg-btn",
+                  onClick: () => setIdx((n) => n + 1),
+                },
+                "ถัดไป ▸",
+              )
+            : h(
+                "button",
+                {
+                  type: "button",
+                  class: "npc-dlg-btn",
+                  onClick: onClose,
+                },
+                "จบการสนทนา",
+              ),
         ),
       ),
     ),

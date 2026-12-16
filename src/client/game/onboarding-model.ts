@@ -15,22 +15,22 @@ export type OnboardingStepMeta = {
 export const STARTER_STEPS: readonly OnboardingStepMeta[] = [
   {
     id: "till_and_plant",
-    title: "พรวนดินและหว่านเมล็ดแรก",
+    title: "พรวนดินและหว่านเมล็ด",
     hint: "ไปซอยฟาร์ม 1 (ตะวันออก) ใช้จอบ [1] แล้วหว่านเมล็ด [6] ด้วย Space / คลิกซ้าย",
   },
   {
     id: "water_crop",
-    title: "รดน้ำแปลงที่ปลูก",
+    title: "รดน้ำแปลงผัก",
     hint: "เลือกบัวรดน้ำ [2] แล้วกด Space / คลิกซ้ายที่ช่องเมล็ด",
   },
   {
     id: "visit_plaza",
-    title: "เดินสำรวจจัตุรัสกลางเมือง",
+    title: "สำรวจจัตุรัสกลางเมือง",
     hint: "เดินข้ามสะพานไปจัตุรัสกลางเมือง หรือกด M ดูแผนที่",
   },
   {
     id: "harvest_or_ship",
-    title: "เก็บเกี่ยวหรือส่ง Shipping Bin",
+    title: "เก็บเกี่ยวจัดส่งสินค้า",
     hint: "กดคลิกขวา / F หน้าพืชสุก หรือฝากของลงกล่องส่งสินค้า",
   },
 ];

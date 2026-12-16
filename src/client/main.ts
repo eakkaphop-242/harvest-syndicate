@@ -658,6 +658,14 @@ function renderScreen(state: LoginState) {
         const town = game.scene.getScene(TownScene.KEY) as TownScene | undefined;
         if (!town) return;
         if (action.kind === "zone") void town.adminInspectZone(action.zone);
+        else if (action.kind === "teleport" && activeRoom) {
+          try {
+            activeRoom.send("dev.teleport", { reqId: ++economyReqSeq, data: { zone: action.zone } });
+            town.setAdminMode(false);
+          } catch {
+            // Ignore if socket closed
+          }
+        }
         else if (action.kind === "zoom") town.setAdminZoom(action.zoom);
         else if (action.kind === "overlay") town.setAdminOverlay(action.show);
         else if (action.kind === "atmosphere") town.setAtmospherePreview(action.season, action.minuteOfDay, action.weather);

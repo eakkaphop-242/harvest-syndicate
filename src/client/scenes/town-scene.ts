@@ -26,7 +26,6 @@ import {
 } from "../game/character-sprite-baker.js";
 import {
   cropSlugFromId,
-  describeItem,
   frontTileOf,
   getActionTargetTiles,
   resolvePrimaryAction,
@@ -328,9 +327,7 @@ export class TownScene extends Phaser.Scene {
   private reqSeq = 0;
 
   private avatars = new Map<string, PlayerAvatar>();
-  private heldItemSprite?: Phaser.GameObjects.Image;
-  private heldItemLastKey = "";
-  private heldSwingUntil = 0;
+  private actionMotion: { until: number; duration: number; facing: FacingDir } | null = null;
   private npcTalkPrompt?: Phaser.GameObjects.Text;
   private speechBubbles = new Map<string, { container: Phaser.GameObjects.Container; expiresAt: number }>();
   private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
@@ -516,13 +513,13 @@ export class TownScene extends Phaser.Scene {
         const wy = pointer.worldY;
         const meW = this.toScenePos(me.zone, me.x, me.y);
 
-        // Left-clicking directly on a nearby NPC opens dialogue immediately!
+        // Left-clicking directly on an NPC: talk only when standing right next to them (<= 54px); otherwise walk over!
         for (const npc of this.npcActors.values()) {
           if (npc.def.zone !== this.activeZone || !npc.sprite.visible) continue;
-          const hitNpc = Math.hypot(wx - npc.sprite.x, wy - (npc.sprite.y - 20)) <= 28;
+          const hitNpc = Math.hypot(wx - npc.sprite.x, wy - (npc.sprite.y - 20)) <= 26;
           if (hitNpc) {
             const distToNpc = Math.hypot(me.x - npc.x, me.y - npc.y);
-            if (distToNpc <= 96) {
+            if (distToNpc <= 54) {
               this.clickMoveTarget = null;
               const dx = me.x - npc.x;
               const dy = me.y - npc.y;
@@ -531,6 +528,8 @@ export class TownScene extends Phaser.Scene {
               this.onTalkNpc?.(npc.def.id);
               return;
             }
+            this.setClickMoveTarget(npc.sprite.x, npc.sprite.y + 16);
+            return;
           }
         }
 
@@ -694,9 +693,7 @@ export class TownScene extends Phaser.Scene {
       npc.label.destroy();
     }
     this.npcActors.clear();
-    this.heldItemSprite?.destroy();
-    this.heldItemSprite = undefined;
-    this.heldItemLastKey = "";
+    this.actionMotion = null;
     this.npcTalkPrompt?.destroy();
     this.npcTalkPrompt = undefined;
     for (const b of this.speechBubbles.values()) {
@@ -937,10 +934,10 @@ export class TownScene extends Phaser.Scene {
 
     const layers = Array.isArray(this.activeMapData.layers) ? (this.activeMapData.layers as TiledLayer[]) : [];
 
-    // 0) Check nearby live town NPCs (Mint / Mochi)
+    // 0) Check nearby live town NPCs (Mint / Mochi — must be visible/daytime and within 54px)
     for (const npc of this.npcActors.values()) {
-      if (npc.def.zone !== this.activeZone) continue;
-      if (Math.hypot(me.x - npc.x, me.y - npc.y) <= 62) {
+      if (npc.def.zone !== this.activeZone || !npc.sprite.visible) continue;
+      if (Math.hypot(me.x - npc.x, me.y - npc.y) <= 54) {
         const dx = me.x - npc.x;
         const dy = me.y - npc.y;
         npc.facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up";
@@ -1052,7 +1049,7 @@ export class TownScene extends Phaser.Scene {
     const reqId = ++this.reqSeq;
     try {
       this.room.send(planned.type, { reqId, data: planned.payload });
-      this.heldSwingUntil = Date.now() + 200;
+      this.triggerActionAnimation(planned.type, selectedItemId, normalizeFacing(me.facing), target.tileX, target.tileY);
     } catch {
       // Ignore if socket closed
     }
@@ -1385,6 +1382,32 @@ export class TownScene extends Phaser.Scene {
   private applyCameraBounds() {
     if (this.adminActive) return;
     if (this.inOutdoorWorld && this.worldLayout) {
+      const active = this.mountedChunks.get(this.activeZone);
+      if (active) {
+        let minX = active.ox;
+        let maxX = active.ox + active.map.widthInPixels;
+        let minY = active.oy;
+        let maxY = active.oy + active.map.heightInPixels;
+
+        // Only extend camera bounds along sides that have an actual mounted neighbor chunk
+        // so the camera stays seamless across roads but NEVER pans into blank L-shaped corners!
+        for (const other of this.mountedChunks.values()) {
+          if (other.zone === active.zone) continue;
+          const oMinX = other.ox;
+          const oMaxX = other.ox + other.map.widthInPixels;
+          const oMinY = other.oy;
+          const oMaxY = other.oy + other.map.heightInPixels;
+          const overlapY = oMinY < maxY - 32 && oMaxY > minY + 32;
+          const overlapX = oMinX < maxX - 32 && oMaxX > minX + 32;
+          if (overlapY && Math.abs(oMaxX - active.ox) <= 32) minX = Math.min(minX, oMinX);
+          if (overlapY && Math.abs(oMinX - (active.ox + active.map.widthInPixels)) <= 32) maxX = Math.max(maxX, oMaxX);
+          if (overlapX && Math.abs(oMaxY - active.oy) <= 32) minY = Math.min(minY, oMinY);
+          if (overlapX && Math.abs(oMinY - (active.oy + active.map.heightInPixels)) <= 32) maxY = Math.max(maxY, oMaxY);
+        }
+
+        this.cameras.main.setBounds(minX, minY, maxX - minX, maxY - minY);
+        return;
+      }
       const b = this.worldLayout.bounds;
       this.cameras.main.setBounds(b.minX, b.minY, b.maxX - b.minX, b.maxY - b.minY);
     } else if (this.currentMap) {
@@ -1517,6 +1540,7 @@ export class TownScene extends Phaser.Scene {
         lampGlows,
       };
       this.mountedChunks.set(zone, chunk);
+      this.applyCameraBounds();
       return chunk;
     } catch (err) {
       console.error(`Failed to mount chunk "${zone}":`, err);
@@ -2016,98 +2040,171 @@ export class TownScene extends Phaser.Scene {
       void this.refreshWildNodes();
     }
     this.syncWildNodes();
-    this.updateHeldItemVisual();
+    this.updateLocalActionMotion();
     this.updateNpcTalkPrompt();
     this.updateSpeechBubbles();
   }
 
-  private updateHeldItemVisual() {
+  private triggerActionAnimation(
+    actionType: string,
+    itemId: string | null,
+    facing: FacingDir,
+    tileX: number,
+    tileY: number,
+  ) {
+    const duration = 230;
+    this.actionMotion = { until: Date.now() + duration, duration, facing };
     const myAv = this.avatars.get(this.room?.sessionId);
-    const playersMap = (this.room?.state as { players?: Map<string, RemotePlayerState> } | undefined)?.players;
-    const me = playersMap?.get(this.room?.sessionId);
-    const selectedId = this.getSelectedItemId?.() ?? null;
+    if (!myAv || !myAv.sprite.visible) return;
+    const { wx, wy } = this.toScenePos(this.activeZone, tileX * 32 + 16, tileY * 32 + 16);
+    const depth = myAv.sprite.depth + 0.2;
+    this.spawnActionVfx(actionType, itemId, myAv.sprite.x, myAv.sprite.y - 14, facing, wx, wy, depth);
+  }
 
-    if (!myAv || !myAv.sprite.visible || !me || !selectedId) {
-      this.heldItemSprite?.setVisible(false);
-      return;
-    }
-
-    const info = describeItem(selectedId);
-    let texKey = "";
-    let frame: number | undefined;
-    if (info.toolSprite && this.textures.exists("items-tools")) {
-      texKey = "items-tools";
-      frame = info.toolSprite.row * 5 + info.toolSprite.col;
-    } else if (info.cropSlug && (info.kind === "crop" || info.kind === "seed")) {
-      const ck = `crop-icon:${info.cropSlug}`;
-      if (this.textures.exists(ck)) {
-        texKey = ck;
-        frame = info.kind === "seed" ? 1 : 0;
+  private updateLocalActionMotion() {
+    const myAv = this.avatars.get(this.room?.sessionId);
+    if (!myAv) return;
+    const motion = this.actionMotion;
+    if (!motion) {
+      if (myAv.sprite.scaleX !== 1 || myAv.sprite.scaleY !== 1 || myAv.sprite.angle !== 0) {
+        myAv.sprite.setScale(1, 1).setAngle(0);
       }
-    } else if (selectedId === "fertilizer.compost" && this.textures.exists("items-compost")) {
-      texKey = "items-compost";
-    } else if (selectedId === "res.wood" && this.textures.exists("nature-tree-stump")) {
-      texKey = "nature-tree-stump";
-    } else if (selectedId === "res.stone" && this.textures.exists("nat:stone-small")) {
-      texKey = "nat:stone-small";
-      frame = 0;
-    } else if (selectedId === "res.fiber" && this.textures.exists("nature-weeds")) {
-      texKey = "nature-weeds";
-      frame = 0;
+      return;
+    }
+    const now = Date.now();
+    if (now >= motion.until) {
+      this.actionMotion = null;
+      myAv.sprite.setScale(1, 1).setAngle(0);
+      return;
+    }
+    const t = 1 - (motion.until - now) / motion.duration;
+    // Snappy anticipation → forward lunge → settle (classic 2D pixel action punch)
+    const punch = Math.sin(t * Math.PI);
+    const tiltDir = motion.facing === "left" ? -1 : motion.facing === "right" ? 1 : 0;
+    const sx = 1 + punch * 0.1;
+    const sy = 1 - punch * 0.09;
+    myAv.sprite.setScale(sx, sy).setAngle(tiltDir * punch * 7);
+  }
+
+  private spawnActionVfx(
+    actionType: string,
+    itemId: string | null,
+    fromX: number,
+    fromY: number,
+    facing: FacingDir,
+    targetX: number,
+    targetY: number,
+    depth: number,
+  ) {
+    const id = itemId ?? "";
+    const isWater = actionType === "farm.water" || id.startsWith("tool.watering");
+    const isSeed = actionType === "farm.plant" || actionType === "farm.fertilize";
+    const isHarvest = actionType === "farm.harvest";
+    const isClear = actionType === "foraging.clear";
+
+    // Pixel slash / swing arc in front of player for physical tool actions
+    if (!isSeed && !isWater && !isHarvest) {
+      const dx = facing === "left" ? -14 : facing === "right" ? 14 : 0;
+      const dy = facing === "up" ? -14 : facing === "down" ? 12 : -2;
+      const arcColor = isClear && id.includes("pickaxe") ? 0xdde6f2 : 0xfff3c4;
+      const arc = this.add.rectangle(fromX + dx * 0.6, fromY + dy * 0.6, 14, 3, arcColor, 0.92).setDepth(depth + 0.1);
+      const startAngle = facing === "left" ? 45 : facing === "right" ? -45 : -35;
+      const endAngle = facing === "left" ? -55 : facing === "right" ? 55 : 40;
+      arc.setAngle(startAngle);
+      this.tweens.add({
+        targets: arc,
+        x: fromX + dx,
+        y: fromY + dy,
+        angle: endAngle,
+        alpha: 0,
+        scaleX: 1.35,
+        duration: 180,
+        ease: "Cubic.easeOut",
+        onComplete: () => arc.destroy(),
+      });
     }
 
-    if (!texKey) {
-      this.heldItemSprite?.setVisible(false);
+    // Pixel-locked particles tailored to the action
+    if (isWater) {
+      const colors = [0x4fb3f6, 0x9be2ff, 0xe8fbff];
+      for (let i = 0; i < 7; i++) {
+        const drop = this.add
+          .rectangle(fromX + (Math.random() - 0.5) * 6, fromY, 3, 3, colors[i % colors.length], 0.95)
+          .setDepth(depth + 0.15);
+        this.tweens.add({
+          targets: drop,
+          x: targetX + (Math.random() - 0.5) * 18,
+          y: targetY + (Math.random() - 0.5) * 12,
+          alpha: 0,
+          duration: 240 + i * 24,
+          ease: "Quad.easeIn",
+          onComplete: () => drop.destroy(),
+        });
+      }
       return;
     }
 
-    const sig = `${texKey}:${frame ?? ""}`;
-    if (!this.heldItemSprite) {
-      this.heldItemSprite = this.add.image(myAv.sprite.x, myAv.sprite.y, texKey, frame).setOrigin(0.5, 0.5);
-      this.heldItemLastKey = sig;
-    } else if (this.heldItemLastKey !== sig) {
-      this.heldItemSprite.setTexture(texKey, frame);
-      this.heldItemLastKey = sig;
+    if (isSeed) {
+      const colors = actionType === "farm.fertilize" ? [0x88b848, 0x5c8532, 0xc9a050] : [0xf3db7c, 0xc7a246, 0x9bd15a];
+      for (let i = 0; i < 6; i++) {
+        const speck = this.add
+          .rectangle(fromX, fromY - 2, 3, 3, colors[i % colors.length], 1)
+          .setDepth(depth + 0.15);
+        this.tweens.add({
+          targets: speck,
+          x: targetX + (Math.random() - 0.5) * 18,
+          y: targetY + (Math.random() - 0.5) * 12,
+          alpha: 0,
+          duration: 230 + i * 20,
+          ease: "Quad.easeOut",
+          onComplete: () => speck.destroy(),
+        });
+      }
+      return;
     }
 
-    const facing = normalizeFacing(me.facing);
-    const now = Date.now();
-    const swinging = now < this.heldSwingUntil;
-    const swingProgress = swinging ? 1 - (this.heldSwingUntil - now) / 200 : 0;
-    const swingAngle = swinging ? Math.sin(swingProgress * Math.PI) * 58 : 0;
-    const bobY = Math.sin(now / 260) * 0.8;
-
-    let ox = 9;
-    let oy = -14 + bobY;
-    let flipX = false;
-    let angle = -12 + swingAngle;
-    let depthOffset = 2;
-
-    if (facing === "left") {
-      ox = -10;
-      oy = -15 + bobY;
-      flipX = true;
-      angle = 12 - swingAngle;
-    } else if (facing === "right") {
-      ox = 10;
-      oy = -15 + bobY;
-      flipX = false;
-      angle = -12 + swingAngle;
-    } else if (facing === "up") {
-      ox = 8;
-      oy = -18 + bobY;
-      depthOffset = -1;
-      angle = -22 + swingAngle;
+    if (isHarvest) {
+      const colors = [0xffe77a, 0x8be25c, 0xffffff];
+      for (let i = 0; i < 6; i++) {
+        const spark = this.add
+          .rectangle(targetX + (Math.random() - 0.5) * 16, targetY, 3, 3, colors[i % colors.length], 1)
+          .setDepth(depth + 0.15);
+        this.tweens.add({
+          targets: spark,
+          y: targetY - 18 - Math.random() * 10,
+          alpha: 0,
+          duration: 300 + i * 25,
+          ease: "Quad.easeOut",
+          onComplete: () => spark.destroy(),
+        });
+      }
+      return;
     }
 
-    const scale = info.kind === "tool" ? 0.62 : 0.48;
-    this.heldItemSprite
-      .setVisible(true)
-      .setPosition(myAv.sprite.x + ox, myAv.sprite.y + oy)
-      .setScale(scale)
-      .setFlipX(flipX)
-      .setAngle(angle)
-      .setDepth(myAv.sprite.y + depthOffset);
+    // Dirt / wood / stone / leaf chips on impact
+    const colors = isClear
+      ? id.includes("pickaxe")
+        ? [0x9ea8b4, 0xdce4ee, 0x67707c]
+        : id.includes("scythe")
+          ? [0x67b844, 0x9ce06c, 0x3b7a28]
+          : [0xc48a4c, 0x8c5628, 0xe8ba7a]
+      : [0x8f5b31, 0x623b1c, 0xba8856];
+    for (let i = 0; i < 6; i++) {
+      const chip = this.add
+        .rectangle(targetX + (Math.random() - 0.5) * 10, targetY, 3, 3, colors[i % colors.length], 1)
+        .setDepth(depth + 0.15);
+      const vx = (Math.random() - 0.5) * 24;
+      const vy = -12 - Math.random() * 12;
+      this.tweens.add({
+        targets: chip,
+        x: targetX + vx,
+        y: targetY + vy,
+        alpha: 0,
+        duration: 240 + i * 20,
+        ease: "Quad.easeOut",
+        onComplete: () => chip.destroy(),
+      });
+    }
   }
 
   private updateNpcTalkPrompt() {
@@ -2118,7 +2215,7 @@ export class TownScene extends Phaser.Scene {
       return;
     }
     let nearest: { x: number; y: number; text: string } | null = null;
-    let bestDist = 78;
+    let bestDist = 54;
     for (const npc of this.npcActors.values()) {
       if (npc.def.zone !== this.activeZone || !npc.sprite.visible) continue;
       const d = Math.hypot(me.x - npc.x, me.y - npc.y);
@@ -2481,8 +2578,9 @@ export class TownScene extends Phaser.Scene {
 
   private updateTownNpcs(delta: number) {
     const dt = delta / 1000;
+    const isNightCurfew = this.atmosphere.phase === "night";
     for (const def of TOWN_NPCS) {
-      const visible = this.inOutdoorWorld ? this.mountedChunks.has(def.zone) : this.activeZone === def.zone;
+      const visible = !isNightCurfew && (this.inOutdoorWorld ? this.mountedChunks.has(def.zone) : this.activeZone === def.zone);
       let actor = this.npcActors.get(def.id);
       if (!visible) {
         if (actor) {

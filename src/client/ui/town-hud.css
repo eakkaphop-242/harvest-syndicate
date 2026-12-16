@@ -70,7 +70,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
+  gap: 6px;
   pointer-events: none;
 }
 
@@ -82,27 +82,60 @@
   pointer-events: auto;
 }
 
-/* Live Wooden Mini-Map */
-.town-minimap {
+/* Top-Left Wooden/Parchment Ribbon Banner */
+.town-zone-ribbon {
   pointer-events: auto;
-  padding: 0;
-  width: 148px;
-  height: 112px;
-  border: 9px solid transparent;
-  border-image-source: url("/game/sprites/ui/hud/hotbar-slot.png");
-  border-image-slice: 10 fill;
-  border-image-width: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 148px;
+  min-height: 30px;
+  padding: 0 22px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 6px 24px 6px 24px;
+  border-image-source: url("/game/sprites/ui/hud/ribbon-banner.png");
+  border-image-slice: 8 24 8 24 fill;
+  border-image-width: 8px 24px 8px 24px;
   border-image-repeat: stretch;
   image-rendering: pixelated;
   background: transparent;
+  color: #3a1f0e;
+  font-family: var(--font-ui);
+  font-size: 0.9rem;
+  font-weight: 800;
+  line-height: 1.1;
   cursor: pointer;
-  filter: drop-shadow(0 4px 8px rgb(20 12 6 / 45%));
+  filter: drop-shadow(0 3px 5px rgb(20 12 6 / 50%));
+  transition: transform 80ms ease, filter 80ms ease;
+}
+
+.town-zone-ribbon:hover {
+  transform: translateY(-1px);
+  filter: drop-shadow(0 4px 7px rgb(20 12 6 / 58%)) brightness(1.05);
+}
+
+.town-zone-ribbon__text {
+  white-space: nowrap;
+}
+
+/* Ornate Wooden & Brass Framed Square Mini-Map */
+.town-minimap {
+  position: relative;
+  pointer-events: auto;
+  padding: 6px;
+  width: 122px;
+  height: 122px;
+  border: 0;
+  background: #3d2817;
+  cursor: pointer;
+  filter: drop-shadow(0 4px 8px rgb(20 12 6 / 52%));
   transition: transform 80ms ease, filter 80ms ease;
 }
 
 .town-minimap:hover {
   transform: translateY(-1px);
-  filter: drop-shadow(0 5px 10px rgb(20 12 6 / 55%)) brightness(1.04);
+  filter: drop-shadow(0 5px 10px rgb(20 12 6 / 60%)) brightness(1.04);
 }
 
 .town-minimap__viewport {
@@ -111,13 +144,24 @@
   height: 100%;
   overflow: hidden;
   background: #5c8a47;
-  border-radius: 2px;
+}
+
+.town-minimap__frame {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 10px solid transparent;
+  border-image-source: url("/game/sprites/ui/hud/minimap-frame.png");
+  border-image-slice: 12;
+  border-image-width: 10px;
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
 }
 
 .town-minimap__img {
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
   display: block;
   image-rendering: pixelated;
 }
@@ -128,8 +172,8 @@
     box-shadow: 0 0 0 2px rgb(255 244 180 / 75%);
   }
   50% {
-    transform: translate(-50%, -50%) scale(1.22);
-    box-shadow: 0 0 0 4px rgb(255 244 180 / 35%);
+    transform: translate(-50%, -50%) scale(1.2);
+    box-shadow: 0 0 0 3px rgb(255 244 180 / 40%);
   }
 }
 
@@ -137,24 +181,27 @@
   position: absolute;
   width: 8px;
   height: 8px;
-  border-radius: 50%;
   background: #ffea70;
-  border: 2px solid #4a230b;
+  border: 2px solid #2b1b12;
   animation: minimap-pulse 1.3s ease-in-out infinite;
   pointer-events: none;
 }
 
 .town-minimap__compass {
   position: absolute;
-  top: 3px;
+  top: 4px;
   right: 4px;
-  padding: 0 4px;
-  border-radius: 3px;
-  background: rgb(43 27 18 / 72%);
-  color: #fff3d1;
-  font-size: 0.6rem;
-  font-weight: 800;
-  line-height: 1.3;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  background: #e9c472;
+  border: 2px solid #2b1b12;
+  box-shadow: inset 0 1px 0 #fff1b8, inset 0 -1px 0 #9e6b2a;
+  color: #2b1b12;
+  font-size: 0.62rem;
+  font-weight: 900;
+  line-height: 1;
   pointer-events: none;
 }
 
@@ -212,8 +259,10 @@
   border-color: #e88a7c;
 }
 
-/* Square wooden icon buttons (Map & Hamburger Menu) */
+/* Square wooden pixel-art icon buttons (Map, Menu, Bag, Mail, Journal) */
 .town-icon-btn {
+  position: relative;
+  pointer-events: auto;
   width: 44px;
   height: 44px;
   padding: 0;
@@ -224,17 +273,21 @@
   background-repeat: no-repeat;
   image-rendering: pixelated;
   cursor: pointer;
-  filter: drop-shadow(0 3px 5px rgb(20 12 6 / 45%));
+  filter: drop-shadow(0 3px 5px rgb(20 12 6 / 52%));
   transition: transform 80ms ease, filter 80ms ease;
 }
 
 .town-icon-btn:hover {
   transform: translateY(-1px);
-  filter: drop-shadow(0 4px 6px rgb(20 12 6 / 55%)) brightness(1.08);
+  filter: drop-shadow(0 4px 6px rgb(20 12 6 / 62%)) brightness(1.08);
 }
 
 .town-icon-btn:active {
   transform: translateY(1px);
+}
+
+.town-icon-btn.is-active {
+  filter: drop-shadow(0 0 6px rgb(255 224 114 / 75%)) brightness(1.1);
 }
 
 .town-icon-btn--map {
@@ -245,139 +298,192 @@
   background-image: url("/game/sprites/ui/hud/menu-btn.png");
 }
 
-/* Top-Left Zone Location Plaque */
-.town-zone-plaque {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 42px;
-  padding: 2px 12px;
-  cursor: pointer;
+.town-icon-btn--bag {
+  background-image: url("/game/sprites/ui/hud/bag-btn.png");
+}
+
+.town-icon-btn--mail {
+  background-image: url("/game/sprites/ui/hud/mail-btn.png");
+}
+
+.town-icon-btn--journal {
+  background-image: url("/game/sprites/ui/hud/journal-btn.png");
+}
+
+/* Crisp pixel keycap badge on icon buttons */
+.town-keycap {
+  position: absolute;
+  right: -3px;
+  bottom: -4px;
+  min-width: 17px;
+  height: 16px;
+  padding: 0 3px;
+  display: inline-grid;
+  place-items: center;
+  background: #332013;
+  border: 2px solid #1b1009;
+  box-shadow: inset 0 1px 0 #7a5230;
+  color: #fff2cc;
   font-family: var(--font-ui);
-  font-size: 0.88rem;
-  transition: transform 80ms ease, filter 80ms ease;
-}
-
-.town-zone-plaque:hover {
-  transform: translateY(-1px);
-  filter: brightness(1.06);
-}
-
-.town-zone-plaque__pin {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #9ce667;
-  border: 2px solid #2e5921;
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 30%);
-}
-
-.town-zone-plaque__zone {
+  font-size: 0.62rem;
   font-weight: 800;
+  line-height: 1;
+  text-shadow: 1px 1px 0 #1b1009;
+  pointer-events: none;
 }
 
-.town-zone-plaque__key {
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: rgb(43 27 18 / 55%);
-  border: 1px solid rgb(255 236 184 / 40%);
-  font-size: 0.7rem;
-  font-weight: 800;
-  color: #ffe8a8;
+.town-keycap--wide {
+  right: 50%;
+  bottom: -10px;
+  transform: translateX(50%);
+  padding: 0 4px;
 }
 
-/* Top-Right Stardew-style Parchment & Wood Info Box (Clock · Weather · Gold) */
-.town-info-box {
-  min-width: 176px;
-  padding: 4px 8px 6px;
-  border: 10px solid transparent;
-  border-image-source: url("/game/sprites/ui/hud/hotbar-slot.png");
-  border-image-slice: 10 fill;
-  border-image-width: 10px;
-  border-image-repeat: stretch;
-  image-rendering: pixelated;
-  color: var(--ink);
-  filter: drop-shadow(0 4px 8px rgb(20 12 6 / 45%));
+.town-icon-btn__pip {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 3px;
+  display: inline-grid;
+  place-items: center;
+  background: #e09c2b;
+  border: 2px solid #2b1b12;
+  color: #fffdf2;
+  font-size: 0.62rem;
+  font-weight: 900;
+  line-height: 1;
+  text-shadow: 1px 1px 0 #2b1b12;
+  pointer-events: none;
+}
+
+.town-icon-btn__pip.is-alert {
+  background: #cc3a2b;
+}
+
+/* Top-Right Sculpted Wooden Clock, Weather & Gold Plaque */
+.town-clock-plaque {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
+  padding: 3px 4px;
+  border: 9px solid transparent;
+  border-image-source: url("/game/sprites/ui/hud/wooden-plaque.png");
+  border-image-slice: 10 fill;
+  border-image-width: 9px;
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 4px 8px rgb(20 12 6 / 52%));
 }
 
-.town-info-box__row {
+.town-clock-plaque__top {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  line-height: 1.2;
+  align-items: stretch;
+  gap: 5px;
 }
 
-.town-info-box__date {
-  justify-content: center;
-  font-size: 0.78rem;
-  font-weight: 800;
-  color: var(--wood-deep);
-  padding-bottom: 3px;
-  border-bottom: 1px solid rgb(132 93 64 / 35%);
+.town-clock-plaque__season {
+  width: 34px;
+  display: grid;
+  place-items: center;
+  background: #7c4923;
+  border: 2px solid #2b1b12;
+  box-shadow: inset 0 2px 0 #5b3316, inset 0 -1px 0 #b57743;
 }
 
-.town-info-box__dot {
-  opacity: 0.6;
-}
-
-.town-info-box__clock {
-  font-size: 0.86rem;
-  font-weight: 800;
-  color: var(--ink);
-}
-
-.town-info-box__time {
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
-}
-
-.town-info-box__weather {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.76rem;
-  font-weight: 700;
-  color: var(--leaf-deep);
-}
-
-.town-info-box__weather-icon {
-  width: 18px;
-  height: 18px;
-  background-image: url("/game/sprites/ui/hud/weather-icons.png");
-  background-size: 72px 18px;
+.town-clock-plaque__season-icon {
+  width: 24px;
+  height: 24px;
+  background-image: url("/game/sprites/ui/hud/season-icons.png");
+  background-size: 96px 24px;
   background-repeat: no-repeat;
   image-rendering: pixelated;
-  flex-shrink: 0;
 }
 
-.town-info-box__gold {
+.town-clock-plaque__weather {
+  width: 38px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #2b1b12;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 35%), inset 0 -2px 0 rgb(0 0 0 / 18%);
+  background: #87d0f5;
+}
+
+.town-clock-plaque__weather.is-rain {
+  background: #6c9ec4;
+}
+
+.town-clock-plaque__weather.is-storm {
+  background: #485b78;
+}
+
+.town-clock-plaque__weather.is-snow {
+  background: #bce2f7;
+}
+
+.town-clock-plaque__weather-icon {
+  width: 24px;
+  height: 24px;
+  background-image: url("/game/sprites/ui/hud/weather-icons.png");
+  background-size: 96px 24px;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+
+.town-clock-plaque__readout {
+  min-width: 102px;
+  padding: 2px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #f5e5bd;
+  border: 2px solid #2b1b12;
+  box-shadow: inset 0 2px 0 #fff7de, inset 0 -2px 0 #d4b47e;
+  color: #361e0e;
+  line-height: 1.12;
+}
+
+.town-clock-plaque__time {
+  font-size: 1.05rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
+  color: #2b170a;
+}
+
+.town-clock-plaque__date {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #633d1e;
+  white-space: nowrap;
+}
+
+.town-clock-plaque__gold {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  margin-top: 1px;
-  padding: 3px 7px;
-  background: #e5d2ab;
-  border: 2px solid #9d7548;
-  border-radius: 3px;
+  gap: 8px;
+  padding: 3px 8px;
+  background: #5b3317;
+  border: 2px solid #2b1b12;
+  box-shadow: inset 0 2px 0 #3f210e, inset 0 -1px 0 #8a552c;
 }
 
-.town-info-box__coin {
+.town-clock-plaque__coin {
   width: 18px;
   height: 18px;
   image-rendering: pixelated;
   display: block;
 }
 
-.town-info-box__cash {
-  font-size: 0.88rem;
-  font-weight: 800;
+.town-clock-plaque__cash {
+  font-size: 0.92rem;
+  font-weight: 900;
   font-variant-numeric: tabular-nums;
-  color: #5a3412;
+  color: #ffea9c;
+  text-shadow: 1px 1px 0 #2b1b12, -1px 0 0 #2b1b12;
 }
 
 /* Action Toast (cozy wooden & parchment ribbon) */
@@ -435,23 +541,36 @@
   border-color: #6b1d14;
 }
 
-/* Bottom Hotbar */
+/* Bottom Center Hotbar & Active Item Parchment Tag */
 .town-hud-bottom {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
 }
 
-.town-hud__active-label {
-  padding: 2px 10px;
-  border-radius: 4px;
-  background: rgb(43 27 18 / 74%);
-  color: #fff3d6;
-  font-size: 0.74rem;
-  font-weight: 700;
-  text-shadow: 1px 1px 0 #26160d;
-  backdrop-filter: blur(2px);
+.town-hotbar-wrap {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  pointer-events: auto;
+}
+
+.town-hotbar__active-tag {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  transform: translateX(-50%);
+  padding: 1px 10px;
+  background: #f5e5bd;
+  border: 2px solid #2b1b12;
+  box-shadow: inset 0 2px 0 #fff7de, inset 0 -2px 0 #c9a268, 0 3px 6px rgb(20 12 6 / 45%);
+  color: #361e0e;
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: left 90ms ease-out;
 }
 
 .town-hotbar {
@@ -465,14 +584,14 @@
   border-image-repeat: stretch;
   image-rendering: pixelated;
   background: transparent;
-  filter: drop-shadow(0 5px 10px rgb(18 10 5 / 52%));
+  filter: drop-shadow(0 5px 10px rgb(18 10 5 / 55%));
   pointer-events: auto;
 }
 
 .town-hotbar__slot {
   position: relative;
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   display: grid;
   place-items: center;
@@ -490,17 +609,18 @@
 
 .town-hotbar__slot.is-selected {
   background-image: url("/game/sprites/ui/hud/hotbar-slot-active.png");
-  transform: translateY(-3px);
-  filter: drop-shadow(0 0 6px rgb(255 224 114 / 65%));
+  transform: translateY(-2px);
+  filter: drop-shadow(0 0 6px rgb(255 224 114 / 72%));
 }
 
 .town-hotbar__key {
   position: absolute;
-  top: 6px;
-  left: 7px;
-  font-size: 0.58rem;
-  font-weight: 800;
-  color: #6b472b;
+  top: 4px;
+  left: 6px;
+  font-size: 0.6rem;
+  font-weight: 900;
+  color: #fff6dc;
+  text-shadow: 1px 1px 0 #2b1b12, -1px 0 0 #2b1b12, 0 -1px 0 #2b1b12;
   line-height: 1;
 }
 
@@ -510,51 +630,67 @@
 }
 
 .town-hotbar__tool-sprite {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   background-image: url("/game/sprites/items/tools.png");
-  background-size: 140px 140px;
+  background-size: 160px 160px;
   background-repeat: no-repeat;
   image-rendering: pixelated;
 }
 
 .town-hotbar__sprite {
-  width: 28px;
-  height: 28px;
-  background-size: 56px 28px;
+  width: 32px;
+  height: 32px;
+  background-size: 64px 32px;
   background-repeat: no-repeat;
   background-position: 0 0;
   image-rendering: pixelated;
 }
 
 .town-hotbar__sprite.is-seed {
-  background-position: -28px 0;
+  background-position: -32px 0;
 }
 
 .town-hotbar__qty {
   position: absolute;
-  right: 4px;
+  right: 3px;
   bottom: 3px;
   padding: 0 3px;
-  border-radius: 3px;
-  background: rgb(43 27 18 / 88%);
+  background: #2b1b12;
+  border: 1px solid #8a5d34;
   color: #fff6de;
-  font-size: 0.6rem;
+  font-size: 0.62rem;
   font-weight: 800;
-  line-height: 1.2;
+  line-height: 1.15;
 }
 
-/* Bottom-Right Vertical Pixel-Art Stamina Meter */
-.town-stamina-widget {
+/* Bottom-Right Cluster: 3 Square Wooden Shortcuts + Vertical Stamina Meter */
+.town-bottom-right {
   position: fixed;
-  right: 18px;
-  bottom: 18px;
+  right: 14px;
+  bottom: 14px;
+  z-index: 26;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.town-shortcuts-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 4px;
+  pointer-events: auto;
+}
+
+.town-stamina-widget {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   pointer-events: auto;
-  filter: drop-shadow(0 4px 8px rgb(20 12 6 / 50%));
+  filter: drop-shadow(0 4px 8px rgb(20 12 6 / 52%));
 }
 
 .town-stamina-meter {
@@ -583,15 +719,18 @@
 }
 
 .town-stamina-meter__fill.is-high {
-  background: linear-gradient(180deg, #b5eb67 0%, #58b33b 100%);
+  background: #67c43c;
+  box-shadow: inset 2px 0 0 #9cf05e, inset -2px 0 0 #3f8a24;
 }
 
 .town-stamina-meter__fill.is-mid {
-  background: linear-gradient(180deg, #ffe066 0%, #e09128 100%);
+  background: #e6a832;
+  box-shadow: inset 2px 0 0 #ffe070, inset -2px 0 0 #a86c18;
 }
 
 .town-stamina-meter__fill.is-low {
-  background: linear-gradient(180deg, #ff8a6b 0%, #c9382b 100%);
+  background: #d44634;
+  box-shadow: inset 2px 0 0 #ff8c72, inset -2px 0 0 #8a2216;
 }
 
 .town-stamina-meter__frame {
@@ -606,13 +745,14 @@
 
 .town-stamina-widget__value {
   padding: 1px 6px;
-  border-radius: 4px;
-  background: rgb(43 27 18 / 86%);
-  border: 1px solid #9d7042;
-  color: #f6f0d8;
+  background: #3a2312;
+  border: 2px solid #2b1b12;
+  box-shadow: inset 0 1px 0 #7a502c;
+  color: #fff6dc;
   font-size: 0.68rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+  text-shadow: 1px 1px 0 #1b1009;
 }
 
 /* Modals (Hamburger Game Menu & World Map) */
@@ -757,8 +897,8 @@
 }
 
 .town-hotbar__img {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   image-rendering: pixelated;
   object-fit: contain;
   pointer-events: none;
@@ -788,51 +928,42 @@
   accent-color: #8a5628;
 }
 
-.town-hotbar-dock {
+.town-season-transition {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  background: rgb(16 12 8 / 72%);
   pointer-events: auto;
+  animation: hs-fade-in 240ms ease;
 }
 
-.town-utility-dock {
+.town-season-transition__card {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-}
-
-.town-utility-btn {
-  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  min-width: 78px;
-  padding: 2px 7px;
-  border: 4px solid transparent;
-  border-image-source: url("/game/sprites/ui/creator/header-strip.png");
-  border-image-slice: 8 fill;
+  gap: 8px;
+  padding: 20px 28px;
+  border: 18px solid transparent;
+  border-image-source: url("/game/sprites/ui/creator/panel-frame.png");
+  border-image-slice: 14 fill;
   border-image-repeat: stretch;
   image-rendering: pixelated;
-  background: transparent;
-  color: #fff3d2;
-  text-shadow: 0 1px 0 #3a1f0b;
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
+  color: #3a2310;
+  text-align: center;
+  font-family: "Itim", "Noto Sans Thai", system-ui, sans-serif;
 }
 
-.town-utility-btn:hover,
-.town-utility-btn.is-active {
-  color: #ffe48a;
-  filter: brightness(1.08);
+.town-season-transition__card h2 {
+  margin: 4px 0 0;
+  font-size: 24px;
+  color: #4a2a10;
 }
 
-.town-utility-btn kbd {
-  padding: 0 3px;
-  border-radius: 2px;
-  background: rgb(58 31 11 / 75%);
-  color: #ffe8ad;
-  font-family: inherit;
-  font-size: 9.5px;
+.town-season-transition__card p {
+  margin: 0;
+  font-size: 14px;
+  color: #6b4726;
 }

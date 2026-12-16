@@ -208,17 +208,17 @@ export function computeAtmosphere(season: Season, minuteOfDay: number, weather: 
     phase = "dusk";
     phaseLabelTh = "ยามเย็น";
     const t = (m - 16) / 3; // 0.33 .. 1.0
-    ambientColor = 0xd96b38;
-    ambientAlpha = Number((0.08 + t * 0.16).toFixed(3));
-    lampGlowAlpha = Number((0.25 + t * 0.55).toFixed(3));
+    ambientColor = 0xc95a2b;
+    ambientAlpha = Number((0.14 + t * 0.22).toFixed(3));
+    lampGlowAlpha = Number((0.35 + t * 0.55).toFixed(3));
   } else if (m >= 20) {
-    // กลางคืน 18:00–02:00
+    // กลางคืน 18:00–02:00 (มืดชัดเจนเพื่อให้ไฟถนนสว่างอบอุ่น)
     phase = "night";
     phaseLabelTh = "กลางคืน";
     const depth = Math.min(1, (m - 19) / 3);
-    ambientColor = 0x16224a;
-    ambientAlpha = Number((0.24 + depth * 0.18).toFixed(3));
-    lampGlowAlpha = Number((0.78 + depth * 0.14).toFixed(3));
+    ambientColor = 0x091330;
+    ambientAlpha = Number((0.44 + depth * 0.22).toFixed(3));
+    lampGlowAlpha = Number((0.88 + depth * 0.12).toFixed(3));
   }
 
   // ถ้าฝน/พายุตกตอนกลางวันให้บรรยากาศครึ้มเล็กน้อย

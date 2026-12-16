@@ -1,6 +1,7 @@
 import { ClientMessages } from "../../../shared/protocol.js";
 import { GameError } from "../../core/errors.js";
 import type { GameModule } from "../../core/module.js";
+import { getMovement } from "../movement/index.js";
 
 /**
  * โมดูลทดสอบ protocol บนเครื่อง (ไม่มีตรรกะเกม ไม่แตะ DB) — ปิดเมื่อ NODE_ENV=production
@@ -25,6 +26,15 @@ export const devModule: GameModule = {
         await sleep(30);
         if (balance < amount) throw new GameError("not_allowed");
         wallets.set(ctx.sessionId, balance - amount);
+      },
+    },
+    {
+      name: "dev.teleport",
+      schema: ClientMessages["dev.teleport"],
+      handler: (ctx, { zone }: { zone: string }) => {
+        if (!getMovement().teleport(ctx.sessionId, zone)) {
+          throw new GameError("not_allowed");
+        }
       },
     },
   ],

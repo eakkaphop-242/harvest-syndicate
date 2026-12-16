@@ -305,6 +305,7 @@ export const ClientMessages = {
   "dev.echo": z.object({ n: uint(1000) }).strict(),
   "dev.fail": z.object({}).strict(),
   "dev.spend": z.object({ amount: posInt(1000) }).strict(),
+  "dev.teleport": z.object({ zone: z.string().min(1).max(64) }).strict(),
 } satisfies Record<string, z.ZodType>;
 export type ClientMessageName = keyof typeof ClientMessages;
 

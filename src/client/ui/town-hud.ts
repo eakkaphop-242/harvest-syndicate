@@ -65,6 +65,7 @@ export type EconomyAction =
 
 export type AdminAction =
   | { kind: "zone"; zone: string }
+  | { kind: "teleport"; zone: string }
   | { kind: "zoom"; zoom: number }
   | { kind: "overlay"; show: boolean }
   | { kind: "atmosphere"; season: Season; minuteOfDay: number; weather: string }
@@ -118,6 +119,14 @@ const SEASON_TH: Record<string, string> = {
   autumn: "ใบไม้ร่วง",
   fall: "ใบไม้ร่วง",
   winter: "ฤดูหนาว",
+};
+
+const SEASON_COL: Record<string, number> = {
+  spring: 0,
+  summer: 1,
+  autumn: 2,
+  fall: 2,
+  winter: 3,
 };
 
 const WEATHER_META: Record<string, { label: string; col: number }> = {
@@ -186,6 +195,20 @@ export function TownHud({
   const [menuOpen, setMenuOpen] = useState(false);
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(() => audioEngine.getSettings());
   const [mapOpen, setMapOpen] = useState(false);
+  const [seasonBanner, setSeasonBanner] = useState<string | null>(null);
+  const [lastSeenSeason, setLastSeenSeason] = useState<string | null>(null);
+
+  useEffect(() => {
+    const cur = world?.season;
+    if (!cur) return;
+    if (lastSeenSeason && lastSeenSeason !== cur) {
+      setSeasonBanner(SEASON_TH[cur] ?? cur);
+      const t = window.setTimeout(() => setSeasonBanner(null), 2600);
+      setLastSeenSeason(cur);
+      return () => window.clearTimeout(t);
+    }
+    if (!lastSeenSeason) setLastSeenSeason(cur);
+  }, [world?.season, lastSeenSeason]);
   const [showControlsHint, setShowControlsHint] = useState(true);
   const [showMinimap, setShowMinimap] = useState(true);
 
@@ -269,15 +292,19 @@ export function TownHud({
   const staminaTone = staminaPct <= 25 ? "is-low" : staminaPct <= 50 ? "is-mid" : "is-high";
 
   const seasonLabel = world ? (SEASON_TH[world.season] ?? world.season) : "ใบไม้ผลิ";
+  const seasonCol = world ? (SEASON_COL[world.season] ?? 0) : 0;
   const dayNum = world?.dayOfMonth ?? world?.dayInSeason ?? 1;
   const dayLabel = `วันที่ ${dayNum}`;
-  const yearLabel = world ? `ปีที่ ${world.year}` : "ปีที่ 1";
+  const yearNum = world?.year ?? 1;
+  const dateCompactLabel = `วันที่ ${dayNum} • ปี ${yearNum}`;
   const todayWeatherCode = world?.weather?.[0]?.weather ?? "sunny";
   const weatherMeta = WEATHER_META[todayWeatherCode] ?? WEATHER_META.sunny;
   const seasonKey = (world?.season === "summer" || world?.season === "autumn" || world?.season === "winter" ? world.season : "spring") as Season;
   const atmos = computeAtmosphere(seasonKey, world?.minuteOfDay ?? 10, todayWeatherCode);
   const zoneLabel = formatZoneLabel(zone);
   const cashFormatted = (character?.cash ?? 0).toLocaleString("th-TH");
+  const unpaidBillCount = marketSummary?.unpaidBills.length ?? 0;
+  const activeQuestCount = questsSnapshot?.activeQuests.length ?? 0;
 
   return h(
     "div",
@@ -303,7 +330,7 @@ export function TownHud({
       ),
     ),
 
-    // Top row: Left (Zone Location + Live Mini-Map) · Center (Admin Dev Toolbar when F9 active) · Right (Info Box + Hamburger Menu)
+    // Top row: Left (Ribbon Banner + Square Framed Mini-Map + [M] Button) · Center (Admin Dev Toolbar when F9 active) · Right (Sculpted Wooden Clock/Weather/Gold Plaque + [Esc] Button)
     h(
       "div",
       { className: "town-hud-top" },
@@ -311,37 +338,17 @@ export function TownHud({
         "div",
         { className: "town-hud-top__left-col" },
         h(
-          "div",
-          { className: "town-hud-top__left" },
-          h(
-            "button",
-            {
-              type: "button",
-              className: "town-icon-btn town-icon-btn--map",
-              onClick: () => {
-                setMenuOpen(false);
-                setMapOpen((prev) => !prev);
-              },
-              title: "แผนที่หมู่บ้าน (M)",
-              "aria-label": "เปิดแผนที่หมู่บ้าน (M)",
-              "aria-expanded": mapOpen,
+          "button",
+          {
+            type: "button",
+            className: "town-zone-ribbon",
+            onClick: () => {
+              setMenuOpen(false);
+              setMapOpen(true);
             },
-          ),
-          h(
-            "button",
-            {
-              type: "button",
-              className: "wood-plaque town-zone-plaque",
-              onClick: () => {
-                setMenuOpen(false);
-                setMapOpen(true);
-              },
-              title: "คลิกเพื่อดูตำแหน่งบนแผนที่ (M)",
-            },
-            h("span", { className: "town-zone-plaque__pin", "aria-hidden": true }),
-            h("span", { className: "town-zone-plaque__zone" }, zoneLabel),
-            h("span", { className: "town-zone-plaque__key" }, "M"),
-          ),
+            title: "คลิกเพื่อดูตำแหน่งบนแผนที่ (M)",
+          },
+          h("span", { className: "town-zone-ribbon__text" }, zoneLabel),
         ),
         showMinimap && minimap?.imageUrl
           ? h(
@@ -368,15 +375,31 @@ export function TownHud({
                   ? h("span", {
                       className: "town-minimap__dot",
                       style: {
-                        left: `${Math.max(4, Math.min(96, (minimap.playerX / minimap.mapWidthPx) * 100))}%`,
-                        top: `${Math.max(4, Math.min(96, (minimap.playerY / minimap.mapHeightPx) * 100))}%`,
+                        left: `${Math.max(6, Math.min(94, (minimap.playerX / minimap.mapWidthPx) * 100))}%`,
+                        top: `${Math.max(6, Math.min(94, (minimap.playerY / minimap.mapHeightPx) * 100))}%`,
                       },
                     })
                   : null,
                 h("span", { className: "town-minimap__compass", "aria-hidden": true }, "N"),
               ),
+              h("span", { className: "town-minimap__frame", "aria-hidden": true }),
             )
           : null,
+        h(
+          "button",
+          {
+            type: "button",
+            className: "town-icon-btn town-icon-btn--map",
+            onClick: () => {
+              setMenuOpen(false);
+              setMapOpen((prev) => !prev);
+            },
+            title: "แผนที่หมู่บ้าน (M)",
+            "aria-label": "เปิดแผนที่หมู่บ้าน (M)",
+            "aria-expanded": mapOpen,
+          },
+          h("span", { className: "town-keycap", "aria-hidden": true }, "M"),
+        ),
       ),
 
       adminState?.active
@@ -423,6 +446,16 @@ export function TownHud({
                   onClick: () => onAdminAction?.({ kind: "overlay", show: !adminState.showOverlay }),
                 },
                 adminState.showOverlay ? "ซ่อน Collision" : "แสดง Collision",
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  className: "town-admin-btn is-active",
+                  onClick: () => onAdminAction?.({ kind: "teleport", zone: adminState.zone }),
+                  title: "วาร์ปตัวละครมายังโซนนี้ทันที (โหมดทดสอบ)",
+                },
+                "วาร์ปตัวละครมาที่นี่",
               ),
               h(
                 "button",
@@ -500,40 +533,50 @@ export function TownHud({
         { className: "town-hud-top__right" },
         h(
           "aside",
-          { className: "town-info-box", "aria-label": "เวลา สภาพอากาศ และเงิน" },
+          { className: "town-clock-plaque", "aria-label": "ฤดูกาล สภาพอากาศ เวลา และเงิน" },
           h(
             "div",
-            { className: "town-info-box__row town-info-box__date" },
-            h("span", null, seasonLabel),
-            h("span", { className: "town-info-box__dot", "aria-hidden": true }, "·"),
-            h("span", null, dayLabel),
-          ),
-          h(
-            "div",
-            { className: "town-info-box__row town-info-box__clock" },
-            h("span", { className: "town-info-box__time" }, `${yearLabel} · ${atmos.clockText}`),
+            { className: "town-clock-plaque__top" },
             h(
-              "span",
-              { className: "town-info-box__weather" },
+              "div",
+              { className: "town-clock-plaque__season", title: `ฤดู${seasonLabel}` },
               h("span", {
-                className: "town-info-box__weather-icon",
-                style: { backgroundPosition: `-${weatherMeta.col * 18}px 0` },
+                className: "town-clock-plaque__season-icon",
+                style: { backgroundPosition: `-${seasonCol * 24}px 0` },
                 "aria-hidden": true,
               }),
-              weatherMeta.label,
+            ),
+            h(
+              "div",
+              {
+                className: `town-clock-plaque__weather is-${todayWeatherCode}`,
+                title: weatherMeta.label,
+                "aria-label": weatherMeta.label,
+              },
+              h("span", {
+                className: "town-clock-plaque__weather-icon",
+                style: { backgroundPosition: `-${weatherMeta.col * 24}px 0` },
+                "aria-hidden": true,
+              }),
+            ),
+            h(
+              "div",
+              { className: "town-clock-plaque__readout" },
+              h("span", { className: "town-clock-plaque__time" }, atmos.clockText),
+              h("span", { className: "town-clock-plaque__date", title: `${seasonLabel} · ${dayLabel}` }, dateCompactLabel),
             ),
           ),
           h(
             "div",
-            { className: "town-info-box__gold", title: "ยอดเงินของคุณ" },
+            { className: "town-clock-plaque__gold", title: "ยอดเงินของคุณ" },
             h("img", {
               src: "/game/sprites/ui/hud/coin-icon.png",
               alt: "",
-              className: "town-info-box__coin",
+              className: "town-clock-plaque__coin",
               width: 18,
               height: 18,
             }),
-            h("span", { className: "town-info-box__cash" }, `${cashFormatted} G`),
+            h("span", { className: "town-clock-plaque__cash" }, `${cashFormatted} G`),
           ),
         ),
         h(
@@ -549,6 +592,7 @@ export function TownHud({
             "aria-label": "เปิดเมนูและตั้งค่า (Esc)",
             "aria-expanded": menuOpen,
           },
+          h("span", { className: "town-keycap town-keycap--wide", "aria-hidden": true }, "Esc"),
         ),
       ),
     ),
@@ -567,148 +611,164 @@ export function TownHud({
         )
       : null,
 
-    // Bottom row: Hotbar (center) + Vertical Stamina Meter (bottom-right)
+    // Bottom Center: 10-Slot Carved Wooden Hotbar + Floating Active Item Parchment Tag
     h(
       "div",
       { className: "town-hud-bottom" },
-      showControlsHint && selectedInfo
-        ? h("div", { className: "town-hud__active-label" }, selectedInfo.label)
-        : null,
       h(
         "div",
-        { className: "town-hotbar-dock" },
+        { className: "town-hotbar-wrap" },
+        showControlsHint && selectedInfo
+          ? h(
+              "div",
+              {
+                className: "town-hotbar__active-tag",
+                style: { left: `${selectedSlot * 48 + 31}px` },
+              },
+              selectedInfo.label,
+            )
+          : null,
         h(
           "div",
           { className: "town-hotbar", role: "radiogroup", "aria-label": "แถบเครื่องมือและไอเทม" },
-        Array.from({ length: HOTBAR_SLOTS }, (_, idx) => {
-          const entry = bySlot.get(idx);
-          const info = entry ? describeItem(entry.itemId) : null;
-          const isSelected = idx === selectedSlot;
-          const keyLabel = idx === 9 ? "0" : String(idx + 1);
-          const iconBg =
-            info?.cropSlug && (info.kind === "crop" || info.kind === "seed")
-              ? `url("/game/sprites/crops/${info.cropSlug}-icons.png")`
-              : null;
+          Array.from({ length: HOTBAR_SLOTS }, (_, idx) => {
+            const entry = bySlot.get(idx);
+            const info = entry ? describeItem(entry.itemId) : null;
+            const isSelected = idx === selectedSlot;
+            const keyLabel = idx === 9 ? "0" : String(idx + 1);
+            const iconBg =
+              info?.cropSlug && (info.kind === "crop" || info.kind === "seed")
+                ? `url("/game/sprites/crops/${info.cropSlug}-icons.png")`
+                : null;
 
-          return h(
-            "button",
-            {
-              key: idx,
-              type: "button",
-              className: `town-hotbar__slot${isSelected ? " is-selected" : ""}`,
-              onClick: () => onSelectSlot(idx),
-              title: info ? `${info.label}${entry && entry.qty > 1 ? ` ×${entry.qty}` : ""}` : `ช่อง ${keyLabel}`,
-              "aria-pressed": isSelected,
-            },
-            h("span", { className: "town-hotbar__key" }, keyLabel),
-            info?.toolSprite
-              ? h("span", {
-                  className: "town-hotbar__tool-sprite",
-                  style: {
-                    backgroundPosition: `-${info.toolSprite.col * 28}px -${info.toolSprite.row * 28}px`,
-                  },
-                  "aria-hidden": true,
-                })
-              : iconBg
+            return h(
+              "button",
+              {
+                key: idx,
+                type: "button",
+                className: `town-hotbar__slot${isSelected ? " is-selected" : ""}`,
+                onClick: () => onSelectSlot(idx),
+                title: info ? `${info.label}${entry && entry.qty > 1 ? ` ×${entry.qty}` : ""}` : `ช่อง ${keyLabel}`,
+                "aria-pressed": isSelected,
+              },
+              h("span", { className: "town-hotbar__key" }, keyLabel),
+              info?.toolSprite
                 ? h("span", {
-                    className: `town-hotbar__sprite${info?.kind === "seed" ? " is-seed" : ""}`,
-                    style: { backgroundImage: iconBg },
+                    className: "town-hotbar__tool-sprite",
+                    style: {
+                      backgroundPosition: `-${info.toolSprite.col * 32}px -${info.toolSprite.row * 32}px`,
+                    },
                     "aria-hidden": true,
                   })
-                : info?.spriteUrl
-                  ? h("img", {
-                      className: "town-hotbar__img",
-                      src: entry?.freshness === "rotten" ? "/game/sprites/items/rotten-crop.png" : info.spriteUrl,
-                      alt: "",
+                : iconBg
+                  ? h("span", {
+                      className: `town-hotbar__sprite${info?.kind === "seed" ? " is-seed" : ""}`,
+                      style: { backgroundImage: iconBg },
                       "aria-hidden": true,
                     })
-                  : info
-                    ? h("span", { className: "town-hotbar__emoji", "aria-hidden": true }, info.icon)
-                    : null,
-            entry && entry.qty > 1 ? h("span", { className: "town-hotbar__qty" }, String(entry.qty)) : null,
-          );
-        }),
-        ),
-        h(
-          "div",
-          { className: "town-utility-dock", role: "toolbar", "aria-label": "เมนูลัด" },
-          h(
-            "button",
-            {
-              type: "button",
-              className: `town-utility-btn${backpackOpen ? " is-active" : ""}`,
-              onClick: () => {
-                setMenuOpen(false);
-                setMapOpen(false);
-                onEconomyAction?.({ kind: backpackOpen ? "close-backpack" : "open-backpack" });
-              },
-              title: "กระเป๋า & ทำปุ๋ยหมัก (I)",
-            },
-            h("span", null, "กระเป๋า"),
-            h("kbd", null, "I"),
-          ),
-          h(
-            "button",
-            {
-              type: "button",
-              className: `town-utility-btn${mailboxOpen ? " is-active" : ""}`,
-              onClick: () => {
-                setMenuOpen(false);
-                setMapOpen(false);
-                onEconomyAction?.({ kind: mailboxOpen ? "close-mailbox" : "open-mailbox" });
-              },
-              title: "ตู้จดหมาย & บิล (L)",
-            },
-            h("span", null, (marketSummary?.unpaidBills.length ?? 0) > 0 ? `จดหมาย (${marketSummary!.unpaidBills.length})` : "จดหมาย"),
-            h("kbd", null, "L"),
-          ),
-          h(
-            "button",
-            {
-              type: "button",
-              className: `town-utility-btn${journalOpen ? " is-active" : ""}`,
-              onClick: () => {
-                setMenuOpen(false);
-                setMapOpen(false);
-                onEconomyAction?.({ kind: journalOpen ? "close-journal" : "open-journal" });
-              },
-              title: "สมุดบันทึกคำขอ & ทักษะ (J)",
-            },
-            h("span", null, (questsSnapshot?.activeQuests.length ?? 0) > 0 ? `สมุด (${questsSnapshot!.activeQuests.length})` : "สมุด"),
-            h("kbd", null, "J"),
-          ),
+                  : info?.spriteUrl
+                    ? h("img", {
+                        className: "town-hotbar__img",
+                        src: entry?.freshness === "rotten" ? "/game/sprites/items/rotten-crop.png" : info.spriteUrl,
+                        alt: "",
+                        "aria-hidden": true,
+                      })
+                    : info
+                      ? h("span", { className: "town-hotbar__emoji", "aria-hidden": true }, info.icon)
+                      : null,
+              entry && entry.qty > 1 ? h("span", { className: "town-hotbar__qty" }, String(entry.qty)) : null,
+            );
+          }),
         ),
       ),
     ),
 
-    // Vertical Stardew-style Stamina Meter (Bottom-Right)
+    // Bottom-Right Cluster: 3 Square Wooden Shortcut Icon Buttons ([I] [L] [J]) + Vertical Stamina Meter
     h(
       "div",
-      {
-        className: "town-stamina-widget",
-        title: `พลังกาย (Stamina) ${staminaCur}/${staminaMax}`,
-        "aria-label": `พลังกาย ${staminaCur} จาก ${staminaMax}`,
-      },
+      { className: "town-bottom-right" },
       h(
         "div",
-        { className: "town-stamina-meter" },
+        { className: "town-shortcuts-row", role: "toolbar", "aria-label": "เมนูลัด" },
+        h(
+          "button",
+          {
+            type: "button",
+            className: `town-icon-btn town-icon-btn--bag${backpackOpen ? " is-active" : ""}`,
+            onClick: () => {
+              setMenuOpen(false);
+              setMapOpen(false);
+              onEconomyAction?.({ kind: backpackOpen ? "close-backpack" : "open-backpack" });
+            },
+            title: "กระเป๋า & ทำปุ๋ยหมัก (I)",
+            "aria-label": "เปิดกระเป๋า (I)",
+            "aria-pressed": backpackOpen,
+          },
+          h("span", { className: "town-keycap", "aria-hidden": true }, "I"),
+        ),
+        h(
+          "button",
+          {
+            type: "button",
+            className: `town-icon-btn town-icon-btn--mail${mailboxOpen ? " is-active" : ""}`,
+            onClick: () => {
+              setMenuOpen(false);
+              setMapOpen(false);
+              onEconomyAction?.({ kind: mailboxOpen ? "close-mailbox" : "open-mailbox" });
+            },
+            title: unpaidBillCount > 0 ? `ตู้จดหมาย · บิลค้างชำระ ${unpaidBillCount} รายการ (L)` : "ตู้จดหมาย & บิล (L)",
+            "aria-label": "เปิดตู้จดหมาย (L)",
+            "aria-pressed": mailboxOpen,
+          },
+          unpaidBillCount > 0 ? h("span", { className: "town-icon-btn__pip is-alert" }, String(unpaidBillCount)) : null,
+          h("span", { className: "town-keycap", "aria-hidden": true }, "L"),
+        ),
+        h(
+          "button",
+          {
+            type: "button",
+            className: `town-icon-btn town-icon-btn--journal${journalOpen ? " is-active" : ""}`,
+            onClick: () => {
+              setMenuOpen(false);
+              setMapOpen(false);
+              onEconomyAction?.({ kind: journalOpen ? "close-journal" : "open-journal" });
+            },
+            title: activeQuestCount > 0 ? `สมุดบันทึก · คำขอที่ทำได้ ${activeQuestCount} รายการ (J)` : "สมุดบันทึกคำขอ & ทักษะ (J)",
+            "aria-label": "เปิดสมุดบันทึก (J)",
+            "aria-pressed": journalOpen,
+          },
+          activeQuestCount > 0 ? h("span", { className: "town-icon-btn__pip" }, String(activeQuestCount)) : null,
+          h("span", { className: "town-keycap", "aria-hidden": true }, "J"),
+        ),
+      ),
+      h(
+        "div",
+        {
+          className: "town-stamina-widget",
+          title: `พลังกาย (Stamina) ${staminaCur}/${staminaMax}`,
+          "aria-label": `พลังกาย ${staminaCur} จาก ${staminaMax}`,
+        },
         h(
           "div",
-          { className: "town-stamina-meter__channel" },
-          h("div", {
-            className: `town-stamina-meter__fill ${staminaTone}`,
-            style: { height: `${staminaPct}%` },
+          { className: "town-stamina-meter" },
+          h(
+            "div",
+            { className: "town-stamina-meter__channel" },
+            h("div", {
+              className: `town-stamina-meter__fill ${staminaTone}`,
+              style: { height: `${staminaPct}%` },
+            }),
+          ),
+          h("img", {
+            src: "/game/sprites/ui/hud/stamina-frame.png",
+            alt: "",
+            className: "town-stamina-meter__frame",
+            width: 34,
+            height: 120,
           }),
         ),
-        h("img", {
-          src: "/game/sprites/ui/hud/stamina-frame.png",
-          alt: "",
-          className: "town-stamina-meter__frame",
-          width: 34,
-          height: 120,
-        }),
+        h("span", { className: "town-stamina-widget__value" }, `${staminaCur}/${staminaMax}`),
       ),
-      h("span", { className: "town-stamina-widget__value" }, `${staminaCur}/${staminaMax}`),
     ),
 
     // Mint Mini Intro (first-time players, skippable) & Non-blocking 4-step Starter Checklist
@@ -1040,6 +1100,21 @@ export function TownHud({
       ),
       onSend: (text) => onEconomyAction?.({ kind: "send-chat", text }),
     }),
+
+    // Season Change Transition Overlay (whole-server season roll)
+    seasonBanner
+      ? h(
+          "div",
+          { className: "town-season-transition", role: "status", "aria-live": "polite" },
+          h(
+            "div",
+            { className: "town-season-transition__card" },
+            h("span", { className: "wood-plaque" }, "เปลี่ยนฤดูกาล"),
+            h("h2", null, `ยินดีต้อนรับสู่ฤดู${seasonBanner}`),
+            h("p", null, "กำลังปรับบรรยากาศ สภาพอากาศ และรายการเมล็ดพันธุ์ประจำฤดูใหม่..."),
+          ),
+        )
+      : null,
 
     // Raid Alert Banner (D1/D3)
     raidAlert

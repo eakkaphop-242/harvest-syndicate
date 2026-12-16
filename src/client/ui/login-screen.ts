@@ -4,7 +4,8 @@ import type { CharacterAppearance, CharacterCreateInput } from "../../shared/pro
 import { CharacterCreator } from "./character-creator.js";
 import { CharacterBaseWipPreview } from "./character-base-wip-preview.js";
 import { TownHud, type AdminAction, type EconomyAction, type OnboardingAction, type TownHudToast } from "./town-hud.js";
-import type { CharacterHudSnapshot, WorldClockSnapshot } from "../game/game-hud-model.js";
+import type { CharacterHudSnapshot, FarmTileView, WorldClockSnapshot } from "../game/game-hud-model.js";
+import type { RaidAlertState, TheftCastState } from "../game/crime-farm-model.js";
 import type { ShopCatalogSnapshot } from "../game/economy-model.js";
 import type { NpcDialogueView } from "../game/town-npcs.js";
 import type { MarketSummarySnapshot } from "./mailbox-modal.js";
@@ -38,6 +39,9 @@ export type LoginState =
       mailboxOpen?: boolean;
       marketSummary?: MarketSummarySnapshot | null;
       npcDialogue?: NpcDialogueView | null;
+      frontFarmTile?: FarmTileView | null;
+      theftCast?: TheftCastState | null;
+      raidAlert?: RaidAlertState | null;
       economyBusy?: boolean;
       economyFeedback?: { tone: "ok" | "err"; text: string } | null;
       worldReady?: boolean;
@@ -199,6 +203,9 @@ export function LoginScreen({
       mailboxOpen: state.mailboxOpen ?? false,
       marketSummary: state.marketSummary ?? null,
       npcDialogue: state.npcDialogue ?? null,
+      frontFarmTile: state.frontFarmTile ?? null,
+      theftCast: state.theftCast ?? null,
+      raidAlert: state.raidAlert ?? null,
       economyBusy: state.economyBusy ?? false,
       economyFeedback: state.economyFeedback ?? null,
       onEconomyAction,

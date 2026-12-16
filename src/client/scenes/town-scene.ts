@@ -5,7 +5,15 @@ import { STORE_IDS, type StoreId } from "../../shared/inventory.js";
 import type { Season } from "../../shared/items.js";
 import { ServerMessages, type Ack, type CharacterAppearance } from "../../shared/protocol.js";
 import { computeAtmosphere, type AtmosphereState } from "../game/economy-model.js";
+import { formatPlotOwnerLabel } from "../game/crime-farm-model.js";
 import { TOWN_NPCS, type TownNpcDef, type TownNpcId } from "../game/town-npcs.js";
+
+export type CrimeSceneEvent =
+  | { kind: "steal-requested"; targetKind: "crop" | "shippingBin"; tileX: number; tileY: number }
+  | { kind: "raid-alert"; zone: string; plot: number; target: "crop" | "shippingBin" }
+  | { kind: "raid-ended"; zone: string; plot: number }
+  | { kind: "cast-ended"; reason: string }
+  | { kind: "swatted" };
 import {
   animKey,
   appearanceCacheKey,
@@ -63,6 +71,8 @@ export type TownSceneData = {
   onOpenStore?: (target: { storeKind: StoreId; tileX: number; tileY: number }) => void;
   onOpenShop?: () => void;
   onTalkNpc?: (npcId: TownNpcId) => void;
+  onFrontTileChange?: (tile: FarmTileView | null) => void;
+  onCrimeEvent?: (ev: CrimeSceneEvent) => void;
   onReady?: () => void;
 };
 
@@ -238,7 +248,11 @@ export class TownScene extends Phaser.Scene {
   private onOpenStore?: (target: { storeKind: StoreId; tileX: number; tileY: number }) => void;
   private onOpenShop?: () => void;
   private onTalkNpc?: (npcId: TownNpcId) => void;
+  private onFrontTileChange?: (tile: FarmTileView | null) => void;
+  private onCrimeEvent?: (ev: CrimeSceneEvent) => void;
   private onReady?: () => void;
+  private lastInspectedTileSig = "";
+  private plotSignLabels = new Map<string, Phaser.GameObjects.Text>();
 
   private atmosphere: AtmosphereState = computeAtmosphere("spring", 10, "sunny");
   private liveWorldAtmos: { season: Season; minuteOfDay: number; weather: string } = {
@@ -311,6 +325,8 @@ export class TownScene extends Phaser.Scene {
     S: Phaser.Input.Keyboard.Key;
     D: Phaser.Input.Keyboard.Key;
     F: Phaser.Input.Keyboard.Key;
+    R: Phaser.Input.Keyboard.Key;
+    G: Phaser.Input.Keyboard.Key;
     SPACE: Phaser.Input.Keyboard.Key;
     SHIFT: Phaser.Input.Keyboard.Key;
   };
@@ -338,7 +354,10 @@ export class TownScene extends Phaser.Scene {
     this.onOpenStore = data.onOpenStore;
     this.onOpenShop = data.onOpenShop;
     this.onTalkNpc = data.onTalkNpc;
+    this.onFrontTileChange = data.onFrontTileChange;
+    this.onCrimeEvent = data.onCrimeEvent;
     this.onReady = data.onReady;
+    this.lastInspectedTileSig = "";
     this.activeZone = "";
     this.activeMapData = null;
     this.inOutdoorWorld = false;
@@ -429,6 +448,8 @@ export class TownScene extends Phaser.Scene {
         S: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.S),
         D: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D),
         F: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.F),
+        R: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.R),
+        G: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.G),
         SPACE: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE),
         SHIFT: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT),
       };
@@ -524,6 +545,36 @@ export class TownScene extends Phaser.Scene {
       }
     });
 
+    this.room.onMessage(ServerMessages.raidAlert, (p: { zone?: string; plot?: number; target?: string }) => {
+      if (!this.scene.isActive(TownScene.KEY)) return;
+      this.onCrimeEvent?.({
+        kind: "raid-alert",
+        zone: p?.zone ?? this.activeZone,
+        plot: Number(p?.plot ?? 1),
+        target: p?.target === "shippingBin" ? "shippingBin" : "crop",
+      });
+    });
+
+    this.room.onMessage(ServerMessages.raidEnded, (p: { zone?: string; plot?: number }) => {
+      if (!this.scene.isActive(TownScene.KEY)) return;
+      this.onCrimeEvent?.({
+        kind: "raid-ended",
+        zone: p?.zone ?? this.activeZone,
+        plot: Number(p?.plot ?? 1),
+      });
+    });
+
+    this.room.onMessage(ServerMessages.castEnded, (p: { reason?: string }) => {
+      if (!this.scene.isActive(TownScene.KEY)) return;
+      this.onCrimeEvent?.({ kind: "cast-ended", reason: String(p?.reason ?? "") });
+      if (this.activeZone) void this.refreshFarmTiles(this.activeZone);
+    });
+
+    this.room.onMessage(ServerMessages.swatted, () => {
+      if (!this.scene.isActive(TownScene.KEY)) return;
+      this.onCrimeEvent?.({ kind: "swatted" });
+    });
+
     this.farmPollTimer = this.time.addEvent({
       delay: 5_000,
       loop: true,
@@ -590,6 +641,10 @@ export class TownScene extends Phaser.Scene {
       npc.label.destroy();
     }
     this.npcActors.clear();
+    for (const sign of this.plotSignLabels.values()) {
+      sign.destroy();
+    }
+    this.plotSignLabels.clear();
     this.clearFarmVisuals();
     this.clearWeatherParticles();
     this.seasonTintRect?.destroy();
@@ -856,6 +911,52 @@ export class TownScene extends Phaser.Scene {
       }
     }
     return false;
+  }
+
+  private triggerCrimeAction(kind: "steal" | "swat") {
+    const activeTag = document.activeElement?.tagName;
+    if (activeTag === "INPUT" || activeTag === "TEXTAREA") return;
+    const playersMap = (this.room?.state as { players?: Map<string, RemotePlayerState> } | undefined)?.players;
+    const me = playersMap?.get(this.room.sessionId);
+    if (!me) return;
+    const front = frontTileOf(me.x, me.y, normalizeFacing(me.facing));
+    const reqId = ++this.reqSeq;
+
+    if (kind === "swat") {
+      try {
+        this.room.send("crime.swat", { reqId, data: front });
+      } catch {
+        // Ignore if socket closed
+      }
+      return;
+    }
+
+    // Detect whether target front tile is a shippingBin store (45s) or a crop (20s)
+    let targetKind: "crop" | "shippingBin" = "crop";
+    if (this.activeMapData) {
+      const layers = Array.isArray(this.activeMapData.layers) ? (this.activeMapData.layers as TiledLayer[]) : [];
+      const zonesLayer = layers.find((l) => l.name === "Zones" && l.type === "objectgroup");
+      const px = front.tileX * 32 + 16;
+      const py = front.tileY * 32 + 16;
+      for (const obj of zonesLayer?.objects ?? []) {
+        if (obj.visible === false || obj.type !== "store" || obj.name !== "shippingBin") continue;
+        const ox = obj.x ?? 0;
+        const oy = obj.y ?? 0;
+        const ow = obj.width ?? 32;
+        const oh = obj.height ?? 32;
+        if (px >= ox && px < ox + ow && py >= oy && py < oy + oh) {
+          targetKind = "shippingBin";
+          break;
+        }
+      }
+    }
+
+    this.onCrimeEvent?.({ kind: "steal-requested", targetKind, tileX: front.tileX, tileY: front.tileY });
+    try {
+      this.room.send("crime.steal", { reqId, data: front });
+    } catch {
+      // Ignore if socket closed
+    }
   }
 
   private triggerPrimaryAction() {
@@ -1512,11 +1613,22 @@ export class TownScene extends Phaser.Scene {
   private updateTargetCursors(me: RemotePlayerState | undefined) {
     if (!me) {
       for (const c of this.targetCursors) c.setVisible(false);
+      if (this.lastInspectedTileSig !== "") {
+        this.lastInspectedTileSig = "";
+        this.onFrontTileChange?.(null);
+      }
       return;
     }
     const facing = normalizeFacing(me.facing);
     const front = frontTileOf(me.x, me.y, facing);
     const tile = this.farmTiles.get(`${front.tileX},${front.tileY}`) ?? null;
+    const nextSig = tile
+      ? `${tile.tx},${tile.ty},${tile.cropId ?? ""},${tile.watered ? 1 : 0},${Math.round(tile.progress * 100)},${tile.ready ? 1 : 0},${tile.withered ? 1 : 0},${tile.fertilizer ?? ""}`
+      : "";
+    if (nextSig !== this.lastInspectedTileSig) {
+      this.lastInspectedTileSig = nextSig;
+      this.onFrontTileChange?.(tile);
+    }
     const groundMap = (this.room.state as { ground?: Map<string, RemoteGroundItemState> }).ground;
     let hasGround = false;
     groundMap?.forEach((g) => {
@@ -1726,6 +1838,10 @@ export class TownScene extends Phaser.Scene {
       }
     } else if (this.wasd && Phaser.Input.Keyboard.JustDown(this.wasd.SPACE)) {
       this.triggerPrimaryAction();
+    } else if (this.wasd && Phaser.Input.Keyboard.JustDown(this.wasd.R)) {
+      this.triggerCrimeAction("steal");
+    } else if (this.wasd && Phaser.Input.Keyboard.JustDown(this.wasd.G)) {
+      this.triggerCrimeAction("swat");
     }
 
     const mySessionId = this.room.sessionId;
@@ -1813,9 +1929,54 @@ export class TownScene extends Phaser.Scene {
       }
     }
 
-    // Sync dropped ground items & active rowboats across all mounted zones
+    // Sync dropped ground items, active rowboats & farm plot owner signs across mounted zones
     this.syncGroundItems(viewZone);
     this.syncBoats(viewZone);
+    this.syncPlotSigns();
+  }
+
+  private syncPlotSigns() {
+    const plotsMap = (this.room.state as { plots?: Map<string, string> }).plots;
+    const seen = new Set<string>();
+    for (const chunk of this.mountedChunks.values()) {
+      const layers = Array.isArray(chunk.mapData.layers) ? (chunk.mapData.layers as TiledLayer[]) : [];
+      const zonesLayer = layers.find((l) => l.name === "Zones" && l.type === "objectgroup");
+      for (const obj of zonesLayer?.objects ?? []) {
+        if (obj.visible === false || obj.type !== "plot" || !obj.name) continue;
+        const plotNum = Number(obj.name);
+        if (!Number.isFinite(plotNum)) continue;
+        const key = `${chunk.zone}:${plotNum}`;
+        seen.add(key);
+        const owner = plotsMap?.get?.(key) ?? "";
+        const text = formatPlotOwnerLabel(plotNum, owner);
+        const wx = chunk.ox + (obj.x ?? 0) + (obj.width ?? 64) / 2;
+        const wy = chunk.oy + (obj.y ?? 0) - 8;
+        let label = this.plotSignLabels.get(key);
+        if (!label) {
+          label = this.add
+            .text(wx, wy, text, {
+              fontFamily: '"Itim", "Noto Sans Thai", system-ui, sans-serif',
+              fontSize: "12px",
+              color: owner ? "#fff5c2" : "#d9d0be",
+              backgroundColor: "rgba(42, 24, 12, 0.78)",
+              padding: { x: 6, y: 2 },
+              resolution: 2,
+            })
+            .setOrigin(0.5, 1)
+            .setDepth(45);
+          this.plotSignLabels.set(key, label);
+        } else {
+          if (label.text !== text) label.setText(text);
+          label.setColor(owner ? "#fff5c2" : "#d9d0be").setPosition(wx, wy);
+        }
+      }
+    }
+    for (const [key, label] of this.plotSignLabels) {
+      if (!seen.has(key)) {
+        label.destroy();
+        this.plotSignLabels.delete(key);
+      }
+    }
   }
 
   private updateTownNpcs(delta: number) {

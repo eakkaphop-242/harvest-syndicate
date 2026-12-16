@@ -3,8 +3,9 @@ import { Client } from "@colyseus/sdk";
 import { render, h } from "preact";
 import type { StoreId } from "../shared/inventory.js";
 import type { Season } from "../shared/items.js";
-import type { FarmingSkillView } from "../shared/skills.js";
-import { AccountCode, type Ack, type CharacterAppearance, type CharacterCreateInput, type FishingCatch } from "../shared/protocol.js";
+import type { FarmingSkillView, SkillSummaryView } from "../shared/skills.js";
+import { AccountCode, type Ack, type CharacterAppearance, type CharacterCreateInput, type ChatMessage, type FishingCatch } from "../shared/protocol.js";
+import type { OnlinePlayerView } from "./ui/town-chat.js";
 import {
   formatAckToast,
   type CharacterHudSnapshot,
@@ -75,7 +76,10 @@ let hudNpcActiveQuest: ActiveQuestItem | null = null;
 let hudNpcQuestCompletedText: string | null = null;
 let hudJournalOpen = false;
 let hudFarmingSkill: FarmingSkillView | null = null;
+let hudAllSkills: SkillSummaryView[] = [];
 let hudQuestsSnapshot: QuestsSnapshot | null = null;
+let hudChatMessages: ChatMessage[] = [];
+let hudOnlinePlayers: OnlinePlayerView[] = [];
 let hudFrontFarmTile: FarmTileView | null = null;
 let hudTheftCast: TheftCastState | null = null;
 let pendingStealRequest: { targetKind: "crop" | "shippingBin"; tileX: number; tileY: number } | null = null;
@@ -114,7 +118,10 @@ function renderConnectedHud(name: string, appearance: CharacterAppearance) {
     npcQuestCompletedText: hudNpcQuestCompletedText,
     journalOpen: hudJournalOpen,
     farmingSkill: hudFarmingSkill,
+    allSkills: hudAllSkills,
     questsSnapshot: hudQuestsSnapshot,
+    chatMessages: hudChatMessages,
+    onlinePlayers: hudOnlinePlayers,
     frontFarmTile: hudFrontFarmTile,
     theftCast: hudTheftCast,
     raidAlert: hudRaidAlert,
@@ -217,8 +224,13 @@ async function fetchSkillsAndQuests(name: string, appearance: CharacterAppearanc
       fetch("/api/quests", { credentials: "same-origin" }),
     ]);
     if (skillsRes.ok) {
-      const s = (await skillsRes.json()) as { ok?: boolean; farming?: FarmingSkillView };
+      const s = (await skillsRes.json()) as {
+        ok?: boolean;
+        farming?: FarmingSkillView;
+        skills?: SkillSummaryView[];
+      };
       if (s.ok && s.farming) hudFarmingSkill = s.farming;
+      if (s.ok && Array.isArray(s.skills)) hudAllSkills = s.skills;
     }
     if (questsRes.ok) {
       const q = (await questsRes.json()) as QuestsSnapshot & { ok?: boolean };
@@ -326,6 +338,43 @@ async function handleEconomyAction(action: EconomyAction, name: string, appearan
     hudEconomyFeedback = null;
     renderConnectedHud(name, appearance);
     await refreshHudSnapshots(name, appearance);
+    return;
+  }
+  if (action.kind === "eat-crop") {
+    hudEconomyBusy = true;
+    hudEconomyFeedback = null;
+    renderConnectedHud(name, appearance);
+    try {
+      const res = await fetch("/api/inventory/eat", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ slot: action.slot }),
+      });
+      const body = (await res.json()) as { ok?: boolean; code?: string; restored?: number; stamina?: number };
+      if (!res.ok || !body.ok) {
+        hudEconomyFeedback = { tone: "err", text: economyErrorText(body.code) };
+      } else {
+        hudEconomyFeedback = {
+          tone: "ok",
+          text: `กินผลผลิตสดแล้ว! ฟื้นพลังกาย +${body.restored ?? 0} (ตอนนี้ ${body.stamina ?? 100})`,
+        };
+        await refreshHudSnapshots(name, appearance);
+      }
+    } catch {
+      hudEconomyFeedback = { tone: "err", text: "กินไอเทมไม่สำเร็จ ลองใหม่อีกครั้ง" };
+    } finally {
+      hudEconomyBusy = false;
+      renderConnectedHud(name, appearance);
+    }
+    return;
+  }
+  if (action.kind === "send-chat" && activeRoom) {
+    try {
+      activeRoom.send("chat.send", { reqId: ++economyReqSeq, data: { text: action.text } });
+    } catch {
+      // Ignore if socket closed
+    }
     return;
   }
   if (action.kind === "close-backpack") {
@@ -815,12 +864,32 @@ function setupWorldHud(room: Awaited<ReturnType<typeof client.joinOrCreate>>) {
   };
   const syncOwnPlayer = () => {
     const state = room.state as unknown as {
-      players?: { get?: (key: string) => { boating?: boolean; atDock?: boolean; fishingZone?: string } | undefined };
+      players?: {
+        get?: (key: string) => { boating?: boolean; atDock?: boolean; fishingZone?: string } | undefined;
+        forEach?: (cb: (val: { name?: string; zone?: string }, key: string) => void) => void;
+      };
     };
     const p = state.players?.get?.(room.sessionId);
     boating = p?.boating === true;
     atDock = p?.atDock === true;
     fishingZone = p?.fishingZone ?? "";
+    const roster: OnlinePlayerView[] = [];
+    state.players?.forEach?.((pl, sid) => {
+      roster.push({
+        sessionId: sid,
+        name: pl.name || "ชาวบ้าน",
+        zone: pl.zone || "town-plaza",
+        isSelf: sid === room.sessionId,
+      });
+    });
+    const prevSig = hudOnlinePlayers.map((x) => `${x.sessionId}:${x.zone}:${x.name}`).join("|");
+    const nextSig = roster.map((x) => `${x.sessionId}:${x.zone}:${x.name}`).join("|");
+    if (prevSig !== nextSig) {
+      hudOnlinePlayers = roster;
+      if (currentState.kind === "connected") {
+        renderConnectedHud(currentState.name, currentState.appearance);
+      }
+    }
     renderHud();
   };
 
@@ -850,6 +919,17 @@ function setupWorldHud(room: Awaited<ReturnType<typeof client.joinOrCreate>>) {
   };
 
   room.onStateChange(syncOwnPlayer);
+  room.onMessage("chat.message", (p: unknown) => {
+    if (typeof p === "object" && p && "id" in p && "text" in p && "sessionId" in p) {
+      const msg = p as ChatMessage;
+      hudChatMessages = [...hudChatMessages.slice(-39), msg];
+      const town = game.scene.getScene(TownScene.KEY) as TownScene | undefined;
+      town?.showSpeechBubble(msg.sessionId, msg.text);
+      if (currentState.kind === "connected") {
+        renderConnectedHud(currentState.name, currentState.appearance);
+      }
+    }
+  });
   room.onMessage("fishing.catch", (p: unknown) => {
     if (typeof p === "object" && p && "name" in p && "itemId" in p) {
       const c = p as FishingCatch;

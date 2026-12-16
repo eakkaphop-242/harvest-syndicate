@@ -4,6 +4,7 @@ import { compostFromRotten } from "../../../shared/fertilizer.js";
 import { cropItemId, fertilizerItemId, parseCropItem, parseFertilizerItem, type FertilizerKind } from "../../../shared/items.js";
 import { agedHoursAt, freshView } from "../../../shared/spoilage.js";
 import { frontTile, landAt, plotAt, standingTile, tileSolid, type Facing, type GameMap, type Level, type TileXY } from "../../../shared/tilemap.js";
+import { parseToolItem, toolAoEOffsetsForTier, type ToolKind, type ToolTier } from "../../../shared/upgrades.js";
 import { GameError } from "../../core/errors.js";
 import { farmPlots, farmTiles, inventoryItems, players } from "../../db/schema/index.js";
 import { recordProductiveWork, recordStaminaSpend } from "../../db/stamina.js";
@@ -239,11 +240,45 @@ export function createFarm(deps: FarmDeps) {
         .where(and(eq(farmTiles.zone, map.id), eq(farmTiles.tx, t.tx), eq(farmTiles.ty, t.ty))).for("update");
       const set = (v: Partial<typeof farmTiles.$inferInsert>) => tx.update(farmTiles).set({ ...v, updatedAt: new Date(now) }).where(eq(farmTiles.id, tile!.id));
 
+      const playerToolTier = async (kind: ToolKind): Promise<ToolTier> => {
+        const rows = await backpackRows(tx, a.playerId);
+        const order: ToolTier[] = ["wood", "copper", "iron", "gold", "iridium"];
+        let best: ToolTier = "wood";
+        for (const r of rows) {
+          const parsed = parseToolItem(r.itemId);
+          if (parsed && parsed.kind === kind && order.indexOf(parsed.tier) > order.indexOf(best)) {
+            best = parsed.tier;
+          }
+        }
+        return best;
+      };
+
+      const canFarmExtraTile = (et: TileXY): boolean => {
+        if (tileSolid(map, et, a.body.level)) return false;
+        const eLand = map.lands.length > 0 ? landAt(map, et, a.body.level) : null;
+        const ePlot = eLand ? eLand.plot : plotAt(map, et, a.body.level);
+        if (ePlot !== plot) return false;
+        if (eLand && eLand.tier > (owner.landLevel ?? 1)) return false;
+        return true;
+      };
+
       switch (action) {
         case "till": {
           if (tile) fail("farm.invalid_tile"); // พรวนแล้ว
           await spendStamina(tx, a.playerId, "till", now);
           await tx.insert(farmTiles).values({ zone: map.id, tx: t.tx, ty: t.ty, ownerId: a.playerId, updatedAt: new Date(now) });
+          const tier = await playerToolTier("hoe");
+          if (tier !== "wood") {
+            for (const off of toolAoEOffsetsForTier(tier, a.body.facing)) {
+              if (off.dx === 0 && off.dy === 0) continue;
+              const et = { tx: t.tx + off.dx, ty: t.ty + off.dy };
+              if (!canFarmExtraTile(et)) continue;
+              await tx
+                .insert(farmTiles)
+                .values({ zone: map.id, tx: et.tx, ty: et.ty, ownerId: a.playerId, updatedAt: new Date(now) })
+                .onConflictDoNothing();
+            }
+          }
           return {};
         }
         case "water": {
@@ -251,6 +286,25 @@ export function createFarm(deps: FarmDeps) {
           // ช่องยังเปียกอยู่ (รดไว้/ฝนตก) → หัก Stamina ตามปกติ แต่ไม่ได้แต้มงานผลิต (กันรดช่องเดิมซ้ำปั๊มเกณฑ์โจร)
           await spendStamina(tx, a.playerId, "water", now, { wasted: await isWet(tx, tile!, now) });
           await set({ waterings: [...tile!.waterings, now] });
+          const tier = await playerToolTier("wateringCan");
+          if (tier !== "wood") {
+            for (const off of toolAoEOffsetsForTier(tier, a.body.facing)) {
+              if (off.dx === 0 && off.dy === 0) continue;
+              const et = { tx: t.tx + off.dx, ty: t.ty + off.dy };
+              if (!canFarmExtraTile(et)) continue;
+              const [extra] = await tx
+                .select()
+                .from(farmTiles)
+                .where(and(eq(farmTiles.zone, map.id), eq(farmTiles.tx, et.tx), eq(farmTiles.ty, et.ty)))
+                .for("update");
+              if (extra) {
+                await tx
+                  .update(farmTiles)
+                  .set({ waterings: [...extra.waterings, now], updatedAt: new Date(now) })
+                  .where(eq(farmTiles.id, extra.id));
+              }
+            }
+          }
           return {};
         }
         case "plant": {

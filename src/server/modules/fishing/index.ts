@@ -4,6 +4,7 @@ import type { GameModule } from "../../core/module.js";
 import { runtime } from "../../core/runtime.js";
 import { getFarm } from "../farm/index.js";
 import { getMovement } from "../movement/index.js";
+import { addSkillXp } from "../quests/skills.js";
 import { createFishing } from "./service.js";
 
 export interface FishingNotifier {
@@ -31,7 +32,10 @@ export const fishingModule: GameModule = {
       schema: ClientMessages["fishing.cast"],
       handler: async (ctx) => {
         if (ctx.playerId == null) throw new GameError("not_allowed");
-        const fish = await getFishing().cast(runtime().db, { sessionId: ctx.sessionId, playerId: ctx.playerId, now: Date.now() });
+        const now = Date.now();
+        const fish = await getFishing().cast(runtime().db, { sessionId: ctx.sessionId, playerId: ctx.playerId, now });
+        const xpGain = fish.rarity === "rare" ? 30 : fish.rarity === "uncommon" ? 20 : 15;
+        await addSkillXp(runtime().db, ctx.playerId, "fishing", xpGain, now);
         const zone = getMovement().fishingZone(ctx.sessionId);
         notifier?.catch(ctx.playerId, { itemId: fish.itemId, name: fish.name, rarity: fish.rarity, zone: zone ?? "nearshore" });
       },

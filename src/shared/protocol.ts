@@ -205,6 +205,8 @@ export const ServerMessages = {
   castEnded: "crime.castEnded",
   /** ถึงคนโดนหวด: ช้าถึงเมื่อไร / ของหล่นไหม (ตำแหน่งใหม่หลังกระเด็นมาทาง state) */
   swatted: "crime.swatted",
+  /** ข้อความแชทในเมือง (F / Social) */
+  chatMessage: "chat.message",
 } as const;
 
 /** ผลการร่ายขโมย — ค่าเดียวกับ `theft_events.outcome` */
@@ -237,6 +239,16 @@ export const FishingCatch = z.object({
   zone: z.enum(["nearshore", "offshore", "reef"]),
 }).strict();
 export type FishingCatch = z.infer<typeof FishingCatch>;
+
+export const ChatMessage = z.object({
+  id: z.string(),
+  sessionId: z.string(),
+  name: z.string(),
+  zone: z.string(),
+  text: z.string(),
+  sentAt: z.number(),
+}).strict();
+export type ChatMessage = z.infer<typeof ChatMessage>;
 
 // ---------- message จาก client (รวมทุกโมดูลไว้ที่นี่) ----------
 
@@ -276,6 +288,8 @@ export const ClientMessages = {
   "boat.exit": z.object({}).strict(),
   /** ตกปลา I1 (#212): server หา zone/pool/ฤดู/เวลา/อากาศและใส่ปลาเข้ากระเป๋า */
   "fishing.cast": z.object({}).strict(),
+  /** แชทในเมือง: ส่งข้อความสั้น ๆ ออกไปให้เพื่อนในหมู่บ้านเห็น + บอลลูนบนหัว */
+  "chat.send": z.object({ text: z.string().trim().min(1).max(160) }).strict(),
   /** ปุ่ม "ทำปุ๋ย": ผักเน่าในกระเป๋า → ปุ๋ยหมัก `bags` ถุง (client คิดจำนวนสูงสุดด้วย `compostFromRotten`) · เพดาน 1000 กันค่ามหาศาล ไม่ใช่ค่าเกม */
   "inventory.makeCompost": z.object({ bags: posInt(1000) }).strict(),
   /** ฝาก: กระเป๋าช่อง `slot` → ที่เก็บที่ช่อง tileX,tileY (ตรงหน้าหรือช่องที่ยืน) */

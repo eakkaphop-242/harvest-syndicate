@@ -1,6 +1,6 @@
 import { h } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import type { FarmingSkillView } from "../../shared/skills.js";
+import type { FarmingSkillView, SkillSummaryView } from "../../shared/skills.js";
 import type { QuestNpcId } from "../../shared/quests.js";
 import type { BagItem } from "../game/game-hud-model.js";
 import { describeItemTh } from "../game/economy-model.js";
@@ -38,6 +38,7 @@ export interface QuestsSnapshot {
 
 export interface JournalModalProps {
   farmingSkill: FarmingSkillView | null;
+  allSkills?: readonly SkillSummaryView[];
   quests: QuestsSnapshot | null;
   bag: readonly BagItem[];
   onClose: () => void;
@@ -48,7 +49,7 @@ const NPC_NAME_TH: Record<QuestNpcId, string> = {
   mochi: "โมจิ · จัตุรัสกลางเมือง",
 };
 
-export function JournalModal({ farmingSkill, quests, bag, onClose }: JournalModalProps) {
+export function JournalModal({ farmingSkill, allSkills = [], quests, bag, onClose }: JournalModalProps) {
   const [tab, setTab] = useState<"quests" | "skills">("quests");
 
   useEffect(() => {
@@ -184,14 +185,57 @@ export function JournalModal({ farmingSkill, quests, bag, onClose }: JournalModa
                 h(
                   "div",
                   { class: "econ-col-head" },
-                  h("span", null, "ทักษะการทำฟาร์ม (E1)"),
+                  h("span", null, "ทักษะทั้งหมด (E1)"),
                   h(
                     "span",
                     { class: "econ-cap-badge" },
-                    farmingSkill ? `Lv.${farmingSkill.level} / ${farmingSkill.maxLevel}` : "กำลังโหลด...",
+                    farmingSkill ? `ฟาร์ม Lv.${farmingSkill.level} / ${farmingSkill.maxLevel}` : "กำลังโหลด...",
                   ),
                 ),
-                farmingSkill
+                allSkills.length > 0
+                  ? h(
+                      "div",
+                      { class: "econ-list" },
+                      allSkills.map((sk) =>
+                        h(
+                          "div",
+                          { key: sk.skill, class: "econ-row" },
+                          h(
+                            "div",
+                            { class: "econ-row-info" },
+                            h(
+                              "div",
+                              { class: "econ-row-title" },
+                              `${sk.nameTh} · Lv.${sk.level}/${sk.maxLevel}`,
+                              h(
+                                "span",
+                                { class: "econ-tag is-market" },
+                                sk.nextLevelXp != null ? `${sk.xp}/${sk.nextLevelXp} EXP` : `${sk.xp} EXP (MAX)`,
+                              ),
+                            ),
+                            h("div", { class: "econ-row-meta" }, sk.hintTh),
+                          ),
+                        ),
+                      ),
+                      farmingSkill
+                        ? h(
+                            "div",
+                            { class: "econ-row" },
+                            h(
+                              "div",
+                              { class: "econ-row-info" },
+                              h("div", { class: "econ-row-title" }, "โบนัสคุณภาพผักเมื่อรดน้ำครบ"),
+                              h(
+                                "div",
+                                { class: "econ-row-meta" },
+                                h("span", { class: "econ-tag is-star" }, `2★ +${farmingSkill.star2BonusPct}%`),
+                                h("span", { class: "econ-tag is-star" }, `5★ +${farmingSkill.star5BonusPct}%`),
+                              ),
+                            ),
+                          )
+                        : null,
+                    )
+                  : farmingSkill
                   ? h(
                       "div",
                       { class: "econ-list" },

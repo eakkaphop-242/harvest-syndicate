@@ -7,7 +7,7 @@ import { getAccounts } from "../account/index.js";
 import { getFarm } from "../farm/index.js";
 import { calendar } from "../world/clock.js";
 import { deliverQuest, listQuestsAndAffinity, talkToNpc } from "./service.js";
-import { getFarmingSkill } from "./skills.js";
+import { getAllSkills, getFarmingSkill } from "./skills.js";
 
 const TalkBody = z.object({
   npcId: z.enum(["mint", "mochi"]),
@@ -44,8 +44,11 @@ export const questsModule: GameModule = {
     r.get("/skills", async (req, res) => {
       const me = await requirePlayer(req);
       if (!me.ok) return res.status(me.status).json({ ok: false, code: me.code });
-      const farming = await getFarmingSkill(runtime().db, me.playerId);
-      res.json({ ok: true, farming });
+      const [farming, skills] = await Promise.all([
+        getFarmingSkill(runtime().db, me.playerId),
+        getAllSkills(runtime().db, me.playerId),
+      ]);
+      res.json({ ok: true, farming, skills });
     });
 
     r.get("/quests", async (req, res) => {

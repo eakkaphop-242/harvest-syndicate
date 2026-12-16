@@ -1,6 +1,9 @@
 import { and, eq } from "drizzle-orm";
+import { BALANCE } from "../../../shared/balance-config.js";
+import { staminaNow } from "../../../shared/stamina.js";
 import {
   buildLandLevelsView,
+  cropEatStamina,
   LAND_MAX_LEVEL,
   nextLandPrice,
   nextToolTier,
@@ -218,4 +221,54 @@ export async function listZoneLandLevels(db: Database, zone: string): Promise<Re
   const out: Record<string, number> = {};
   for (const r of rows) out[r.plot] = r.landLevel;
   return out;
+}
+
+export async function eatCropFromBackpack(db: Database, playerId: number, slot: number, now = Date.now()) {
+  return withTx(db, async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(inventoryItems)
+      .where(
+        and(
+          eq(inventoryItems.playerId, playerId),
+          eq(inventoryItems.container, "backpack"),
+          eq(inventoryItems.slot, slot),
+        ),
+      )
+      .for("update");
+    if (!row || row.rotten) throw new GameError("farm.invalid_item");
+    const gain = cropEatStamina(row.itemId, row.star);
+    if (gain == null) throw new GameError("farm.invalid_item");
+
+    const [player] = await tx
+      .select({ stamina: players.stamina, at: players.staminaAt })
+      .from(players)
+      .where(eq(players.id, playerId))
+      .for("update");
+    if (!player) throw new GameError("not_allowed");
+
+    const cur =
+      player.stamina == null || !player.at
+        ? BALANCE.stamina.max
+        : staminaNow({ value: player.stamina, updatedAtMs: player.at.getTime() }, now);
+    const next = Math.min(BALANCE.stamina.max, cur + gain);
+    const restored = Math.max(0, Math.round(next - cur));
+
+    if (row.qty > 1) {
+      await tx.update(inventoryItems).set({ qty: row.qty - 1 }).where(eq(inventoryItems.id, row.id));
+    } else {
+      await tx.delete(inventoryItems).where(eq(inventoryItems.id, row.id));
+    }
+    await tx
+      .update(players)
+      .set({ stamina: next, staminaAt: new Date(now) })
+      .where(eq(players.id, playerId));
+
+    return {
+      itemId: row.itemId,
+      restored,
+      stamina: Math.round(next),
+      max: BALANCE.stamina.max,
+    };
+  });
 }

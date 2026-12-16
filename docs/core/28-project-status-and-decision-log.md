@@ -38,7 +38,7 @@
 > 2. **MVP (เปิดให้เพื่อนเล่น):** Demo + **คำขอ/เควส NPC รายวันแบบสุ่มรายคน** (`F10` — เสนอแล้วใน `Q14`) + **ปศุสัตว์ไก่/วัว + หมาเฝ้าแปลง** (`H1`–`H3`, `D2`)
 > 3. **หลัง MVP:** ระบบที่ต้องใช้คนเยอะ (ตลาดผู้เล่น/แผง/ส่งออก, ประมูล, การเมือง, แก๊ง), Endgame, ธนาคาร/หวย/หุ้น, ตกปลา/ป่า, ทำอาหาร/แปรรูปเต็มระบบ ฯลฯ
 
-> **#212 implementation (2026-12-16):** เรือพาย/zone/boat collision, boat traversal ข้ามแมป, I1 server pool/catch, telemetry และ reset charter cycle พร้อม core; client TownScene แสดงแมป Tiled และตำแหน่งเรือที่ sync จาก server พร้อม HUD; ผู้เล่น 2 คนมีเรือคนละลำและ BoatState แยกกัน; BoatFacing 8 ทิศพร้อมสำหรับ art #260; tile ชื่อ sea ใน Ground ใช้เป็นผิวน้ำพายเรือได้; ปลาเก็บ Shipping Bin ได้แต่ C1 ยังไม่ขายเพราะฐานราคาไม่ล็อก; art เรือจริง 8 ทิศ, in-game character sprite sync, fishing minigame/อุปกรณ์/คุณภาพ ยังค้างตาม gate ของงานแยก.
+> **#212 implementation (2026-12-16):** เรือพาย/zone/boat collision, boat traversal ข้ามแมป, I1 server pool/catch, telemetry และ reset charter cycle พร้อม core; client TownScene แสดงแมป Tiled และตำแหน่งเรือที่ sync จาก server พร้อม HUD; ผู้เล่น 2 คนมีเรือคนละลำและ BoatState แยกกัน; BoatFacing 8 ทิศพร้อมสำหรับ art #260; tile ชื่อ sea ใน Ground ใช้เป็นผิวน้ำพายเรือได้. **มติ 2026-12-16:** อนุมัติราคาฐานปลา 1★ ตัวเลือก A; implementation ใช้ราคาชุดเดียวกันร้านมิ้นท์/C1 และหมวด `wildAndFish` (รอ PR แยก merge); fishing minigame อยู่ PR #294; art เรือจริง 8 ทิศและการตรวจรับ #260 ยัง pending.
 
 **ต้องเคาะก่อนผ่าน Milestone 0 (เรียงตามความสำคัญ · 🧪 = ต้องใช้ตั้งแต่ Demo · 👥 = ต้องใช้ก่อนเปิด MVP · ⏭️ = หลัง MVP ไม่บล็อก):**
 
@@ -93,6 +93,13 @@
 ---
 
 ## 5. ประวัติประกาศมติ (เรียงใหม่ → เก่า)
+
+### 📢 มติราคาฐานปลา I1/C1 — ตัวเลือก A (มติเจ้าของงาน 2026-12-16)
+
+- **มติ:** ใช้ตาราง 1★ Common `3/4/3/4/3/3g`, Uncommon `5/7/7/5/7/6g`, Rare `9/12/10/12g` ตามลำดับใน roster; ไม่เลือกตัวคูณ 1.5× หรือ 2×
+- **ขอบเขต:** เป็น base price ก่อนตัวคูณดาว, freshness และ dynamic market; ขายตรงร้านมิ้นท์และ C1 ใช้ฐานเดียวกัน และปลาจัดอยู่ใน `wildAndFish`
+- **ผลกระทบ:** `I1/C1/B4/B5/C4/C5/Q4`; ปลาที่เก็บใน Silo จะมีมูลค่าหลักประกันตาม base price และ freshness กติกาเดิม. รายได้จากการตกที่ไม่มีต้นทุนต้องติดตาม catch rate, sale mix และ market supply หลัง playtest. ไม่เปลี่ยนราคาพืชหรือสูตรตลาด
+- **อ้างอิง:** [`i1-fish-base-price-proposal`](../proposals/i1-fish-base-price-proposal.md), [`08`](../game-design/08-fishing-and-foraging.md), [`17`](../game-design/17-dynamic-market-and-economy-spec.md)
 
 ### 📢 มติ Character Creator แบบละเอียด — เลือกแต่งได้ครบและเปลี่ยนเสื้อผ้าได้อิสระ
 

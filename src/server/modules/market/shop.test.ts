@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { BALANCE } from "../../../shared/balance-config.js";
 import { addToBackpack, backpackSlots } from "../../../shared/inventory.js";
-import { sellQuote } from "../../../shared/market.js";
+import { marketMultiplier, sellQuote } from "../../../shared/market.js";
 import { GameError } from "../../core/errors.js";
 import { changeCash } from "../../db/ledger.js";
 import { createMemoryDb } from "../../db/memory-db.js";
@@ -68,14 +68,24 @@ const deps = (season: "spring" | "summer" | "autumn" | "winter" = "spring") => (
   putInBackpack,
 });
 
-describe("Mint Seed Shop & Direct Crop Selling", () => {
+describe("Mint Seed Shop & Direct Market Selling", () => {
   it("lists 4 seasonal seeds and live market multipliers", async () => {
+    await db.insert(marketItems).values({
+      itemId: "fish.silver-barb",
+      supplyS: 1,
+      updatedAt: new Date(NOW),
+    });
     const catalog = await getShopCatalog(db, "spring", NOW);
     expect(catalog.season).toBe("spring");
     expect(catalog.seeds).toHaveLength(4);
     expect(catalog.seeds[0]!.itemId).toBe("seed.spring.fast");
     expect(catalog.seeds[0]!.seedPrice).toBe(BALANCE.crops.slots.fast.seedPrice);
     expect(catalog.marketMultipliers["crop.spring.fast"]).toBe(1);
+    const expectedFishMultiplier = Number(marketMultiplier(1, "wildAndFish").toFixed(4));
+    expect(catalog.marketMultipliers["fish.silver-barb"]).toBe(expectedFishMultiplier);
+    expect(catalog.marketMultipliers["fish.silver-barb"]).not.toBe(
+      Number(marketMultiplier(1, "cropAndLivestock").toFixed(4)),
+    );
   });
 
   it("buys in-season seeds, deducts cash via ledger, and adds to backpack", async () => {
@@ -144,5 +154,32 @@ describe("Mint Seed Shop & Direct Crop Selling", () => {
     await expect(
       sellCrop(db, deps("spring"), { playerId: pid, slot: 1, itemId: "crop.spring.fast", qty: 1 }, NOW),
     ).rejects.toThrow("inventory.wrong_store");
+  });
+
+  it("sells fish using the approved base price and wild/fish market depth", async () => {
+    await db.insert(marketItems).values({
+      itemId: "fish.silver-barb",
+      supplyS: 1,
+      updatedAt: new Date(NOW),
+    });
+    await db.insert(inventoryItems).values({
+      playerId: pid,
+      container: "backpack",
+      slot: 0,
+      itemId: "fish.silver-barb",
+      star: null,
+      rotten: false,
+      qty: 4,
+      agedSeconds: 0,
+      agedAt: new Date(NOW),
+      movedAt: new Date(NOW),
+    });
+
+    const expected = sellQuote(3, 1, 4, "wildAndFish");
+    const sold = await sellCrop(db, deps("spring"), { playerId: pid, slot: 0, itemId: "fish.silver-barb", qty: 4 }, NOW);
+
+    expect(sold.earned).toBe(expected.total);
+    expect(sold.multiplier).toBe(Number(marketMultiplier(expected.newSupplyS, "wildAndFish").toFixed(4)));
+    expect(sold.multiplier).not.toBe(Number(marketMultiplier(expected.newSupplyS, "cropAndLivestock").toFixed(4)));
   });
 });

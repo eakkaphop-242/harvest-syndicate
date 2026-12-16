@@ -1,8 +1,7 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { BALANCE } from "../../../shared/balance-config.js";
 import { CROPS } from "../../../shared/crops.js";
-import { baseSellPrice, parseCropItem, seedItemId, starMultiplier } from "../../../shared/items.js";
-import { fishShopSellPrice } from "../../../shared/fishing.js";
+import { baseSellPrice, parseCropItem, parseFishItem, seedItemId, starMultiplier } from "../../../shared/items.js";
 import { marketMultiplier, recover, sellQuote } from "../../../shared/market.js";
 import { freshView } from "../../../shared/spoilage.js";
 import { GameError } from "../../core/errors.js";
@@ -36,14 +35,14 @@ export interface ShopCatalog {
   season: Season;
   winterSellMultiplier: number;
   seeds: ShopSeedOffer[];
-  /** ตัวคูณราคาตลาดปัจจุบันของผักแต่ละชนิด (0.4–1.0) หลังฟื้นตัวตามเวลา */
+  /** ตัวคูณราคาตลาดปัจจุบันของผลผลิตและปลา หลังฟื้นตัวตามเวลา */
   marketMultipliers: Record<string, number>;
 }
 
-/** รายการเมล็ดพันธุ์ฤดูปัจจุบัน + ตัวคูณราคาตลาดสดของผักทั้งหมด */
+/** รายการเมล็ดพันธุ์ฤดูปัจจุบัน + ตัวคูณตลาดปัจจุบันของผลผลิตและปลา */
 export async function getShopCatalog(db: Database, season: Season, now: number): Promise<ShopCatalog> {
-  const allCropIds = CROPS.map((c) => c.id);
-  const marketRows = await db.select().from(marketItems).where(inArray(marketItems.itemId, allCropIds));
+  const allMarketItemIds = [...CROPS.map((c) => c.id), ...Object.keys(BALANCE.fish.baseSellPrice)];
+  const marketRows = await db.select().from(marketItems).where(inArray(marketItems.itemId, allMarketItemIds));
   const supplyByItem = new Map<string, number>();
   for (const row of marketRows) {
     const elapsedGameDays = Math.max(0, (now - row.updatedAt.getTime()) / GAME_DAY_MS);
@@ -54,6 +53,10 @@ export async function getShopCatalog(db: Database, season: Season, now: number):
   for (const crop of CROPS) {
     const s = supplyByItem.get(crop.id) ?? 0;
     marketMultipliers[crop.id] = Number(marketMultiplier(s, "cropAndLivestock").toFixed(4));
+  }
+  for (const itemId of Object.keys(BALANCE.fish.baseSellPrice)) {
+    const s = supplyByItem.get(itemId) ?? 0;
+    marketMultipliers[itemId] = Number(marketMultiplier(s, "wildAndFish").toFixed(4));
   }
 
   const seeds: ShopSeedOffer[] = CROPS.filter((c) => c.season === season).map((c) => {
@@ -122,7 +125,7 @@ export async function buySeed(
   });
 }
 
-/** ขายผลผลิตจากกระเป๋าให้ร้านมิ้นท์โดยตรง — คิดความสด/ดาว/ฤดูหนาว/ราคาตลาด (ไม่มีค่าบริการ Shipping Bin) */
+/** ขายของสดจากกระเป๋าให้ร้านมิ้นท์โดยตรง — คิดความสด/ดาว/ฤดูหนาว/ราคาตลาด (ไม่มีค่าบริการ Shipping Bin) */
 export async function sellCrop(
   db: Database,
   deps: ShopDeps,
@@ -148,18 +151,19 @@ export async function sellCrop(
     const fresh = freshView(row, "backpack", now);
     if (fresh.rotten) throw new GameError("inventory.wrong_store");
 
-    const base = baseSellPrice(row.itemId) ?? fishShopSellPrice(row.itemId);
+    const base = baseSellPrice(row.itemId);
     if (base == null) throw new GameError("inventory.wrong_store");
 
     const winter = season === "winter" ? BALANCE.crops.winterSellMultiplier : 1;
     const baseUnit = base * starMultiplier(fresh.star) * winter;
 
     const nowDate = new Date(now);
+    const category = parseFishItem(row.itemId) ? "wildAndFish" : "cropAndLivestock";
     await tx.insert(marketItems).values({ itemId: row.itemId, supplyS: 0, updatedAt: nowDate }).onConflictDoNothing();
     const [mRow] = await tx.select().from(marketItems).where(eq(marketItems.itemId, row.itemId)).for("update");
     const elapsedGameDays = mRow ? Math.max(0, (now - mRow.updatedAt.getTime()) / GAME_DAY_MS) : 0;
     const currentS = mRow ? recover(mRow.supplyS, elapsedGameDays) : 0;
-    const quote = sellQuote(baseUnit, currentS, input.qty, "cropAndLivestock");
+    const quote = sellQuote(baseUnit, currentS, input.qty, category);
 
     await tx
       .update(marketItems)
@@ -192,7 +196,7 @@ export async function sellCrop(
       earned: quote.total,
       itemId: row.itemId,
       qty: input.qty,
-      multiplier: Number(marketMultiplier(quote.newSupplyS, "cropAndLivestock").toFixed(4)),
+      multiplier: Number(marketMultiplier(quote.newSupplyS, category).toFixed(4)),
     };
   });
 }

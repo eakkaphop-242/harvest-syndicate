@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { fishPool, rollFishingCatch } from "./fishing.js";
+import { FISH_ROSTER, fishPool, rollFishingCatch } from "./fishing.js";
 import { baseSellPrice, parseFishItem } from "./items.js";
 import { storeAccepts } from "./inventory.js";
 
 describe("I1 fishing pool (#212)", () => {
-  it("ปลาถือเป็น wild/fish C1 แต่ไม่มีราคาขายจนราคาฐานถูกล็อก", () => {
+  it("ปลาทั้ง roster ใช้ราคาฐานที่อนุมัติสำหรับ C1 และขายผ่าน shipping bin ได้", () => {
     expect(parseFishItem("fish.mullet")).toBe(true);
-    expect(baseSellPrice("fish.mullet")).toBeNull();
+    expect(FISH_ROSTER.map((fish) => baseSellPrice(fish.itemId))).toEqual([
+      3, 5, 4, 7, 3, 7, 9, 4, 5, 12, 3, 7, 10, 3, 6, 12,
+    ]);
+    expect(baseSellPrice("fish.unknown")).toBeNull();
     expect(storeAccepts("shippingBin", "fish.mullet", false)).toBe(true);
   });
   it("nearshore spring มีปลากระบอกหรือปลาฤดูไม่ตัดทั้ง pool", () => {

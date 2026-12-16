@@ -140,6 +140,27 @@ export const BALANCE = {
     silo: { startItems: 50, itemsPerUpgrade: 25 },
     barn: { startItems: 50, itemsPerUpgrade: 25 },
   },
+  /** ราคาฐานปลา 1★ ก่อนตัวคูณดาว/ตลาด/ความสด — มติ I1 ตัวเลือก A (docs/core/14, docs/proposals/i1-fish-base-price-proposal.md) */
+  fish: {
+    baseSellPrice: {
+      "fish.silver-barb": 3,
+      "fish.mullet": 4,
+      "fish.climbing-perch": 3,
+      "fish.pomfret": 4,
+      "fish.snakeskin-gourami": 3,
+      "fish.clown-knifefish": 3,
+      "fish.nile-tilapia": 5,
+      "fish.sailfish": 7,
+      "fish.fourfinger-threadfin": 7,
+      "fish.yellow-catfish": 5,
+      "fish.barramundi": 7,
+      "fish.striped-pangasius": 6,
+      "fish.hampala-barb": 9,
+      "fish.king-mackerel": 12,
+      "fish.three-spot-gourami": 10,
+      "fish.grouper": 12,
+    },
+  },
   /**
    * ราคาตลาด NPC (C1) — มติ 2026-12-11 ตามสเปก docs/game-design/17 (ข้อ 2.1)
    * เก็บ "แรงกดดันอุปทาน S" ไม่เก็บอัตราราคาตรง ๆ (ราคาที่พื้นย้อนกลับเป็น S ไม่ได้) · ฟื้นเป็นขั้นทุก 1 วันเกม

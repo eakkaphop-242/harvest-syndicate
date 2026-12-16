@@ -32,6 +32,7 @@ import {
   type OnboardingState,
 } from "./game/onboarding-model.js";
 import { LoginScreen, type LoginState } from "./ui/login-screen.js";
+import { WorldHud } from "./ui/world-hud.js";
 import "./styles/theme.css";
 import "./styles/base.css";
 
@@ -451,15 +452,95 @@ async function beginCharacterCreation(input: CharacterCreateInput) {
   }
 }
 
+let hudCleanup: (() => void) | undefined;
+let hudNotice = "";
+
+function setupWorldHud(room: Awaited<ReturnType<typeof client.joinOrCreate>>) {
+  hudCleanup?.();
+  const root = document.getElementById("world-hud");
+  if (!root) throw new Error("Missing #world-hud element");
+  let reqId = 1;
+  let boating = false;
+  let atDock = false;
+  let fishingZone = "";
+
+  const renderHud = () => render(h(WorldHud, { boating, atDock, fishingZone, notice: hudNotice }), root);
+  const sendEnvelope = (name: string, data: unknown = {}) => {
+    room.send(name, { reqId: reqId++, data });
+  };
+  const syncOwnPlayer = () => {
+    const state = room.state as unknown as {
+      players?: { get?: (key: string) => { boating?: boolean; atDock?: boolean; fishingZone?: string } | undefined };
+    };
+    const p = state.players?.get?.(room.sessionId);
+    boating = p?.boating === true;
+    atDock = p?.atDock === true;
+    fishingZone = p?.fishingZone ?? "";
+    renderHud();
+  };
+
+  let noticeTimer: number | undefined;
+  const setNotice = (msg: string) => {
+    hudNotice = msg;
+    if (noticeTimer !== undefined) window.clearTimeout(noticeTimer);
+    renderHud();
+    if (msg) {
+      noticeTimer = window.setTimeout(() => {
+        hudNotice = "";
+        renderHud();
+      }, 3200);
+    }
+  };
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.repeat) return;
+    const tag = document.activeElement?.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA") return;
+    if ((event.key === "f" || event.key === "F") && (boating || atDock)) {
+      sendEnvelope(boating ? "boat.exit" : "boat.enter");
+    } else if (event.key === " " && boating) {
+      sendEnvelope("fishing.cast");
+      setNotice("กำลังตรวจจุดตกปลา...");
+    }
+  };
+
+  room.onStateChange(syncOwnPlayer);
+  room.onMessage("fishing.catch", (p: unknown) => {
+    if (typeof p === "object" && p && "name" in p) {
+      setNotice(`จับได้: ${String(p.name)}${"rarity" in p ? ` (${String(p.rarity)})` : ""}`);
+    }
+  });
+  room.onMessage("ack", (ack: unknown) => {
+    if (typeof ack === "object" && ack && "ok" in ack && ack.ok === false && "code" in ack) {
+      const code = String(ack.code);
+      if (!code.startsWith("fishing.") && !code.startsWith("boat.")) return;
+      const msg = code === "fishing.boat_required" ? "โซนนี้ต้องใช้เรือพาย" :
+        code === "fishing.not_in_zone" ? "อยู่ที่จุดตกปลาที่กำหนดก่อน" :
+        code === "boat.not_at_dock" ? "ขึ้น/ลงเรือได้เฉพาะที่ท่า" : code;
+      setNotice(msg);
+    }
+  });
+  window.addEventListener("keydown", onKeyDown);
+  syncOwnPlayer();
+  hudCleanup = () => {
+    if (noticeTimer !== undefined) window.clearTimeout(noticeTimer);
+    window.removeEventListener("keydown", onKeyDown);
+    render(null, root);
+  };
+}
+
 async function connectToTown(name: string, appearance: CharacterAppearance) {
   returnToLoginScene();
   renderScreen({ kind: "connecting", name, appearance });
   try {
     const room = await client.joinOrCreate("town");
     activeRoom = room;
+    setupWorldHud(room);
     room.onLeave((code) => {
       if (activeRoom !== room) return;
       activeRoom = undefined;
+      hudCleanup?.();
+      hudCleanup = undefined;
       returnToLoginScene();
       console.warn("Town room connection ended.", { code });
       applyRoomRecovery(classifyRoomLeave(code), name, appearance);
@@ -467,6 +548,8 @@ async function connectToTown(name: string, appearance: CharacterAppearance) {
     room.onError((code, message) => {
       if (activeRoom !== room) return;
       activeRoom = undefined;
+      hudCleanup?.();
+      hudCleanup = undefined;
       returnToLoginScene();
       console.error("Town room error.", { code, message });
       applyRoomRecovery(classifyRoomError({ code, message }), name, appearance);

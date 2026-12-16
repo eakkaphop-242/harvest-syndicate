@@ -1,6 +1,6 @@
 import { and, eq, inArray, lte } from "drizzle-orm";
 import { BALANCE } from "../../../shared/balance-config.js";
-import { baseSellPrice, starMultiplier } from "../../../shared/items.js";
+import { baseSellPrice, parseFishItem, starMultiplier } from "../../../shared/items.js";
 import { recover, sellQuote, type MarketCategory } from "../../../shared/market.js";
 import { freshView } from "../../../shared/spoilage.js";
 import type { Job } from "../../core/scheduler.js";
@@ -23,7 +23,10 @@ export const defaultBinPricer: BinPricer = (row, ctx) => {
   const base = baseSellPrice(row.itemId);
   if (base == null) return null;
   const winter = ctx.season === "winter" ? BALANCE.crops.winterSellMultiplier : 1;
-  return { baseUnit: base * starMultiplier(row.star) * winter, category: "cropAndLivestock" };
+  return {
+    baseUnit: base * starMultiplier(row.star) * winter,
+    category: parseFishItem(row.itemId) ? "wildAndFish" : "cropAndLivestock",
+  };
 };
 
 export interface BinDeps {

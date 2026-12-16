@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { freshView } from "../../shared/spoilage.js";
 import { staminaNow } from "../../shared/stamina.js";
 import { CloseCode, DEFAULT_CHARACTER_APPEARANCE, JoinErrorCode, ServerMessages, type Ack } from "../../shared/protocol.js";
-import { GroundItemState, TownState, PlayerState } from "../../shared/state.js";
+import { BoatState, GroundItemState, TownState, PlayerState } from "../../shared/state.js";
 import { players } from "../db/schema/index.js";
 import { config } from "../core/config.js";
 import { CommandQueue, QueueFullError } from "../core/command-queue.js";
@@ -20,6 +20,7 @@ import { getTheft, setCrimeRoom } from "../modules/crime/index.js";
 import { getGround, setGroundListener } from "../modules/inventory/index.js";
 import type { GroundRow } from "../modules/inventory/ground.js";
 import { findTarget } from "../modules/crime/service.js";
+import { setFishingNotifier } from "../modules/fishing/index.js";
 
 // คิวและ limiter ใช้ร่วมทุกห้อง — ผู้เล่นคนเดียวมีคิวเดียวแม้เปิดหลายห้อง/แท็บ
 // สร้างตอนห้องแรกเปิด (หลัง registerAllModules) ไม่ใช่ตอน import
@@ -95,6 +96,7 @@ export class TownRoom extends Room<{ state: TownState }> {
     refreshPlots();
     // ส่งถึงผู้เล่นตาม playerId (ไม่ออนไลน์ = ไม่ส่ง · เจ้าของออฟไลน์ดูใน Absence Summary)
     const send = (playerId: number, type: string, payload: unknown) => this.byPlayer.get(playerId)?.send(type, payload);
+    setFishingNotifier({ catch: (id, p) => send(id, ServerMessages.fishingCatch, p) });
     const locate = (playerId: number) => {
       const c = this.byPlayer.get(playerId);
       return c ? movement.locate(c.sessionId) : null;
@@ -184,6 +186,19 @@ export class TownRoom extends Room<{ state: TownState }> {
     // ร่ายขโมย: ครบเวลา/ห่างเป้า → จบหรือยกเลิกผ่านคิวคำสั่งของโจร (ไม่ชนคำสั่งอื่นของโจรเอง)
     this.setSimulationInterval((dt) => {
       movement.tick(this.state.players.entries(), dt, Date.now(), { mult: SPRINT_MULT, trySprint });
+      for (const [id, p] of this.state.players.entries()) {
+        p.atDock = movement.atDock(id);
+        p.fishingZone = movement.fishingZone(id) ?? "";
+      }
+      const activeBoats = new Set<string>();
+      for (const [id, boat] of movement.boats()) {
+        activeBoats.add(id);
+        let b = this.state.boats.get(id);
+        if (!b) { b = new BoatState(); this.state.boats.set(id, b); }
+        const boatFacing = (boat as typeof boat & { boatFacing?: import("../../shared/state.js").BoatFacing }).boatFacing ?? "down";
+        Object.assign(b, { zone: boat.zone, x: boat.x, y: boat.y, level: boat.level ?? 0, facing: boatFacing, moving: boat.moving, pilotSessionId: id });
+      }
+      for (const id of [...this.state.boats.keys()]) if (!activeBoats.has(id)) this.state.boats.delete(id);
       for (const job of theft.tick(Date.now(), locate)) {
         commandQueue().run(playerKey({ sessionId: "", playerId: job.thiefId }), () => job.run(runtime().db))
           .catch((e) => {
@@ -246,7 +261,10 @@ export class TownRoom extends Room<{ state: TownState }> {
     const playerId = this.ctx(client).playerId;
     if (playerId != null && this.byPlayer.get(playerId)?.sessionId === client.sessionId) this.byPlayer.delete(playerId);
     this.kicked.delete(client.sessionId);
-    getMovement().remove(client.sessionId);
+    const movement = getMovement();
+    movement.returnToDock(client.sessionId);
+    movement.remove(client.sessionId);
+    this.state.boats.delete(client.sessionId);
     this.state.players.delete(client.sessionId);
     // คิว/limiter ผูกกับ playerId (ใช้ร่วมทุกแท็บ) — ลบเมื่อไม่มีการเชื่อมต่อของผู้เล่นนี้เหลือแล้ว
     if (playerId == null || !this.byPlayer.has(playerId)) dispatcher().forget(this.ctx(client));

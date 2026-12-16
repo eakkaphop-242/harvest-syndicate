@@ -1,6 +1,6 @@
 # src/client/ — เกมฝั่งเบราว์เซอร์ (Phaser 3 + Preact)
 
-ตอนนี้มี login/session flow, Character Creator และฉากต้อนรับ `LoginScene`; gameplay scene และการแสดง sprite ตัวละครที่เลือกยังอยู่ระหว่างพัฒนา
+ตอนนี้มี login/session flow, Character Creator และฉากต้อนรับ `LoginScene`; เมื่อเชื่อม TownRoom แล้ว `TownScene` แสดง tile layers ของแมปจริงและตำแหน่งเรือที่ sync จาก server · sprite ตัวละครและภาพเรือครบ 8 ทิศยังรอ art/งานแยก
 
 | โฟลเดอร์ (สร้างเมื่อเริ่มใช้) | หน้าที่ |
 | :--- | :--- |

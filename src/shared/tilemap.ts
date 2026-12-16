@@ -28,6 +28,8 @@ export interface Edge extends Rect { name: string; side: Side; level: Level; to?
 export interface Lot extends Rect { name: string; level: Level }
 /** ที่เก็บของ (#202) — การชนวาดแยกใน `Collision` */
 export interface Store extends Rect { kind: StoreId; plot?: string; level: Level }
+export interface BoatDock extends Rect { name: string; level: Level }
+export interface FishingZone extends Rect { name: string; kind: "nearshore" | "offshore" | "reef"; level: Level }
 /** ประตูในห้องที่ออกไปหน้าอาคาร — ปลายทางตามล็อตที่อาคารตั้งอยู่ตอนนั้น (ย้ายอาคารแล้วไม่ต้องแก้แมปห้อง) */
 export const OUTSIDE = "@outside";
 
@@ -43,6 +45,8 @@ export interface GameMap {
   solid: Uint8Array;
   /** สี่เหลี่ยมทึบจาก object layer */
   solidRects: Rect[];
+  /** ช่องน้ำพายเรือได้ (`Water`/`Boatable` layers และ water tile GIDs จาก tileset) */
+  water: Uint8Array;
   /** การชนของชั้น 1 (`Collision@1`) — null = แมปชั้นเดียว */
   upper: { solid: Uint8Array; solidRects: Rect[] } | null;
   levelZones: LevelZone[];
@@ -57,6 +61,8 @@ export interface GameMap {
   /** แปลงฟาร์ม: ชื่อ → สี่เหลี่ยม (พิกเซล) */
   plots: Map<string, Rect & { level?: Level }>;
   stores: Store[];
+  boatDocks: BoatDock[];
+  fishingZones: FishingZone[];
   properties: Record<string, unknown>;
 }
 
@@ -67,7 +73,7 @@ function flatten(layers: TiledLayer[]): TiledLayer[] {
   return layers.flatMap((l) => (l.type === "group" ? flatten(l.layers ?? []) : [l]));
 }
 
-export function parseTiledMap(id: string, json: unknown): GameMap {
+export function parseTiledMap(id: string, json: unknown, opts: { boatableGids?: ReadonlySet<number> } = {}): GameMap {
   const m = json as TiledMap;
   if (!m || !Array.isArray(m.layers) || !(m.width > 0) || !(m.height > 0)) throw new Error(`map ${id}: ไม่ใช่ไฟล์ Tiled .tmj`);
   if (m.infinite) throw new Error(`map ${id}: ไม่รองรับแมป infinite`);
@@ -91,6 +97,19 @@ export function parseTiledMap(id: string, json: unknown): GameMap {
   const badLayer = layers.find((l) => /^Collision@/.test(l.name) && l.name !== "Collision@1");
   if (badLayer) throw new Error(`map ${id}: ไม่รู้จักเลเยอร์ "${badLayer.name}" (มีแค่ Collision และ Collision@1)`);
   const upper = layers.some((l) => l.name === "Collision@1") ? readCollision("Collision@1") : null;
+  const water = new Uint8Array(m.width * m.height);
+  for (const l of layers.filter((x) => x.type === "tilelayer" && (x.name === "Water" || x.name === "Boatable"))) {
+    if (!Array.isArray(l.data)) throw new Error(`map ${id}: ${l.name} ต้องเก็บแบบ CSV/array`);
+    l.data.forEach((gid, i) => { if (gid !== 0) water[i] = 1; });
+  }
+  if (opts.boatableGids?.size) {
+    for (const l of layers.filter((x) => x.type === "tilelayer" && x.name === "Ground")) {
+      if (!Array.isArray(l.data)) throw new Error(`map ${id}: Ground ต้องเก็บแบบ CSV/array`);
+      l.data.forEach((gid, i) => {
+        if (opts.boatableGids!.has((gid >>> 0) & 0x1fffffff)) water[i] = 1;
+      });
+    }
+  }
   /** property `level` ของ object — ผิดค่า หรือใช้ชั้น 1 โดยไม่มี Collision@1 = error ตอนโหลด */
   const levelOf = (o: TiledObject, v: unknown): Level | undefined => {
     if (v === undefined) return undefined;
@@ -105,6 +124,8 @@ export function parseTiledMap(id: string, json: unknown): GameMap {
   const doors: Door[] = [];
   const plots: GameMap["plots"] = new Map();
   const stores: Store[] = [];
+  const boatDocks: BoatDock[] = [];
+  const fishingZones: FishingZone[] = [];
   for (const l of layers.filter((x) => x.name === "Zones" && x.type === "objectgroup")) {
     for (const o of l.objects ?? []) {
       const p = props(o.properties);
@@ -145,10 +166,19 @@ export function parseTiledMap(id: string, json: unknown): GameMap {
         if (!kind || !((o.width ?? 0) > 0 && (o.height ?? 0) > 0)) throw new Error(`map ${id}: store #${o.id} ชื่อต้องเป็น ${STORE_IDS.join("/")} และมีขนาด`);
         stores.push({ kind, x: o.x, y: o.y, w: o.width!, h: o.height!, level: level ?? 0, ...(p.plot === undefined ? {} : { plot: String(p.plot) }) });
       }
+      if (kindOf(o) === "boatDock") {
+        if (!o.name || !((o.width ?? 0) > 0 && (o.height ?? 0) > 0)) throw new Error(`map ${id}: boatDock #${o.id} ต้องมีชื่อและขนาด`);
+        boatDocks.push({ name: o.name, x: o.x, y: o.y, w: o.width!, h: o.height!, level: level ?? 0 });
+      }
+      if (kindOf(o) === "fishingZone") {
+        if (!o.name || !((o.width ?? 0) > 0 && (o.height ?? 0) > 0)) throw new Error(`map ${id}: fishingZone #${o.id} ต้องมีชื่อและขนาด`);
+        if (p.kind !== "nearshore" && p.kind !== "offshore" && p.kind !== "reef") throw new Error(`map ${id}: fishingZone #${o.id} kind ต้องเป็น nearshore/offshore/reef`);
+        fishingZones.push({ name: o.name, kind: p.kind, x: o.x, y: o.y, w: o.width!, h: o.height!, level: level ?? 0 });
+      }
     }
   }
   for (const s of stores) if (s.plot != null && !plots.has(s.plot)) throw new Error(`map ${id}: store ${s.kind} ผูกกับแปลง "${s.plot}" ที่ไม่มี`);
-  return { id, widthPx: m.width * tile, heightPx: m.height * tile, tile, cols: m.width, rows: m.height, solid, solidRects, upper, levelZones, edges, lots, built: new Map(), outside: null, spawns, doors, plots, stores, properties: props(m.properties) };
+  return { id, widthPx: m.width * tile, heightPx: m.height * tile, tile, cols: m.width, rows: m.height, solid, solidRects, water, upper, levelZones, edges, lots, built: new Map(), outside: null, spawns, doors, plots, stores, boatDocks, fishingZones, properties: props(m.properties) };
 }
 
 /** ช่องต่อระหว่างชิ้นแมปยาวเท่ากันทุกจุด ชิ้นไหนก็ต่อกันได้ */
@@ -169,6 +199,17 @@ export function blocked(map: GameMap, box: Rect, level: Level = 0): boolean {
 }
 function hitsBuilding(map: GameMap, box: Rect, level: Level): boolean {
   for (const b of map.built.values()) if (b.level === level && b.solidRects.some((s) => overlap(box, s))) return true;
+  return false;
+}
+
+/** เรืออนุญาตเฉพาะเลเยอร์น้ำเท่านั้น: กล่องเรือต้องอยู่ในช่องน้ำหมด */
+export function boatBlocked(map: GameMap, box: Rect, level: Level = 0): boolean {
+  if (level !== 0 || box.x < 0 || box.y < 0 || box.x + box.w > map.widthPx || box.y + box.h > map.heightPx) return true;
+  const c0 = Math.floor(box.x / map.tile), c1 = Math.floor((box.x + box.w - 1e-6) / map.tile);
+  const r0 = Math.floor(box.y / map.tile), r1 = Math.floor((box.y + box.h - 1e-6) / map.tile);
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+    if (!inMap(map, { tx: c, ty: r }) || map.water[r * map.cols + c] !== 1) return true;
+  }
   return false;
 }
 

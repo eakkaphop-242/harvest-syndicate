@@ -1,5 +1,5 @@
-import { blocked, boxOf, crossEdge, doorAt, OUTSIDE, step, type Facing, type GameMap, type Level, type MoveIntent, type MoveParams } from "../../../shared/tilemap.js";
-import type { PlayerState } from "../../../shared/state.js";
+import { blocked, boatBlocked, boxOf, crossEdge, doorAt, OUTSIDE, step, type Facing, type GameMap, type Level, type MoveIntent, type MoveParams } from "../../../shared/tilemap.js";
+import type { BoatFacing, PlayerState } from "../../../shared/state.js";
 import { lotFront, placeBuilding, type BuildingKind } from "../../../shared/town.js";
 
 /**
@@ -7,7 +7,12 @@ import { lotFront, placeBuilding, type BuildingKind } from "../../../shared/town
  * client ส่งแค่ทิศ → เก็บเป็นเจตนา → ทุก tick (20 Hz) server ขยับ/ชน/เข้าประตูเอง
  * ไม่ผูก Colyseus (รับ PlayerState ที่เป็นแค่ object มี x,y,zone) — ทดสอบได้
  */
-type Mover = Pick<PlayerState, "zone" | "x" | "y" | "facing" | "moving" | "away"> & { level?: Level; sprinting?: boolean };
+type Mover = Pick<PlayerState, "zone" | "x" | "y" | "facing" | "moving" | "away"> & {
+  level?: Level;
+  sprinting?: boolean;
+  boating?: boolean;
+  boatFacing?: BoatFacing;
+};
 
 export function createMovement(maps: Map<string, GameMap>, params: MoveParams, start: { zone: string; spawn: string }) {
   const startMap = maps.get(start.zone);
@@ -19,10 +24,48 @@ export function createMovement(maps: Map<string, GameMap>, params: MoveParams, s
   /** ช้าลงชั่วคราว (โดนหวด D3) — id → ตัวคูณความเร็ว ถึงเวลา */
   const slows = new Map<string, { mult: number; until: number }>();
   const DIR: Record<Facing, MoveIntent> = { up: { dx: 0, dy: -1 }, down: { dx: 0, dy: 1 }, left: { dx: -1, dy: 0 }, right: { dx: 1, dy: 0 } };
+  const boatFacingOf = (i: MoveIntent): BoatFacing => {
+    if (i.dx > 0 && i.dy < 0) return "up-right";
+    if (i.dx > 0 && i.dy > 0) return "down-right";
+    if (i.dx < 0 && i.dy < 0) return "up-left";
+    if (i.dx < 0 && i.dy > 0) return "down-left";
+    if (i.dx > 0) return "right";
+    if (i.dx < 0) return "left";
+    if (i.dy > 0) return "down";
+    return "up";
+  };
 
   const placeAt = (p: Mover, zone: string, spawn: string) => {
     const pos = maps.get(zone)!.spawns.get(spawn)!;
     p.zone = zone; p.x = pos.x; p.y = pos.y; p.level = pos.level ?? 0;
+    p.boating = false;
+    p.boatFacing = "down";
+  };
+  const slideBoat = (map: GameMap, from: number, delta: number, box: (position: number) => ReturnType<typeof boxOf>) => {
+    if (!delta) return from;
+    const direction = Math.sign(delta);
+    const distance = Math.abs(delta);
+    if (!boatBlocked(map, box(from + delta), 0)) return from + delta;
+    let safe = 0, blockedDistance = distance;
+    for (let i = 0; i < 16; i++) {
+      const mid = (safe + blockedDistance) / 2;
+      if (boatBlocked(map, box(from + direction * mid), 0)) blockedDistance = mid;
+      else safe = mid;
+    }
+    return from + direction * safe;
+  };
+  const boatStep = (map: GameMap, p: Mover, i: MoveIntent, dtMs: number, pp: MoveParams): Mover => {
+    if (!i.dx && !i.dy) return p;
+    const len = Math.hypot(i.dx, i.dy);
+    const dist = (pp.speedTilesPerSec * map.tile * dtMs) / 1000;
+    const parts = Math.max(1, Math.ceil(dist / (map.tile / 2)));
+    let x = p.x, y = p.y;
+    for (let n = 0; n < parts; n++) {
+      const vx = (i.dx / len) * (dist / parts), vy = (i.dy / len) * (dist / parts);
+      x = slideBoat(map, x, vx, (nextX) => boxOf({ x: nextX, y }, pp));
+      y = slideBoat(map, y, vy, (nextY) => boxOf({ x, y: nextY }, pp));
+    }
+    return { ...p, x, y, level: 0 };
   };
 
   /** เข้าประตู — `@outside` = ออกไปหน้าอาคารที่ห้องนี้เป็นของ (อาคารยังไม่ถูกวาง = อยู่ที่เดิม) */
@@ -30,6 +73,34 @@ export function createMovement(maps: Map<string, GameMap>, params: MoveParams, s
     if (targetMap !== OUTSIDE) return placeAt(p, targetMap, targetSpawn);
     const o = from.outside;
     if (o) { p.zone = o.map; p.x = o.x; p.y = o.y; p.level = o.level; }
+  };
+  const atDock = (id: string) => {
+    const p = bodies.get(id), map = p && maps.get(p.zone);
+    if (!p || !map) return false;
+    const y = p.y - params.hitbox.h / 2;
+    return map.boatDocks.some((d) => d.level === (p.level ?? 0) && p.x >= d.x && p.x < d.x + d.w && y >= d.y && y < d.y + d.h);
+  };
+  const returnToDock = (id: string): boolean => {
+    const p = bodies.get(id);
+    if (!p) return false;
+    p.boating = false;
+    intents.delete(id);
+    let map = maps.get(p.zone);
+    let dock = map?.boatDocks.find((d) => d.level === (p.level ?? 0));
+    if (!dock) {
+      for (const candidate of maps.values()) {
+        dock = candidate.boatDocks[0];
+        if (dock) { map = candidate; break; }
+      }
+    }
+    if (!dock || !map) { placeAt(p, start.zone, start.spawn); return true; }
+    p.zone = map.id;
+    p.x = dock.x + dock.w / 2;
+    p.y = dock.y + dock.h;
+    p.level = dock.level;
+    p.moving = false;
+    p.facing = "down";
+    return true;
   };
 
   return {
@@ -42,6 +113,50 @@ export function createMovement(maps: Map<string, GameMap>, params: MoveParams, s
     locate(id: string): Readonly<Mover> | null { return bodies.get(id) ?? null; },
     /** ออกจากโลกจริง */
     remove(id: string) { intents.delete(id); bodies.delete(id); slows.delete(id); },
+    /** เป็นเรืออยู่ในพื้นที่ท่าหรือฝั่งที่กำหนดไหม */
+    atDock,
+    /** ขึ้นเรือสาธารณะที่ท่า/ฝั่งที่กำหนด — คืน false ถ้าไม่อยู่จุดที่อนุญาต */
+    enterBoat(id: string): boolean {
+      const p = bodies.get(id), map = p && maps.get(p.zone);
+      if (!p || !map) return false;
+      if (!map.boatDocks.some((d) => (d.level ?? 0) === (p.level ?? 0) && p.x >= d.x && p.x < d.x + d.w && p.y - params.hitbox.h / 2 >= d.y && p.y - params.hitbox.h / 2 < d.y + d.h)) return false;
+      p.boating = true;
+      p.boatFacing = "down";
+      p.moving = false;
+      intents.delete(id);
+      return true;
+    },
+    /** ลงเรือเฉพาะจุดปลอดภัย */
+    exitBoat(id: string): boolean {
+      const p = bodies.get(id);
+      if (!p?.boating) return false;
+      if (!atDock(id)) return false;
+      p.boating = false;
+      p.moving = false;
+      intents.delete(id);
+      return true;
+    },
+    /** โซนตกปลาใต้เรือ/ฝั่งปัจจุบัน */
+    fishingZone(id: string): "nearshore" | "offshore" | "reef" | null {
+      const p = bodies.get(id), map = p && maps.get(p.zone);
+      if (!p || !map) return null;
+      const cx = p.x, cy = p.y - params.hitbox.h / 2;
+      return map.fishingZones.find((z) => (z.level ?? 0) === (p.level ?? 0) && cx >= z.x && cx < z.x + z.w && cy >= z.y && cy < z.y + z.h)?.kind ?? null;
+    },
+    /** snapshot เรือทุกคนสำหรับ sync state */
+    boats(): Iterable<[string, Mover]> {
+      return [...bodies].filter(([_, p]) => !!p.boating);
+    },
+    /** หมด reconnect/logout: คืนเรือและวางผู้เล่นที่จุดปลอดภัย */
+    returnToDock,
+    /** Town Era / A5 reset: เรือทุกลำกลับท่าและผู้เล่นลงเรือที่จุดปลอดภัย ไม่ทิ้งกลางน้ำ */
+    resetBoatsToDock(): number {
+      let count = 0;
+      for (const [id, p] of bodies) if (p.boating) {
+        if (returnToDock(id)) count++;
+      }
+      return count;
+    },
     /** ช้าลงเหลือ `mult` เท่าจนถึง `until` (ทับของเดิม) */
     slow(id: string, mult: number, until: number) { slows.set(id, { mult, until }); },
     /**
@@ -83,18 +198,24 @@ export function createMovement(maps: Map<string, GameMap>, params: MoveParams, s
           continue;
         }
         p.facing = i.dx ? (i.dx > 0 ? "right" : "left") : i.dy > 0 ? "down" : "up";
+        if (p.boating) p.boatFacing = boatFacingOf(i);
         const map = maps.get(p.zone);
         if (!map) continue;
         const sl = slows.get(id);
         if (sl && now >= sl.until) slows.delete(id);
         const slowed = Boolean(sl && now < sl.until);
-        const isSprinting = Boolean(i.sprint && !slowed && sprint?.trySprint(id, dtMs));
+        const isSprinting = Boolean(!p.boating && i.sprint && !slowed && sprint?.trySprint(id, dtMs));
         p.sprinting = isSprinting;
         let mult = slowed && sl ? sl.mult : 1;
         if (isSprinting && sprint) mult *= sprint.mult;
         const pp = mult !== 1 ? { ...params, speedTilesPerSec: params.speedTilesPerSec * mult } : params;
-        const next = step(map, p, i, dtMs, pp);
+        const next = p.boating ? boatStep(map, p, i, dtMs, pp) : step(map, p, i, dtMs, pp);
         p.x = next.x; p.y = next.y; p.level = next.level ?? 0;
+        if (p.boating) {
+          const c = crossEdge(map, p, i, params);
+          if (c) { p.zone = c.map; p.x = c.x; p.y = c.y; p.level = c.level; }
+          continue;
+        }
         const d = doorAt(map, boxOf(p, params), p.level);
         if (d) { enter(p, map, d.targetMap, d.targetSpawn); continue; }
         const c = crossEdge(map, p, i, params); // เดินข้ามไปชิ้นแมปถัดไป

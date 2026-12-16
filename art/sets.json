@@ -707,6 +707,8 @@
           "slug": "rowboat",
           "th": "เรือพาย",
           "cell": "64x128",
+          "directions": ["up", "up-right", "right", "down-right", "down", "down-left", "left", "up-left"],
+          "artIssue": 260,
           "variants": [
             "empty boat with two oars inside",
             "boat with a folded fishing net inside"

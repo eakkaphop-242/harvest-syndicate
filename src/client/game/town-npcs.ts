@@ -18,6 +18,11 @@ export interface TownNpcDef {
   canOpenShop: boolean;
 }
 
+/**
+ * Demo Town NPCs (stand-in appearances only — NOT final art).
+ * Final NPC sprites & 4-emotion portraits are owned by the teammate's NPC art issues (e.g. #139)
+ * and will drop into this data-driven definition once approved.
+ */
 export const TOWN_NPCS: readonly TownNpcDef[] = [
   {
     id: "mint",

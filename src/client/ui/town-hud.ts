@@ -177,12 +177,6 @@ export function TownHud({
         }
         return;
       }
-      if (e.key === "b" || e.key === "B") {
-        setMenuOpen(false);
-        setMapOpen(false);
-        onEconomyAction?.({ kind: shopOpen ? "close-shop" : "open-shop" });
-        return;
-      }
       if (e.key === "i" || e.key === "I") {
         setMenuOpen(false);
         setMapOpen(false);
@@ -293,21 +287,6 @@ export function TownHud({
             h("span", { className: "town-zone-plaque__pin", "aria-hidden": true }),
             h("span", { className: "town-zone-plaque__zone" }, zoneLabel),
             h("span", { className: "town-zone-plaque__key" }, "M"),
-          ),
-          h(
-            "button",
-            {
-              type: "button",
-              className: "wood-plaque town-zone-plaque",
-              onClick: () => {
-                setMenuOpen(false);
-                setMapOpen(false);
-                onEconomyAction?.({ kind: shopOpen ? "close-shop" : "open-shop" });
-              },
-              title: "ร้านเมล็ดพันธุ์ของมิ้นท์และตลาดผลผลิต (B)",
-            },
-            h("span", { className: "town-zone-plaque__zone" }, "ร้านมิ้นท์"),
-            h("span", { className: "town-zone-plaque__key" }, "B"),
           ),
           h(
             "button",
@@ -721,8 +700,7 @@ export function TownHud({
                 h("li", { key: "move" }, "WASD / ลูกศร / คลิกพื้น — เดิน (Shift ค้างเพื่อวิ่งเร็ว)"),
                 h("li", { key: "hotbar" }, "1–9, 0 / ลูกกลิ้งเมาส์ — เลือกช่อง Hotbar"),
                 h("li", { key: "use" }, "Space / คลิกซ้ายใกล้ตัว — ใช้เครื่องมือ / หว่านเมล็ด"),
-                h("li", { key: "interact" }, "คลิกขวา / F — เก็บเกี่ยว / เปิดที่เก็บ / โต้ตอบ"),
-                h("li", { key: "shop" }, "B — เปิดร้านเมล็ดพันธุ์ของมิ้นท์ & ตลาดผลผลิต"),
+                h("li", { key: "interact" }, "คลิกขวา / F — เก็บเกี่ยว / เปิดที่เก็บ / คุย NPC & เข้าร้านค้า"),
                 h("li", { key: "bag" }, "I — เปิดกระเป๋าเต็ม & ทำปุ๋ยหมัก (Compost)"),
                 h("li", { key: "mail" }, "L — เปิดตู้จดหมาย บิล และสรุปตอนไม่อยู่"),
                 h("li", { key: "map" }, "M — เปิดแผนที่หมู่บ้าน"),

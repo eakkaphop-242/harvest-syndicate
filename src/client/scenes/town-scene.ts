@@ -5,6 +5,7 @@ import { STORE_IDS, type StoreId } from "../../shared/inventory.js";
 import type { Season } from "../../shared/items.js";
 import { ServerMessages, type Ack, type CharacterAppearance } from "../../shared/protocol.js";
 import { computeAtmosphere, type AtmosphereState } from "../game/economy-model.js";
+import { TOWN_NPCS, type TownNpcDef, type TownNpcId } from "../game/town-npcs.js";
 import {
   animKey,
   appearanceCacheKey,
@@ -61,6 +62,7 @@ export type TownSceneData = {
   onHotbarWheel?: (delta: -1 | 1) => void;
   onOpenStore?: (target: { storeKind: StoreId; tileX: number; tileY: number }) => void;
   onOpenShop?: () => void;
+  onTalkNpc?: (npcId: TownNpcId) => void;
   onReady?: () => void;
 };
 
@@ -235,6 +237,7 @@ export class TownScene extends Phaser.Scene {
   private onHotbarWheel?: (delta: -1 | 1) => void;
   private onOpenStore?: (target: { storeKind: StoreId; tileX: number; tileY: number }) => void;
   private onOpenShop?: () => void;
+  private onTalkNpc?: (npcId: TownNpcId) => void;
   private onReady?: () => void;
 
   private atmosphere: AtmosphereState = computeAtmosphere("spring", 10, "sunny");
@@ -277,6 +280,23 @@ export class TownScene extends Phaser.Scene {
   private adminDragStart: { x: number; y: number; scrollX: number; scrollY: number } | null = null;
   private groundMarkers = new Map<string, GroundMarker>();
   private boatSprites = new Map<string, Phaser.GameObjects.Image>();
+  private npcActors = new Map<
+    TownNpcId,
+    {
+      def: TownNpcDef;
+      x: number;
+      y: number;
+      facing: FacingDir;
+      wpIndex: number;
+      pauseMs: number;
+      sprite: Phaser.GameObjects.Sprite;
+      shadow: Phaser.GameObjects.Ellipse;
+      label: Phaser.GameObjects.Text;
+      textureKey: string;
+      baking: boolean;
+      lastAnim: string;
+    }
+  >();
   private farmTiles = new Map<string, FarmTileView>();
   private farmVisuals = new Map<string, { soil: Phaser.GameObjects.Image; crop?: Phaser.GameObjects.Image }>();
   private targetCursors: Phaser.GameObjects.Rectangle[] = [];
@@ -317,6 +337,7 @@ export class TownScene extends Phaser.Scene {
     this.onHotbarWheel = data.onHotbarWheel;
     this.onOpenStore = data.onOpenStore;
     this.onOpenShop = data.onOpenShop;
+    this.onTalkNpc = data.onTalkNpc;
     this.onReady = data.onReady;
     this.activeZone = "";
     this.activeMapData = null;
@@ -560,6 +581,12 @@ export class TownScene extends Phaser.Scene {
       b.destroy();
     }
     this.boatSprites.clear();
+    for (const npc of this.npcActors.values()) {
+      npc.sprite.destroy();
+      npc.shadow.destroy();
+      npc.label.destroy();
+    }
+    this.npcActors.clear();
     this.clearFarmVisuals();
     this.clearWeatherParticles();
     this.seasonTintRect?.destroy();
@@ -772,6 +799,20 @@ export class TownScene extends Phaser.Scene {
     if (!me || !this.activeMapData) return false;
 
     const layers = Array.isArray(this.activeMapData.layers) ? (this.activeMapData.layers as TiledLayer[]) : [];
+
+    // 0) Check nearby live town NPCs (Mint / Mochi)
+    for (const npc of this.npcActors.values()) {
+      if (npc.def.zone !== this.activeZone) continue;
+      if (Math.hypot(me.x - npc.x, me.y - npc.y) <= 62) {
+        const dx = me.x - npc.x;
+        const dy = me.y - npc.y;
+        npc.facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up";
+        npc.pauseMs = 3000;
+        this.onTalkNpc?.(npc.def.id);
+        return true;
+      }
+    }
+
     const zonesLayer = layers.find((l) => l.name === "Zones" && l.type === "objectgroup");
     if (!zonesLayer?.objects) return false;
 
@@ -1603,6 +1644,7 @@ export class TownScene extends Phaser.Scene {
     this.updateCanalFlow(delta);
     this.updateFountains(delta);
     this.updateAtmosphereParticles(delta);
+    this.updateTownNpcs(delta);
 
     if (!this.room?.state) return;
 
@@ -1716,6 +1758,104 @@ export class TownScene extends Phaser.Scene {
     // Sync dropped ground items & active rowboats across all mounted zones
     this.syncGroundItems(viewZone);
     this.syncBoats(viewZone);
+  }
+
+  private updateTownNpcs(delta: number) {
+    const dt = delta / 1000;
+    for (const def of TOWN_NPCS) {
+      const visible = this.inOutdoorWorld ? this.mountedChunks.has(def.zone) : this.activeZone === def.zone;
+      let actor = this.npcActors.get(def.id);
+      if (!visible) {
+        if (actor) {
+          actor.sprite.setVisible(false);
+          actor.shadow.setVisible(false);
+          actor.label.setVisible(false);
+        }
+        continue;
+      }
+
+      if (!actor) {
+        const pos = this.toScenePos(def.zone, def.homeX, def.homeY);
+        const shadow = this.add.ellipse(pos.wx, pos.wy - 2, 22, 9, 0x201812, 0.32).setOrigin(0.5);
+        const sprite = this.add.sprite(pos.wx, pos.wy, "tiles-ground", 0).setOrigin(0.5, 0.95).setVisible(false);
+        const label = this.add
+          .text(pos.wx, pos.wy - 48, def.nameTh, {
+            fontFamily: '"Itim", "Noto Sans Thai", system-ui, sans-serif',
+            fontSize: "11px",
+            color: "#fff8c9",
+            stroke: "#2b1b12",
+            strokeThickness: 3,
+            resolution: 2,
+          })
+          .setOrigin(0.5, 1);
+
+        actor = {
+          def,
+          x: def.homeX,
+          y: def.homeY,
+          facing: "down",
+          wpIndex: 0,
+          pauseMs: 1400,
+          sprite,
+          shadow,
+          label,
+          textureKey: "",
+          baking: true,
+          lastAnim: "",
+        };
+        this.npcActors.set(def.id, actor);
+
+        const targetActor = actor;
+        void ensureCharacterTexture(this, def.appearance)
+          .then((texKey) => {
+            if (!this.scene.isActive(TownScene.KEY) || this.npcActors.get(def.id) !== targetActor) return;
+            targetActor.textureKey = texKey;
+            targetActor.baking = false;
+            targetActor.sprite.setTexture(texKey, 0).setVisible(true);
+          })
+          .catch(() => {
+            targetActor.baking = false;
+          });
+      }
+
+      let moving = false;
+      if (def.waypoints.length > 1 && def.walkSpeedPxPerSec > 0) {
+        if (actor.pauseMs > 0) {
+          actor.pauseMs -= delta;
+        } else {
+          const wp = def.waypoints[actor.wpIndex]!;
+          const dx = wp.x - actor.x;
+          const dy = wp.y - actor.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist <= 3) {
+            actor.x = wp.x;
+            actor.y = wp.y;
+            actor.wpIndex = (actor.wpIndex + 1) % def.waypoints.length;
+            actor.pauseMs = 2200;
+            actor.facing = "down";
+          } else {
+            const stepDist = Math.min(dist, def.walkSpeedPxPerSec * dt);
+            actor.x += (dx / dist) * stepDist;
+            actor.y += (dy / dist) * stepDist;
+            actor.facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up";
+            moving = true;
+          }
+        }
+      }
+
+      const pos = this.toScenePos(def.zone, actor.x, actor.y);
+      const depth = worldYDepth(10, pos.wy);
+      actor.shadow.setVisible(true).setPosition(pos.wx, pos.wy - 2).setDepth(depth - 0.1);
+      actor.label.setVisible(true).setPosition(pos.wx, pos.wy - 48).setDepth(depth + 0.25);
+      if (actor.textureKey) {
+        actor.sprite.setVisible(true).setPosition(pos.wx, pos.wy).setDepth(depth);
+        const key = animKey(actor.textureKey, moving, actor.facing);
+        if (actor.lastAnim !== key && this.anims.exists(key)) {
+          actor.sprite.play(key, true);
+          actor.lastAnim = key;
+        }
+      }
+    }
   }
 
   private syncBoats(viewZone: string) {

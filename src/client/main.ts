@@ -10,6 +10,8 @@ import {
   type WorldClockSnapshot,
 } from "./game/game-hud-model.js";
 import type { ShopCatalogSnapshot } from "./game/economy-model.js";
+import { buildNpcDialogue, type NpcDialogueView, type TownNpcId } from "./game/town-npcs.js";
+import type { MarketSummarySnapshot } from "./ui/mailbox-modal.js";
 import type { EconomyAction, TownHudToast } from "./ui/town-hud.js";
 import {
   accountErrorMessage,
@@ -53,6 +55,10 @@ let hudOnboarding: OnboardingState | null = null;
 let hudShopOpen = false;
 let hudShopCatalog: ShopCatalogSnapshot | null = null;
 let hudActiveStore: { storeKind: StoreId; tileX: number; tileY: number } | null = null;
+let hudBackpackOpen = false;
+let hudMailboxOpen = false;
+let hudMarketSummary: MarketSummarySnapshot | null = null;
+let hudNpcDialogue: NpcDialogueView | null = null;
 let hudEconomyBusy = false;
 let hudEconomyFeedback: { tone: "ok" | "err"; text: string } | null = null;
 let economyReqSeq = 900_000;
@@ -78,6 +84,10 @@ function renderConnectedHud(name: string, appearance: CharacterAppearance) {
     shopOpen: hudShopOpen,
     shopCatalog: hudShopCatalog,
     activeStore: hudActiveStore,
+    backpackOpen: hudBackpackOpen,
+    mailboxOpen: hudMailboxOpen,
+    marketSummary: hudMarketSummary,
+    npcDialogue: hudNpcDialogue,
     economyBusy: hudEconomyBusy,
     economyFeedback: hudEconomyFeedback,
     worldReady: hudWorldReady,
@@ -140,6 +150,24 @@ async function fetchShopCatalog(name: string, appearance: CharacterAppearance) {
   }
 }
 
+async function fetchMarketSummary(name: string, appearance: CharacterAppearance) {
+  try {
+    const res = await fetch("/api/market/summary", { credentials: "same-origin" });
+    if (!res.ok) return;
+    const body = (await res.json()) as MarketSummarySnapshot & { ok?: boolean };
+    if (body.ok) {
+      hudMarketSummary = {
+        absence: body.absence,
+        unpaidBills: body.unpaidBills,
+        totalOwed: body.totalOwed,
+      };
+      renderConnectedHud(name, appearance);
+    }
+  } catch {
+    // Non-fatal
+  }
+}
+
 function economyErrorText(code?: string): string {
   switch (code) {
     case "ledger.insufficient_funds": return "เงินไม่พอสำหรับรายการนี้";
@@ -155,10 +183,91 @@ function economyErrorText(code?: string): string {
 async function handleEconomyAction(action: EconomyAction, name: string, appearance: CharacterAppearance) {
   if (action.kind === "open-shop") {
     hudActiveStore = null;
+    hudBackpackOpen = false;
+    hudMailboxOpen = false;
+    hudNpcDialogue = null;
     hudShopOpen = true;
     hudEconomyFeedback = null;
     renderConnectedHud(name, appearance);
     await Promise.all([fetchShopCatalog(name, appearance), refreshHudSnapshots(name, appearance)]);
+    return;
+  }
+  if (action.kind === "open-backpack") {
+    hudShopOpen = false;
+    hudActiveStore = null;
+    hudMailboxOpen = false;
+    hudNpcDialogue = null;
+    hudBackpackOpen = true;
+    hudEconomyFeedback = null;
+    renderConnectedHud(name, appearance);
+    await refreshHudSnapshots(name, appearance);
+    return;
+  }
+  if (action.kind === "close-backpack") {
+    hudBackpackOpen = false;
+    hudEconomyFeedback = null;
+    renderConnectedHud(name, appearance);
+    return;
+  }
+  if (action.kind === "open-mailbox") {
+    hudShopOpen = false;
+    hudActiveStore = null;
+    hudBackpackOpen = false;
+    hudNpcDialogue = null;
+    hudMailboxOpen = true;
+    hudEconomyFeedback = null;
+    renderConnectedHud(name, appearance);
+    await Promise.all([fetchMarketSummary(name, appearance), refreshHudSnapshots(name, appearance)]);
+    return;
+  }
+  if (action.kind === "close-mailbox") {
+    hudMailboxOpen = false;
+    hudEconomyFeedback = null;
+    renderConnectedHud(name, appearance);
+    return;
+  }
+  if (action.kind === "close-npc") {
+    hudNpcDialogue = null;
+    renderConnectedHud(name, appearance);
+    return;
+  }
+  if (action.kind === "make-compost" && activeRoom) {
+    hudEconomyBusy = true;
+    hudEconomyFeedback = null;
+    renderConnectedHud(name, appearance);
+    try {
+      activeRoom.send("inventory.makeCompost", { reqId: ++economyReqSeq, data: { bags: action.bags } });
+    } catch {
+      hudEconomyBusy = false;
+      hudEconomyFeedback = { tone: "err", text: "ส่งคำสั่งทำปุ๋ยหมักไม่สำเร็จ" };
+      renderConnectedHud(name, appearance);
+    }
+    return;
+  }
+  if (action.kind === "pay-bill") {
+    hudEconomyBusy = true;
+    hudEconomyFeedback = null;
+    renderConnectedHud(name, appearance);
+    try {
+      const res = await fetch("/api/market/pay-bill", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ billId: action.billId }),
+      });
+      const body = (await res.json()) as { ok?: boolean; code?: string; paidAmount?: number };
+      if (!res.ok || !body.ok) {
+        hudEconomyFeedback = { tone: "err", text: economyErrorText(body.code) };
+      } else {
+        hudEconomyFeedback = { tone: "ok", text: `ชำระบิลเรียบร้อย (-${body.paidAmount ?? 0} G)` };
+        await Promise.all([fetchMarketSummary(name, appearance), refreshHudSnapshots(name, appearance)]);
+      }
+    } catch {
+      hudEconomyFeedback = { tone: "err", text: "เชื่อมต่อระบบชำระบิลไม่ได้" };
+    } finally {
+      hudEconomyBusy = false;
+      renderConnectedHud(name, appearance);
+    }
     return;
   }
   if (action.kind === "close-shop") {
@@ -579,6 +688,7 @@ async function connectToTown(name: string, appearance: CharacterAppearance) {
       worldReady: false,
     });
     void refreshHudSnapshots(name, appearance);
+    void fetchMarketSummary(name, appearance);
   } catch (error) {
     activeRoom = undefined;
     returnToLoginScene();
@@ -688,6 +798,7 @@ function enterTownScene(
     onStaminaTick: () => {
       if (activeRoom === room && currentState.kind === "connected") {
         void refreshHudSnapshots(name, appearance);
+    void fetchMarketSummary(name, appearance);
       }
     },
     onMinimapUpdate: (snap: MinimapSnapshot) => {
@@ -715,6 +826,7 @@ function enterTownScene(
         hudEconomyFeedback = null;
         renderConnectedHud(name, appearance);
         void refreshHudSnapshots(name, appearance);
+    void fetchMarketSummary(name, appearance);
       }
     },
     onOpenShop: () => {
@@ -722,12 +834,35 @@ function enterTownScene(
         void handleEconomyAction({ kind: "open-shop" }, name, appearance);
       }
     },
+    onTalkNpc: (npcId: TownNpcId) => {
+      if (activeRoom === room && currentState.kind === "connected") {
+        const season = (hudWorld?.season === "summer" || hudWorld?.season === "autumn" || hudWorld?.season === "winter"
+          ? hudWorld.season
+          : "spring") as Season;
+        const todayWeather = hudWorld?.weather?.[0]?.weather ?? "sunny";
+        const tomorrowWeather = hudWorld?.weather?.[1]?.weather;
+        hudShopOpen = false;
+        hudActiveStore = null;
+        hudBackpackOpen = false;
+        hudMailboxOpen = false;
+        hudNpcDialogue = buildNpcDialogue(npcId, { playerName: name, season, todayWeather, tomorrowWeather });
+        renderConnectedHud(name, appearance);
+      }
+    },
     onAck: (ack: Ack) => {
       if (activeRoom !== room || currentState.kind !== "connected") return;
-      if (ack.name === "inventory.deposit" || ack.name === "inventory.withdraw") {
+      if (ack.name === "inventory.deposit" || ack.name === "inventory.withdraw" || ack.name === "inventory.makeCompost") {
         hudEconomyBusy = false;
         hudEconomyFeedback = ack.ok
-          ? { tone: "ok", text: ack.name === "inventory.deposit" ? "ฝากของเรียบร้อยแล้ว" : "ถอนของกลับกระเป๋าแล้ว" }
+          ? {
+              tone: "ok",
+              text:
+                ack.name === "inventory.makeCompost"
+                  ? "ทำปุ๋ยหมักเรียบร้อยแล้ว!"
+                  : ack.name === "inventory.deposit"
+                    ? "ฝากของเรียบร้อยแล้ว"
+                    : "ถอนของกลับกระเป๋าแล้ว",
+            }
           : { tone: "err", text: economyErrorText(ack.code) };
         renderConnectedHud(name, appearance);
       }
@@ -743,6 +878,7 @@ function enterTownScene(
       if (toast) showHudToast(toast, name, appearance);
       if (ack.ok && ack.name !== "movement.move") {
         void refreshHudSnapshots(name, appearance);
+    void fetchMarketSummary(name, appearance);
       }
     },
   });

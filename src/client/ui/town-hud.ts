@@ -6,9 +6,11 @@ import { formatZoneLabel, type AdminInspectorState } from "../scenes/town-scene.
 import type { MinimapSnapshot } from "../game/minimap-builder.js";
 import type { OnboardingState } from "../game/onboarding-model.js";
 import { computeAtmosphere, type ShopCatalogSnapshot } from "../game/economy-model.js";
+import { buildCropInspector, type RaidAlertState, type TheftCastState } from "../game/crime-farm-model.js";
 import type { NpcDialogueView } from "../game/town-npcs.js";
 import { MintIntroOverlay, StarterChecklistWidget } from "./onboarding-overlay.js";
 import { BackpackModal } from "./backpack-modal.js";
+import { CropInspectorPill, RaidAlertBanner, TheftCastBar } from "./crime-farm-overlays.js";
 import { MailboxModal, type MarketSummarySnapshot } from "./mailbox-modal.js";
 import { NpcDialogueModal } from "./npc-dialogue-modal.js";
 import { ShopModal } from "./shop-modal.js";
@@ -16,6 +18,7 @@ import { StorageModal } from "./storage-modal.js";
 import {
   describeItem,
   type CharacterHudSnapshot,
+  type FarmTileView,
   type WorldClockSnapshot,
 } from "../game/game-hud-model.js";
 import "./town-hud.css";
@@ -42,7 +45,9 @@ export type EconomyAction =
   | { kind: "open-mailbox" }
   | { kind: "close-mailbox" }
   | { kind: "pay-bill"; billId: number }
-  | { kind: "close-npc" };
+  | { kind: "close-npc" }
+  | { kind: "cancel-theft" }
+  | { kind: "dismiss-raid" };
 
 export type AdminAction =
   | { kind: "zone"; zone: string }
@@ -70,6 +75,9 @@ type TownHudProps = {
   mailboxOpen?: boolean;
   marketSummary?: MarketSummarySnapshot | null;
   npcDialogue?: NpcDialogueView | null;
+  frontFarmTile?: FarmTileView | null;
+  theftCast?: TheftCastState | null;
+  raidAlert?: RaidAlertState | null;
   economyBusy?: boolean;
   economyFeedback?: { tone: "ok" | "err"; text: string } | null;
   onEconomyAction?: (action: EconomyAction) => void;
@@ -132,6 +140,9 @@ export function TownHud({
   mailboxOpen = false,
   marketSummary = null,
   npcDialogue = null,
+  frontFarmTile = null,
+  theftCast = null,
+  raidAlert = null,
   economyBusy = false,
   economyFeedback = null,
   onEconomyAction,
@@ -701,6 +712,7 @@ export function TownHud({
                 h("li", { key: "hotbar" }, "1–9, 0 / ลูกกลิ้งเมาส์ — เลือกช่อง Hotbar"),
                 h("li", { key: "use" }, "Space / คลิกซ้ายใกล้ตัว — ใช้เครื่องมือ / หว่านเมล็ด"),
                 h("li", { key: "interact" }, "คลิกขวา / F — เก็บเกี่ยว / เปิดที่เก็บ / คุย NPC & เข้าร้านค้า"),
+                h("li", { key: "crime" }, "R — แอบขโมยผัก/Bin (20–45 วิ) · G — หวดไล่ผู้บุกรุก"),
                 h("li", { key: "bag" }, "I — เปิดกระเป๋าเต็ม & ทำปุ๋ยหมัก (Compost)"),
                 h("li", { key: "mail" }, "L — เปิดตู้จดหมาย บิล และสรุปตอนไม่อยู่"),
                 h("li", { key: "map" }, "M — เปิดแผนที่หมู่บ้าน"),
@@ -880,6 +892,30 @@ export function TownHud({
           onOpenShop: () => onEconomyAction?.({ kind: "open-shop" }),
           onClose: () => onEconomyAction?.({ kind: "close-npc" }),
         })
+      : null,
+
+    // Raid Alert Banner (D1/D3)
+    raidAlert
+      ? h(RaidAlertBanner, {
+          alert: raidAlert,
+          onDismiss: () => onEconomyAction?.({ kind: "dismiss-raid" }),
+        })
+      : null,
+
+    // Active Theft Channeling Bar (R)
+    theftCast
+      ? h(TheftCastBar, {
+          cast: theftCast,
+          onCancel: () => onEconomyAction?.({ kind: "cancel-theft" }),
+        })
+      : null,
+
+    // Crop Inspector Pill (when facing a tilled/planted farm tile)
+    !theftCast && !shopOpen && !activeStore && !backpackOpen && !mailboxOpen && !npcDialogue && frontFarmTile
+      ? (() => {
+          const info = buildCropInspector(frontFarmTile);
+          return info ? h(CropInspectorPill, { info }) : null;
+        })()
       : null,
   );
 }

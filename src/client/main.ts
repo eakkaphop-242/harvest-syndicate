@@ -7,8 +7,15 @@ import { AccountCode, type Ack, type CharacterAppearance, type CharacterCreateIn
 import {
   formatAckToast,
   type CharacterHudSnapshot,
+  type FarmTileView,
   type WorldClockSnapshot,
 } from "./game/game-hud-model.js";
+import {
+  formatTheftEndedMessage,
+  theftDurationMs,
+  type RaidAlertState,
+  type TheftCastState,
+} from "./game/crime-farm-model.js";
 import type { ShopCatalogSnapshot } from "./game/economy-model.js";
 import { buildNpcDialogue, type NpcDialogueView, type TownNpcId } from "./game/town-npcs.js";
 import type { MarketSummarySnapshot } from "./ui/mailbox-modal.js";
@@ -24,7 +31,7 @@ import {
   type RoomRecovery,
 } from "./account.js";
 import { LoginScene } from "./scenes/login-scene.js";
-import { TownScene, type AdminInspectorState } from "./scenes/town-scene.js";
+import { TownScene, type AdminInspectorState, type CrimeSceneEvent } from "./scenes/town-scene.js";
 import type { MinimapSnapshot } from "./game/minimap-builder.js";
 import {
   applyOnboardingAck,
@@ -59,6 +66,10 @@ let hudBackpackOpen = false;
 let hudMailboxOpen = false;
 let hudMarketSummary: MarketSummarySnapshot | null = null;
 let hudNpcDialogue: NpcDialogueView | null = null;
+let hudFrontFarmTile: FarmTileView | null = null;
+let hudTheftCast: TheftCastState | null = null;
+let pendingStealRequest: { targetKind: "crop" | "shippingBin"; tileX: number; tileY: number } | null = null;
+let hudRaidAlert: RaidAlertState | null = null;
 let hudEconomyBusy = false;
 let hudEconomyFeedback: { tone: "ok" | "err"; text: string } | null = null;
 let economyReqSeq = 900_000;
@@ -88,6 +99,9 @@ function renderConnectedHud(name: string, appearance: CharacterAppearance) {
     mailboxOpen: hudMailboxOpen,
     marketSummary: hudMarketSummary,
     npcDialogue: hudNpcDialogue,
+    frontFarmTile: hudFrontFarmTile,
+    theftCast: hudTheftCast,
+    raidAlert: hudRaidAlert,
     economyBusy: hudEconomyBusy,
     economyFeedback: hudEconomyFeedback,
     worldReady: hudWorldReady,
@@ -229,6 +243,22 @@ async function handleEconomyAction(action: EconomyAction, name: string, appearan
   if (action.kind === "close-npc") {
     hudNpcDialogue = null;
     renderConnectedHud(name, appearance);
+    return;
+  }
+  if (action.kind === "dismiss-raid") {
+    hudRaidAlert = null;
+    renderConnectedHud(name, appearance);
+    return;
+  }
+  if (action.kind === "cancel-theft" && activeRoom) {
+    hudTheftCast = null;
+    pendingStealRequest = null;
+    renderConnectedHud(name, appearance);
+    try {
+      activeRoom.send("crime.stealCancel", { reqId: ++economyReqSeq, data: {} });
+    } catch {
+      // Ignore if socket closed
+    }
     return;
   }
   if (action.kind === "make-compost" && activeRoom) {
@@ -849,8 +879,55 @@ function enterTownScene(
         renderConnectedHud(name, appearance);
       }
     },
+    onFrontTileChange: (tile: FarmTileView | null) => {
+      if (activeRoom === room && currentState.kind === "connected") {
+        hudFrontFarmTile = tile;
+        renderConnectedHud(name, appearance);
+      }
+    },
+    onCrimeEvent: (ev: CrimeSceneEvent) => {
+      if (activeRoom !== room || currentState.kind !== "connected") return;
+      if (ev.kind === "steal-requested") {
+        pendingStealRequest = { targetKind: ev.targetKind, tileX: ev.tileX, tileY: ev.tileY };
+      } else if (ev.kind === "raid-alert") {
+        hudRaidAlert = { zone: ev.zone, plot: ev.plot, target: ev.target, startedAtMs: Date.now() };
+        renderConnectedHud(name, appearance);
+      } else if (ev.kind === "raid-ended") {
+        if (hudRaidAlert && hudRaidAlert.zone === ev.zone && hudRaidAlert.plot === ev.plot) {
+          hudRaidAlert = null;
+          renderConnectedHud(name, appearance);
+        }
+      } else if (ev.kind === "cast-ended") {
+        hudTheftCast = null;
+        pendingStealRequest = null;
+        const msg = formatTheftEndedMessage(ev.reason);
+        showHudToast(msg, name, appearance);
+        void refreshHudSnapshots(name, appearance);
+      } else if (ev.kind === "swatted") {
+        hudTheftCast = null;
+        pendingStealRequest = null;
+        showHudToast({ text: "โดนหวดไล่! เคลื่อนไหวช้าลงชั่วคราว", isError: true }, name, appearance);
+      }
+    },
     onAck: (ack: Ack) => {
       if (activeRoom !== room || currentState.kind !== "connected") return;
+      if (ack.name === "crime.steal") {
+        if (ack.ok && pendingStealRequest) {
+          hudTheftCast = {
+            ...pendingStealRequest,
+            startedAtMs: Date.now(),
+            durationMs: theftDurationMs(pendingStealRequest.targetKind),
+          };
+          pendingStealRequest = null;
+          renderConnectedHud(name, appearance);
+        } else {
+          pendingStealRequest = null;
+          hudTheftCast = null;
+        }
+      }
+      if (ack.name === "crime.swat" && ack.ok) {
+        showHudToast({ text: "หวดไล่ผู้บุกรุกสำเร็จ!", isError: false }, name, appearance);
+      }
       if (ack.name === "inventory.deposit" || ack.name === "inventory.withdraw" || ack.name === "inventory.makeCompost") {
         hudEconomyBusy = false;
         hudEconomyFeedback = ack.ok

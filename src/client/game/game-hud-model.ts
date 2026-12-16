@@ -40,6 +40,7 @@ export type FarmTileView = {
   progress: number;
   ready: boolean;
   withered: boolean;
+  fertilizer?: string | null;
 };
 
 export type ItemDisplay = {
@@ -209,7 +210,7 @@ export function resolvePrimaryAction(
   if (hasGroundItem) {
     return { type: "inventory.pickup", payload: target };
   }
-  if (tile?.ready && !tile.withered) {
+  if (tile?.ready || tile?.withered) {
     return { type: "farm.harvest", payload: target };
   }
   if (!selectedItemId) return null;

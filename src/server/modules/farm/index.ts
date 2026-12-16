@@ -59,7 +59,16 @@ export const farmModule: GameModule = {
         const watered = wet.some((w) => w.fromMs <= now && now < w.toMs);
         const parsed = row.cropId ? parseCropItem(row.cropId) : null;
         if (!parsed || !row.plantedAt) {
-          return { tx: row.tx, ty: row.ty, cropId: null, watered, progress: 0, ready: false, withered: false };
+          return {
+            tx: row.tx,
+            ty: row.ty,
+            cropId: null,
+            watered,
+            progress: 0,
+            ready: false,
+            withered: false,
+            fertilizer: row.fertilizer ?? null,
+          };
         }
         const st = plotState(
           {
@@ -79,6 +88,7 @@ export const farmModule: GameModule = {
           progress: st.progress,
           ready: st.ready,
           withered: st.withered,
+          fertilizer: row.fertilizer ?? null,
         };
       });
       res.json({ ok: true, zone, tiles });

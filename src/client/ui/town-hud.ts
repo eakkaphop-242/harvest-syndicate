@@ -2,6 +2,8 @@ import { h } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { formatZoneLabel, type AdminInspectorState } from "../scenes/town-scene.js";
 import type { MinimapSnapshot } from "../game/minimap-builder.js";
+import type { OnboardingState } from "../game/onboarding-model.js";
+import { MintIntroOverlay, StarterChecklistWidget } from "./onboarding-overlay.js";
 import {
   describeItem,
   type CharacterHudSnapshot,
@@ -10,6 +12,12 @@ import {
 import "./town-hud.css";
 
 export type TownHudToast = { text: string; isError: boolean };
+
+export type OnboardingAction =
+  | { kind: "complete-intro" }
+  | { kind: "toggle-collapse" }
+  | { kind: "dismiss-checklist" }
+  | { kind: "replay-intro" };
 
 type TownHudProps = {
   name: string;
@@ -20,6 +28,8 @@ type TownHudProps = {
   toast: TownHudToast | null;
   minimap?: MinimapSnapshot | null;
   adminState?: AdminInspectorState | null;
+  onboarding?: OnboardingState | null;
+  onOnboardingAction?: (action: OnboardingAction) => void;
   onAdminAction?: (action: { kind: "zone"; zone: string } | { kind: "zoom"; zoom: number } | { kind: "overlay"; show: boolean } | { kind: "exit" }) => void;
   worldReady?: boolean;
   onSelectSlot: (slot: number) => void;
@@ -70,6 +80,8 @@ export function TownHud({
   toast,
   minimap = null,
   adminState = null,
+  onboarding = null,
+  onOnboardingAction,
   onAdminAction,
   worldReady = true,
   onSelectSlot,
@@ -446,6 +458,21 @@ export function TownHud({
       h("span", { className: "town-stamina-widget__value" }, `${staminaCur}/${staminaMax}`),
     ),
 
+    // Mint Mini Intro (first-time players, skippable) & Non-blocking 4-step Starter Checklist
+    worldReady && onboarding && !onboarding.introDone
+      ? h(MintIntroOverlay, {
+          playerName: name,
+          onComplete: () => onOnboardingAction?.({ kind: "complete-intro" }),
+        })
+      : null,
+    worldReady && onboarding && onboarding.introDone && !adminState?.active
+      ? h(StarterChecklistWidget, {
+          state: onboarding,
+          onToggleCollapse: () => onOnboardingAction?.({ kind: "toggle-collapse" }),
+          onDismiss: () => onOnboardingAction?.({ kind: "dismiss-checklist" }),
+        })
+      : null,
+
     // Hamburger Game Menu Modal (Settings + Controls + Logout)
     menuOpen
       ? h(
@@ -510,6 +537,18 @@ export function TownHud({
                   onClick: () => setMenuOpen(false),
                 },
                 "กลับเข้าเกม",
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  className: "login-button login-button--quiet",
+                  onClick: () => {
+                    setMenuOpen(false);
+                    onOnboardingAction?.({ kind: "replay-intro" });
+                  },
+                },
+                "ดูคำแนะนำเริ่มต้นอีกครั้ง",
               ),
               h(
                 "button",

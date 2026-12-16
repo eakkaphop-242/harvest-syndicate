@@ -2,9 +2,10 @@ import { h, type ComponentChildren } from "preact";
 import type { CharacterAppearance, CharacterCreateInput } from "../../shared/protocol.js";
 import { CharacterCreator } from "./character-creator.js";
 import { CharacterBaseWipPreview } from "./character-base-wip-preview.js";
-import { TownHud, type TownHudToast } from "./town-hud.js";
+import { TownHud, type OnboardingAction, type TownHudToast } from "./town-hud.js";
 import type { CharacterHudSnapshot, WorldClockSnapshot } from "../game/game-hud-model.js";
 import type { MinimapSnapshot } from "../game/minimap-builder.js";
+import type { OnboardingState } from "../game/onboarding-model.js";
 import type { AdminInspectorState } from "../scenes/town-scene.js";
 import "./login-screen.css";
 
@@ -25,6 +26,7 @@ export type LoginState =
       toast?: TownHudToast | null;
       minimap?: MinimapSnapshot | null;
       adminState?: AdminInspectorState | null;
+      onboarding?: OnboardingState | null;
       worldReady?: boolean;
     }
   | {
@@ -46,6 +48,7 @@ type LoginScreenProps = {
   onRetryConnection: (name: string, appearance: CharacterAppearance) => void;
   onSelectHotbarSlot?: (slot: number) => void;
   onAdminAction?: (action: { kind: "zone"; zone: string } | { kind: "zoom"; zoom: number } | { kind: "overlay"; show: boolean } | { kind: "exit" }) => void;
+  onOnboardingAction?: (action: OnboardingAction) => void;
   onLogout: () => void;
 };
 
@@ -74,6 +77,7 @@ export function LoginScreen({
   onRetryConnection,
   onSelectHotbarSlot,
   onAdminAction,
+  onOnboardingAction,
   onLogout,
 }: LoginScreenProps) {
   const error = "error" in state ? state.error : undefined;
@@ -171,6 +175,8 @@ export function LoginScreen({
       toast: state.toast ?? null,
       minimap: state.minimap ?? null,
       adminState: state.adminState ?? null,
+      onboarding: state.onboarding ?? null,
+      onOnboardingAction,
       onAdminAction,
       worldReady: state.worldReady ?? true,
       onSelectSlot: (slot) => onSelectHotbarSlot?.(slot),

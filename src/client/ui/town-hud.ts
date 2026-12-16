@@ -138,20 +138,23 @@ const WEATHER_META: Record<string, { label: string; col: number }> = {
 
 type MapZoneNode = {
   id: string;
+  aliases?: readonly string[];
   label: string;
   sub: string;
-  col: number;
-  row: number;
+  pinX: number; // % on world-map-art.webp
+  pinY: number;
+  markerX: number; // % where chibi head + "คุณอยู่ที่นี่" lands
+  markerY: number;
 };
 
-// Matches public/game/maps/town.world spatial topology
+// Matches illustrated pixel-art regional map & public/game/maps/town.world topology
 const WORLD_MAP_NODES: MapZoneNode[] = [
-  { id: "mountain", label: "ภูเขา", sub: "เหมือง · บ่อน้ำพุร้อน", col: 2, row: 1 },
-  { id: "town-civic", label: "ย่านศาลากลาง", sub: "ศาลากลาง · สถานีตำรวจ", col: 2, row: 2 },
-  { id: "town-plaza", label: "จัตุรัสกลางเมือง", sub: "ร้านเมล็ด · ช่างไม้ · ร้านค้า", col: 2, row: 3 },
-  { id: "farm-lane-1", label: "ซอยฟาร์ม 1", sub: "บ้านและแปลงผักของคุณ", col: 3, row: 3 },
-  { id: "beach", label: "ชายหาด", sub: "ตกปลา · เก็บเปลือกหอย", col: 1, row: 4 },
-  { id: "town-docks", label: "ท่าเรือ", sub: "เรือพาย · ส่งสินค้า", col: 2, row: 4 },
+  { id: "mountain", aliases: ["town-mountain"], label: "ภูเขา", sub: "เหมือง · บ่อน้ำพุร้อน", pinX: 18, pinY: 16, markerX: 15, markerY: 31 },
+  { id: "town-civic", label: "ย่านศาลากลาง", sub: "ศาลากลาง · สถานีตำรวจ", pinX: 46, pinY: 20, markerX: 40, markerY: 31 },
+  { id: "town-plaza", label: "จัตุรัสกลางเมือง", sub: "ร้านเมล็ด · ช่างไม้ · ร้านค้า", pinX: 39, pinY: 60, markerX: 40, markerY: 50 },
+  { id: "farm-lane-1", label: "ซอยฟาร์ม 1", sub: "บ้านและแปลงผักของคุณ", pinX: 85, pinY: 52, markerX: 74, markerY: 44 },
+  { id: "beach", aliases: ["town-beach"], label: "ชายหาด", sub: "ตกปลา · เก็บเปลือกหอย", pinX: 15, pinY: 71, markerX: 16, markerY: 81 },
+  { id: "town-docks", aliases: ["town-harbor"], label: "ท่าเรือ", sub: "เรือพาย · ส่งสินค้า", pinX: 44, pinY: 89, markerX: 45, markerY: 79 },
 ];
 
 export function TownHud({
@@ -937,54 +940,78 @@ export function TownHud({
         )
       : null,
 
-    // World Map Modal (M)
+    // World Map Modal (M) — Illustrated Pixel-Art Regional Map
     mapOpen
-      ? h(
-          "div",
-          {
-            className: "town-modal-backdrop",
-            onClick: (e: MouseEvent) => {
-              if (e.target === e.currentTarget) setMapOpen(false);
+      ? (() => {
+          const currentNode =
+            WORLD_MAP_NODES.find((n) => n.id === zone || n.aliases?.includes(zone)) ?? WORLD_MAP_NODES[2]!;
+          return h(
+            "div",
+            {
+              className: "town-modal-backdrop",
+              onClick: (e: MouseEvent) => {
+                if (e.target === e.currentTarget) setMapOpen(false);
+              },
             },
-          },
-          h(
-            "section",
-            { className: "town-modal town-modal--map", role: "dialog", "aria-modal": true, "aria-label": "แผนที่หมู่บ้าน" },
-            h("span", { className: "wood-plaque town-modal__plaque" }, "แผนที่หมู่บ้าน"),
-            h("p", { className: "town-map__current" }, `ตำแหน่งปัจจุบัน: ${zoneLabel}`),
             h(
-              "div",
-              { className: "town-map__grid" },
-              WORLD_MAP_NODES.map((node) => {
-                const isHere = zone === node.id;
-                return h(
+              "section",
+              { className: "town-modal town-modal--map", role: "dialog", "aria-modal": true, "aria-label": "แผนที่หมู่บ้าน" },
+              h("span", { className: "wood-plaque town-modal__plaque town-map-modal__title" }, "แผนที่หมู่บ้าน"),
+              h("button", {
+                type: "button",
+                className: "town-map-modal__close",
+                onClick: () => setMapOpen(false),
+                title: "ปิดแผนที่ (Esc / M)",
+                "aria-label": "ปิดแผนที่",
+              }),
+              h(
+                "div",
+                { className: "town-map-canvas" },
+                h("img", {
+                  src: "/game/sprites/ui/hud/world-map-art.webp",
+                  alt: "แผนที่ภาพวาดหมู่บ้าน Harvest Syndicate ทั้ง 6 โซน",
+                  className: "town-map-canvas__img",
+                }),
+                WORLD_MAP_NODES.map((node) => {
+                  const isHere = node.id === currentNode.id;
+                  return h(
+                    "div",
+                    {
+                      key: node.id,
+                      className: `town-map-pin${isHere ? " is-here" : ""}${adminState?.active ? " is-clickable" : ""}`,
+                      style: { left: `${node.pinX}%`, top: `${node.pinY}%` },
+                      onClick: adminState?.active
+                        ? () => {
+                            onAdminAction?.({ kind: "teleport", zone: node.id });
+                            setMapOpen(false);
+                          }
+                        : undefined,
+                      title: adminState?.active ? `คลิกเพื่อวาร์ปไป ${node.label}` : `${node.label} — ${node.sub}`,
+                    },
+                    h("strong", { className: "town-map-pin__title" }, node.label),
+                    h("span", { className: "town-map-pin__sub" }, node.sub),
+                  );
+                }),
+                h(
                   "div",
                   {
-                    key: node.id,
-                    className: `town-map__node${isHere ? " is-here" : ""}`,
-                    style: { gridColumn: String(node.col), gridRow: String(node.row) },
+                    className: "town-map-player-marker",
+                    style: { left: `${currentNode.markerX}%`, top: `${currentNode.markerY}%` },
+                    "aria-label": `ตำแหน่งปัจจุบันของคุณ: ${currentNode.label}`,
                   },
-                  isHere ? h("span", { className: "town-map__badge" }, "คุณอยู่ที่นี่") : null,
-                  h("strong", { className: "town-map__title" }, node.label),
-                  h("span", { className: "town-map__sub" }, node.sub),
-                );
-              }),
-            ),
-            h(
-              "div",
-              { className: "town-modal__actions" },
-              h(
-                "button",
-                {
-                  type: "button",
-                  className: "login-button",
-                  onClick: () => setMapOpen(false),
-                },
-                "ปิดแผนที่",
+                  h("img", {
+                    src: "/game/sprites/ui/hud/player-pin-head.png",
+                    alt: "",
+                    className: "town-map-player-marker__head",
+                    width: 30,
+                    height: 30,
+                  }),
+                  h("span", { className: "town-map-player-marker__badge" }, "คุณอยู่ที่นี่"),
+                ),
               ),
             ),
-          ),
-        )
+          );
+        })()
       : null,
 
     // Mint Seed Shop & Market Modal (B or F at Mint's shop)

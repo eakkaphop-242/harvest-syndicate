@@ -11,6 +11,7 @@ export const cropItemId = (season: Season, slot: CropSlot) => `crop.${season}.${
 export const seedItemId = (season: Season, slot: CropSlot) => `seed.${season}.${slot}`;
 
 const SEASONS: readonly string[] = ["spring", "summer", "autumn", "winter"];
+const FISH_BASE_SELL_PRICES: Readonly<Record<string, number>> = BALANCE.fish.baseSellPrice;
 export function parseCropItem(itemId: string): { kind: "crop" | "seed"; season: Season; slot: CropSlot } | null {
   const [kind, season, slot] = itemId.split(".");
   if ((kind !== "crop" && kind !== "seed") || !SEASONS.includes(season!) || !(slot! in BALANCE.crops.slots)) return null;
@@ -21,8 +22,7 @@ export function parseCropItem(itemId: string): { kind: "crop" | "seed"; season: 
 export function baseSellPrice(itemId: string): number | null {
   const c = parseCropItem(itemId);
   if (c?.kind === "crop") return BALANCE.crops.slots[c.slot].sellPrice;
-  // I1 (#212): ฐานราคาปลายังไม่ล็อก จึงยังไม่เปิดขาย C1
-  if (parseFishItem(itemId)) return null;
+  if (parseFishItem(itemId)) return FISH_BASE_SELL_PRICES[itemId] ?? null;
   return null;
 }
 
@@ -37,7 +37,7 @@ export function parseFertilizerItem(itemId: string): FertilizerKind | null {
   return kind === "fertilizer" && (f === "compost" || f === "manure" || f === "fishEmulsion") && itemId.split(".").length === 2 ? f : null;
 }
 
-/** I1 ปลา: server เพิ่มกองเข้ากระเป๋าตาม item ID · ราคาฐาน/ตลาด C1 จะต่อภายหลัง ไม่ตั้งราคาในส่วนนี้ */
+/** I1 ปลา: server เพิ่มกองเข้ากระเป๋าตาม item ID */
 export function parseFishItem(itemId: string): boolean {
   return itemId.startsWith("fish.") && itemId.split(".").length === 2;
 }

@@ -7,6 +7,7 @@ import { getFarm } from "../farm/index.js";
 import { getMovement } from "../movement/index.js";
 import { getGround } from "../inventory/index.js";
 import { addSkillXp } from "../quests/skills.js";
+import { activeEmployersForGuard } from "../contracts/service.js";
 import { createTheft, type CrimeWorld, type Theft, type TheftNotifier } from "./service.js";
 
 /** ห้องเกมลงทะเบียนช่องทางส่งข้อความถึงผู้เล่น + ตัวละครในโลกไว้ที่นี่ (ยังไม่มีห้อง = ไม่ส่ง/หวดไม่ได้) */
@@ -35,6 +36,7 @@ export function getTheft(): Theft {
     ground: getGround(),
     staminaUsedLast24h: productiveStaminaLast24h,
     binEpoch: runtime().world.epoch,
+    guardEmployersOf: activeEmployersForGuard,
   }));
 }
 

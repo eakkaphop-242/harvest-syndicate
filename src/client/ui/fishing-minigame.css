@@ -89,96 +89,138 @@
   text-shadow: 0 2px 4px rgb(0 0 0 / 40%);
 }
 
-.fish-reel-wrap {
-  display: flex;
-  align-items: stretch;
-  gap: 14px;
-  padding: 8px 4px;
+.fish-fight {
+  display: grid;
+  gap: 10px;
 }
 
-.fish-reel-track {
+.fish-track-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: #4a2a10;
+}
+
+.fish-track-status {
+  font-size: 12px;
+  color: #9e4b16;
+}
+
+.fish-track-status.is-hit {
+  color: #2b7a24;
+}
+
+.fish-track {
   position: relative;
-  width: 52px;
-  height: 220px;
+  height: 36px;
   border-radius: 10px;
   background: linear-gradient(180deg, #2d7fa0 0%, #1c4e6b 100%);
   border: 3px solid #5c3a1e;
   overflow: hidden;
-  flex-shrink: 0;
 }
 
-.fish-reel-bar {
+.fish-track__zone {
   position: absolute;
-  left: 3px;
-  right: 3px;
+  top: 2px;
+  bottom: 2px;
   border-radius: 6px;
-  background: rgb(119 216 95 / 72%);
+  background: rgb(119 216 95 / 45%);
   border: 2px solid #2b7a24;
-  transition: background 90ms ease;
 }
 
-.fish-reel-bar.is-hit {
-  background: rgb(148 242 106 / 90%);
-  box-shadow: 0 0 10px rgb(163 255 120 / 70%);
+.fish-track__zone.is-hit {
+  background: rgb(148 242 106 / 70%);
+  box-shadow: 0 0 8px rgb(163 255 120 / 60%);
 }
 
-.fish-reel-target {
+.fish-track__player {
   position: absolute;
-  left: 0;
-  right: 0;
-  height: 22px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: #fff5c0;
+  transform: translateX(-50%);
+}
+
+.fish-track__fish {
+  position: absolute;
+  top: 50%;
   font-size: 20px;
+  transform: translate(-50%, -50%);
   pointer-events: none;
   filter: drop-shadow(0 1px 2px rgb(0 0 0 / 50%));
 }
 
-.fish-progress-col {
+.fish-meters {
+  display: grid;
+  gap: 7px;
+}
+
+.fish-meter {
+  display: grid;
+  gap: 3px;
+}
+
+.fish-meter__head {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-}
-
-.fish-progress-track {
-  position: relative;
-  width: 18px;
-  height: 200px;
-  border-radius: 9px;
-  background: #d8be96;
-  border: 2px solid #6e4522;
-  overflow: hidden;
-}
-
-.fish-progress-fill {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: linear-gradient(180deg, #6bd44f 0%, #2f9937 100%);
-}
-
-.fish-progress-pct {
+  justify-content: space-between;
   font-size: 12px;
   font-weight: 700;
   color: #4a2a10;
 }
 
-.fish-reel-hint {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 8px;
-  font-size: 14px;
+.fish-meter__track {
+  position: relative;
+  height: 12px;
+  border-radius: 6px;
+  background: #d8be96;
+  border: 2px solid #6e4522;
+  overflow: hidden;
 }
 
-.fish-reel-hint p {
+.fish-meter__safe {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgb(111 201 91 / 35%);
+  border-left: 1px dashed #2b7a24;
+  border-right: 1px dashed #2b7a24;
+}
+
+.fish-meter__fill {
+  position: relative;
+  height: 100%;
+  transition: width 90ms linear;
+}
+
+.fish-meter__fill.is-tension {
+  background: linear-gradient(90deg, #5ec454 0%, #d4ae4f 100%);
+}
+
+.fish-meter__fill.is-tension.is-warn {
+  background: linear-gradient(90deg, #e07b39 0%, #c93b2b 100%);
+}
+
+.fish-meter__fill.is-strength {
+  background: linear-gradient(90deg, #4b9cd3 0%, #2a6ea6 100%);
+}
+
+.fish-meter__fill.is-progress {
+  background: linear-gradient(90deg, #6bd44f 0%, #2f9937 100%);
+}
+
+.fish-controls {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr 1fr;
+  gap: 8px;
+}
+
+.fish-fight__hint {
   margin: 0;
-  font-size: 13px;
+  font-size: 12px;
+  text-align: center;
   color: #6b4726;
 }
 

@@ -73,6 +73,10 @@ export const AckCode = z.enum([
   "fishing.boat_required", // offshore/reef ต้องอยู่บนเรือ
   "fishing.no_pool", // ฤดูนี้โซนนี้ไม่มีปลาที่รอจับ
   "fishing.cooldown", // กดตกบ่อยเกินคูลดาวน์
+  "fishing.active", // มีรอบตกปลาที่ยังไม่จบ
+  "fishing.not_active", // ไม่มีรอบตกปลาที่กำลังเล่น
+  "fishing.not_biting", // ยังไม่มีสัญญาณให้เกี่ยวเบ็ด
+  "fishing.not_fighting", // คำสั่งคุมใช้ได้เฉพาะช่วงสู้กับปลา
   // --- เรือพาย (#212) ---
   "boat.not_at_dock", // ไม่อยู่จุดขึ้นเรือ
   "boat.not_in_boat", // ไม่ได้กำลังบังคับเรือ
@@ -80,6 +84,11 @@ export const AckCode = z.enum([
   // --- เคลียร์พื้นที่/ของป่า ---
   "foraging.no_node", // ไม่มีตอไม้/หิน/หญ้าตรงช่องนี้ (หรือเพิ่งถูกเก็บไป)
   "foraging.wrong_tool", // ต้องใช้เครื่องมือให้ตรงชนิด (ขวาน/อีเต้อ/เคียว)
+  // --- สัญญาจ้างบอดี้การ์ด (F1 / #133) ---
+  "contracts.self_hire", // จ้างตัวเองไม่ได้
+  "contracts.not_found", // ไม่พบสัญญาจ้าง
+  "contracts.already_exists", // มีสัญญาจ้างที่รอรับหรือกำลังใช้งานกับคนนี้อยู่แล้ว
+  "contracts.invalid_state", // สถานะสัญญาไม่รองรับคำสั่งนี้
 ]);
 export type AckCode = z.infer<typeof AckCode>;
 
@@ -200,6 +209,10 @@ export const ServerMessages = {
   ack: "ack",
   /** ผลจับปลา I1: ส่งถึงผู้เล่นที่กดตก (#212) */
   fishingCatch: "fishing.catch",
+  /** สถานะส่วนตัวของมินิเกมตกปลา I1 */
+  fishingProgress: "fishing.progress",
+  /** รอบตกปลาจบโดยไม่ได้ปลา */
+  fishingEscaped: "fishing.escaped",
   /** ถึงเจ้าของฟาร์มที่ออนไลน์: มีคนเริ่มร่ายขโมย — **ไม่มีข้อมูลตัวโจร** (มติ docs/game-design/09 ข้อ 2.3) */
   raidAlert: "crime.raidAlert",
   /** ถึงเจ้าของฟาร์ม: การร่ายที่เตือนไปจบแล้ว (ผลลัพธ์) */
@@ -240,6 +253,7 @@ export const FishingCatch = z.object({
   name: z.string(),
   rarity: z.enum(["common", "uncommon", "rare"]),
   zone: z.enum(["nearshore", "offshore", "reef"]),
+  star: z.number().int().min(1).max(3),
 }).strict();
 export type FishingCatch = z.infer<typeof FishingCatch>;
 
@@ -252,6 +266,24 @@ export const ChatMessage = z.object({
   sentAt: z.number(),
 }).strict();
 export type ChatMessage = z.infer<typeof ChatMessage>;
+
+export const FishingProgress = z.object({
+  phase: z.enum(["waiting", "hook", "fight"]),
+  cue: z.number().int().min(0).max(3),
+  cues: z.number().int().min(1).max(3),
+  deadlineAt: z.number().nullable(),
+  fishPosition: z.number().min(0).max(100),
+  playerPosition: z.number().min(0).max(100),
+  tension: z.number().min(0).max(100),
+  lineStrength: z.number().min(0).max(100),
+  progress: z.number().min(0).max(100),
+}).strict();
+export type FishingProgress = z.infer<typeof FishingProgress>;
+
+export const FishingEscaped = z.object({
+  reason: z.enum(["missed_hook", "left_zone", "cancelled", "too_slack", "line_broke", "backpack_full", "server_error"]),
+}).strict();
+export type FishingEscaped = z.infer<typeof FishingEscaped>;
 
 // ---------- message จาก client (รวมทุกโมดูลไว้ที่นี่) ----------
 
@@ -289,8 +321,17 @@ export const ClientMessages = {
   /** เรือพายชั่วคราว (#212): ขึ้น/ลงเฉพาะจุดท่าเรือหรือฝั่งที่กำหนด */
   "boat.enter": z.object({}).strict(),
   "boat.exit": z.object({}).strict(),
-  /** ตกปลา I1 (#212): server หา zone/pool/ฤดู/เวลา/อากาศและใส่ปลาเข้ากระเป๋า */
+  /** เริ่มรอบตกปลา I1; ผลจับตัดสินหลังมินิเกมฝั่ง server */
   "fishing.cast": z.object({}).strict(),
+  /** เกี่ยวเมื่อมีสัญญาณกัด */
+  "fishing.hook": z.object({}).strict(),
+  /** คุมตำแหน่งตามปลาและกด/ปล่อยเพื่อกรอสาย */
+  "fishing.control": z.object({
+    reeling: z.boolean(),
+    steering: z.union([z.literal(-1), z.literal(0), z.literal(1)]),
+  }).strict(),
+  /** ยกเลิกรอบตกปลา */
+  "fishing.cancel": z.object({}).strict(),
   /** แชทในเมือง: ส่งข้อความสั้น ๆ ออกไปให้เพื่อนในหมู่บ้านเห็น + บอลลูนบนหัว */
   "chat.send": z.object({ text: z.string().trim().min(1).max(160) }).strict(),
   /** เคลียร์ตอไม้/ก้อนหิน/หญ้ารก ด้วยขวาน/อีเต้อ/เคียว */

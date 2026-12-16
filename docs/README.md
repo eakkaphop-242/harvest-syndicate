@@ -39,10 +39,12 @@
 | 23 | [`23-gemini-asset-brief-pack.md`](references/23-gemini-asset-brief-pack.md) | กติกาภาพที่ล็อกแล้ว (✅ มติ / 🟡 รอ UX) + ให้ Gemini ช่วยทำบรีฟ + ภาพอ้างอิงทีละชิ้น → ทีมวาดเองทุกชิ้น + checklist ตรวจ (Issue template "Art Asset") |
 | 27 | [`27-crop-time-and-price-references.md`](references/27-crop-time-and-price-references.md) | ข้อมูลเวลาโต/ราคา/คุณภาพ/การเน่าของพืชจาก Heartopia, Harvest Moon, Coral Island, Stardew ฯลฯ แปลงเข้าสเกลเรา + ผลการเคาะ (มติอยู่ใน `14` ข้อ 1.1) |
 | 30 | [`30-character-creator-and-thai-font.md`](references/30-character-creator-and-thai-font.md) | วิจัยตัวสร้างตัวละครจาก Palia, Sun Haven, Animal Crossing และเปรียบเทียบฟอนต์ไทย |
+| 31 | [`31-map-level-design-review.md`](references/31-map-level-design-review.md) | รายงานการประเมินและข้อเสนอแนะการจัดฉาก (Map & Level Design Review) + แผน Polish Pass (`#282`–`#287`) |
 | **`proposals/`** | | **ข้อเสนอที่รอเจ้าของงานเคาะ (ไม่ใช่มติ — ห้ามใส่ `balance-config.ts` จนกว่าจะเคาะ)** |
 | — | [`proposals/README.md`](proposals/README.md) | สารบัญข้อเสนอ + สถานะ (🟡 รอเคาะ / ✅ เคาะแล้ว / ❌ ไม่เอา) |
 | — | [`proposals/issue-121-pending-numbers.md`](proposals/issue-121-pending-numbers.md) | ข้อเสนอ 3 ค่าที่ยังไม่เคาะของ #121 ข้อ ก (K ตลาด NPC · โอกาส 2★/5★ · `μ_stale`) พร้อมอ้างอิง ≥3 เกม + ป้ายความน่าเชื่อถือ |
 | — | [`proposals/interior-room-matrix.md`](proposals/interior-room-matrix.md) | Room matrix และพร็อพเฉพาะบ้าน/ร้าน พร้อม reference board สำหรับ #210 ก่อนทำแผนที่ `.tmj` ใน #141 |
+| — | [`proposals/i1-fish-base-price-proposal.md`](proposals/i1-fish-base-price-proposal.md) | ราคาฐานปลา 16 ชนิดสำหรับ I1/C1 (✅ เจ้าของงานอนุมัติตัวเลือก A แล้ว 2026-12-16) |
 | — | [`assets/interior-room-reference-board.svg`](assets/interior-room-reference-board.svg) | Thumbnail board ของบ้านผู้เล่น บ้าน NPC และร้าน/อาคารใน MVP (schematic; ไม่ใช่ tilemap) |
 | **งานภาพ (ทีม UX ดูแล)** | | |
 | 05 | [`05-art-controls-ui-spec.md`](05-art-controls-ui-spec.md) | สเปกภาพ การควบคุม UI |
@@ -61,14 +63,14 @@ harvest-syndicate/
 ├── LICENSE                         # เงื่อนไข: งานอาสา ไม่แสวงหากำไร ไม่ใช่โอเพนซอร์ส — คนนอกต้องขออนุญาตก่อนใช้
 ├── CONTRIBUTORS.md                 # เครดิตผู้ร่วมพัฒนา (เพิ่มตอน Merge PR)
 ├── README.md
-├── .agents/skills/                 # Workspace Skills (domain-structure-analyzer, domain-lock-impact, spec-and-feature-sync, balance-and-exploit-check, feature-proposal, reference-research, crop-art)
+├── .agents/skills/                 # Workspace Skills (domain-structure-analyzer, domain-lock-impact, spec-and-feature-sync, balance-and-exploit-check, feature-proposal, reference-research, crop-art, art-issue-brief, pixel-sprite-qa, map-level-qa)
 ├── docs/                           # ดูสารบัญที่ docs/README.md
 │   ├── README.md                   # สารบัญเอกสารทั้งหมด (หาไฟล์จากเลขได้ที่นี่)
 │   ├── core/                       # ภาพรวม & การตัดสินใจ: 00 Feature Map, 01 Open Questions, 13 Dependency Matrix, 14 Decision Record, 20 Design Review, 21 Build Matrix, 28 สถานะโปรเจกต์ & ประกาศมติ
 │   ├── game-design/                # สเปกระบบเกม: 03, 04, 06, 08, 09, 10, 11, 15, 16, 17, 18, 29
 │   ├── benchmarks/                 # เทียบเกมอ้างอิง: 02 Hay Day, 07 Stardew Valley
 │   ├── tech/                       # สถาปัตยกรรม: 12 Tech Stack & Art Pipeline, 19 Tech Foundation (+ มติโครงสร้าง), 26 Architecture Review
-│   ├── references/                 # ไฟล์อ้างอิง: 22 AI Art Prompt Guide, 23 Gemini Asset Brief Pack, 27 ข้อมูลพืช, 30 วิจัยตัวละครและฟอนต์ไทย
+│   ├── references/                 # ไฟล์อ้างอิง: 22 AI Art Prompt Guide, 23 Gemini Asset Brief Pack, 27 ข้อมูลพืช, 30 วิจัยตัวละครและฟอนต์ไทย, 31 รีวิวจัดฉากแผนที่
 │   ├── proposals/                # ข้อเสนอที่รอเจ้าของงานเคาะ (ไม่ใช่มติ) ทำตาม reference-research — สารบัญ + สถานะที่ proposals/README.md
 │   ├── assets/                     # ภาพใน README/Wiki: keyart-ai-concept.jpg (AI concept) + cover-concept.svg (แบบร่าง pixel 32px Hi-bit จาก scripts/make-cover.py)
 │   ├── 05-art-controls-ui-spec.md  # สเปกภาพ/การควบคุม/UI (ทีม UX ดูแล)

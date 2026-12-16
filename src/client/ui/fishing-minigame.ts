@@ -1,20 +1,21 @@
 import { h } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
-import type { FishingCatch } from "../../shared/protocol.js";
+import { useEffect, useRef } from "preact/hooks";
+import { FISHING_PLAYTEST } from "../../shared/fishing.js";
+import type { FishingCatch, FishingProgress } from "../../shared/protocol.js";
 import { audioEngine } from "../game/audio-engine.js";
 import { ItemIcon } from "./item-icon.js";
 import "./fishing-minigame.css";
 
 export interface FishingMinigameProps {
   zone: string;
+  serverState: FishingProgress | null;
   catchResult: FishingCatch | null;
   errorText: string | null;
-  onCastSuccess: () => void;
+  onHook: () => void;
+  onControl: (control: { reeling: boolean; steering: -1 | 0 | 1 }) => void;
   onRetry: () => void;
   onClose: () => void;
 }
-
-type Phase = "waiting" | "bite" | "reeling" | "submitting" | "caught" | "escaped";
 
 const ZONE_LABEL_TH: Record<string, string> = {
   nearshore: "ชายฝั่งตื้น",
@@ -29,135 +30,64 @@ const RARITY_TH: Record<string, { label: string; tone: string }> = {
 };
 
 /**
- * Real-time Stardew-inspired Fishing Minigame overlay (server clock stays running).
- * Phases: waiting (bobber) -> bite ("!") -> reeling (hold Space/mouse to keep fish in green bar) -> submitting -> caught/escaped.
+ * Server-driven Fishing Minigame overlay (server clock stays running).
+ * Phases are driven by `fishing.progress`, `fishing.catch`, and `fishing.escaped`.
  */
 export function FishingMinigame({
   zone,
+  serverState,
   catchResult,
   errorText,
-  onCastSuccess,
+  onHook,
+  onControl,
   onRetry,
   onClose,
 }: FishingMinigameProps) {
-  const [phase, setPhase] = useState<Phase>("waiting");
-  const [barPos, setBarPos] = useState(38); // 0..76 (bar height = 24%)
-  const [fishPos, setFishPos] = useState(50); // 0..92
-  const [progress, setProgress] = useState(32); // 0..100
-  const [inZone, setInZone] = useState(false);
+  const leftHeldRef = useRef(false);
+  const rightHeldRef = useRef(false);
+  const reelingHeldRef = useRef(false);
+  const lastSentRef = useRef<{ reeling: boolean; steering: -1 | 0 | 1 }>({ reeling: false, steering: 0 });
 
-  const holdingRef = useRef(false);
-  const barPosRef = useRef(38);
-  const barVelRef = useRef(0);
-  const fishPosRef = useRef(50);
-  const fishTargetRef = useRef(55);
-  const progressRef = useRef(32);
+  const phase = catchResult
+    ? "caught"
+    : errorText
+      ? "escaped"
+      : serverState?.phase ?? "connecting";
 
-  // Sync server catch result or error
-  useEffect(() => {
-    if (catchResult && phase === "submitting") {
-      audioEngine.playSfx("fishCatch");
-      setPhase("caught");
+  const emitControl = () => {
+    const steering: -1 | 0 | 1 =
+      leftHeldRef.current === rightHeldRef.current ? 0 : rightHeldRef.current ? 1 : -1;
+    const reeling = reelingHeldRef.current;
+    if (lastSentRef.current.reeling === reeling && lastSentRef.current.steering === steering) return;
+    lastSentRef.current = { reeling, steering };
+    onControl({ reeling, steering });
+  };
+
+  const resetControls = (notifyServer: boolean) => {
+    leftHeldRef.current = false;
+    rightHeldRef.current = false;
+    reelingHeldRef.current = false;
+    if (notifyServer && (lastSentRef.current.reeling || lastSentRef.current.steering !== 0)) {
+      lastSentRef.current = { reeling: false, steering: 0 };
+      onControl({ reeling: false, steering: 0 });
+    } else {
+      lastSentRef.current = { reeling: false, steering: 0 };
     }
-  }, [catchResult, phase]);
+  };
 
   useEffect(() => {
-    if (errorText && phase === "submitting") {
-      setPhase("escaped");
+    if (phase !== "fight") {
+      resetControls(false);
     }
-  }, [errorText, phase]);
-
-  // Phase 1: Waiting for bite -> Phase 2: Bite window
-  useEffect(() => {
-    if (phase !== "waiting") return;
-    const waitMs = 1100 + Math.floor(Math.random() * 1200);
-    const t = window.setTimeout(() => {
-      audioEngine.playSfx("fishBite");
-      setPhase("bite");
-    }, waitMs);
-    return () => window.clearTimeout(t);
+    if (phase === "hook") audioEngine.playSfx("fishBite");
+    else if (phase === "caught") audioEngine.playSfx("fishCatch");
   }, [phase]);
 
-  // Phase 2: Bite timeout if player doesn't hook in 2.6s
   useEffect(() => {
-    if (phase !== "bite") return;
-    const t = window.setTimeout(() => setPhase("escaped"), 2600);
-    return () => window.clearTimeout(t);
-  }, [phase]);
+    const isLeftKey = (key: string) => key === "ArrowLeft" || key === "a" || key === "A";
+    const isRightKey = (key: string) => key === "ArrowRight" || key === "d" || key === "D";
+    const isSpace = (e: KeyboardEvent) => e.key === " " || e.code === "Space";
 
-  // Phase 3: Reeling physics loop
-  useEffect(() => {
-    if (phase !== "reeling") return;
-    barPosRef.current = 35;
-    barVelRef.current = 0;
-    fishPosRef.current = 48;
-    fishTargetRef.current = 60;
-    progressRef.current = 32;
-    holdingRef.current = false;
-
-    // Difficulty slightly scales with zone
-    const fishSpeed = zone === "reef" ? 36 : zone === "offshore" ? 30 : 23;
-    const barHeight = zone === "reef" ? 24 : 28;
-    let lastTime = performance.now();
-    let nextRetargetAt = lastTime + 900;
-    let rafId = 0;
-
-    const tick = (now: number) => {
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
-      lastTime = now;
-
-      // Green catch bar physics (0 = bottom, 100 = top)
-      const accel = holdingRef.current ? 155 : -135;
-      barVelRef.current = Math.max(-95, Math.min(95, barVelRef.current + accel * dt));
-      barPosRef.current += barVelRef.current * dt;
-      if (barPosRef.current < 0) {
-        barPosRef.current = 0;
-        barVelRef.current = Math.max(0, -barVelRef.current * 0.25);
-      } else if (barPosRef.current > 100 - barHeight) {
-        barPosRef.current = 100 - barHeight;
-        barVelRef.current = Math.min(0, -barVelRef.current * 0.25);
-      }
-
-      // Fish smooth AI movement
-      if (now >= nextRetargetAt) {
-        fishTargetRef.current = 8 + Math.random() * 82;
-        nextRetargetAt = now + 700 + Math.random() * 1000;
-      }
-      const diff = fishTargetRef.current - fishPosRef.current;
-      const step = Math.sign(diff) * Math.min(Math.abs(diff), fishSpeed * dt);
-      fishPosRef.current = Math.max(4, Math.min(92, fishPosRef.current + step));
-
-      // Overlap check
-      const fishCenter = fishPosRef.current + 4;
-      const inside = fishCenter >= barPosRef.current && fishCenter <= barPosRef.current + barHeight;
-      progressRef.current = Math.max(
-        0,
-        Math.min(100, progressRef.current + (inside ? 28 : -16) * dt),
-      );
-
-      setBarPos(barPosRef.current);
-      setFishPos(fishPosRef.current);
-      setProgress(progressRef.current);
-      setInZone(inside);
-
-      if (progressRef.current >= 100) {
-        setPhase("submitting");
-        onCastSuccess();
-        return;
-      }
-      if (progressRef.current <= 0) {
-        setPhase("escaped");
-        return;
-      }
-      rafId = requestAnimationFrame(tick);
-    };
-
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [phase, zone, onCastSuccess]);
-
-  // Keyboard controls (Space to hook / hold to reel, Esc to close)
-  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
@@ -165,43 +95,118 @@ export function FishingMinigame({
         onClose();
         return;
       }
-      if (e.key === " " || e.code === "Space") {
+      if (phase === "hook" && isSpace(e)) {
         e.preventDefault();
         e.stopPropagation();
-        if (phase === "bite") {
-          setPhase("reeling");
-        } else if (phase === "reeling") {
-          holdingRef.current = true;
+        if (!e.repeat) onHook();
+        return;
+      }
+      if (phase !== "fight") return;
+
+      if (isSpace(e)) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!reelingHeldRef.current) {
+          reelingHeldRef.current = true;
+          emitControl();
+        }
+      } else if (isLeftKey(e.key)) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!leftHeldRef.current) {
+          leftHeldRef.current = true;
+          emitControl();
+        }
+      } else if (isRightKey(e.key)) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!rightHeldRef.current) {
+          rightHeldRef.current = true;
+          emitControl();
         }
       }
     };
+
     const onKeyUp = (e: KeyboardEvent) => {
-      if (e.key === " " || e.code === "Space") {
-        holdingRef.current = false;
+      if (phase !== "fight") return;
+      if (isSpace(e)) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (reelingHeldRef.current) {
+          reelingHeldRef.current = false;
+          emitControl();
+        }
+      } else if (isLeftKey(e.key)) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (leftHeldRef.current) {
+          leftHeldRef.current = false;
+          emitControl();
+        }
+      } else if (isRightKey(e.key)) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (rightHeldRef.current) {
+          rightHeldRef.current = false;
+          emitControl();
+        }
       }
     };
+
+    const onBlur = () => {
+      if (phase === "fight") resetControls(true);
+    };
+
     window.addEventListener("keydown", onKeyDown, true);
     window.addEventListener("keyup", onKeyUp, true);
+    window.addEventListener("blur", onBlur);
     return () => {
       window.removeEventListener("keydown", onKeyDown, true);
       window.removeEventListener("keyup", onKeyUp, true);
+      window.removeEventListener("blur", onBlur);
     };
-  }, [phase, onClose]);
+  }, [phase, onClose, onHook, onControl]);
 
-  const barHeight = zone === "reef" ? 24 : 28;
   const zoneLabel = ZONE_LABEL_TH[zone] ?? zone;
   const rarityInfo = catchResult ? (RARITY_TH[catchResult.rarity] ?? RARITY_TH.common) : null;
+  const inTrackingZone =
+    serverState != null &&
+    Math.abs(serverState.fishPosition - serverState.playerPosition) <= FISHING_PLAYTEST.trackingDistance;
+  const tensionSafe =
+    serverState != null &&
+    serverState.tension >= FISHING_PLAYTEST.safeTensionMin &&
+    serverState.tension <= FISHING_PLAYTEST.safeTensionMax;
 
-  const handleActionDown = () => {
-    if (phase === "bite") {
-      setPhase("reeling");
-    } else if (phase === "reeling") {
-      holdingRef.current = true;
-    }
-  };
-  const handleActionUp = () => {
-    holdingRef.current = false;
-  };
+  const zoneLeft = serverState
+    ? Math.max(0, serverState.playerPosition - FISHING_PLAYTEST.trackingDistance)
+    : 0;
+  const zoneRight = serverState
+    ? Math.min(100, serverState.playerPosition + FISHING_PLAYTEST.trackingDistance)
+    : 0;
+  const zoneWidth = Math.max(0, zoneRight - zoneLeft);
+
+  const meter = (label: string, value: number, tone: "tension" | "strength" | "progress", safe?: boolean) =>
+    h("div", { class: "fish-meter", "aria-label": label }, [
+      h("div", { class: "fish-meter__head" }, [
+        h("span", { class: "fish-meter__label" }, label),
+        h("span", { class: "fish-meter__val" }, `${Math.round(value)}%`),
+      ]),
+      h("div", { class: "fish-meter__track" }, [
+        tone === "tension"
+          ? h("div", {
+              class: "fish-meter__safe",
+              style: {
+                left: `${FISHING_PLAYTEST.safeTensionMin}%`,
+                width: `${FISHING_PLAYTEST.safeTensionMax - FISHING_PLAYTEST.safeTensionMin}%`,
+              },
+            })
+          : null,
+        h("div", {
+          class: `fish-meter__fill is-${tone}${safe === false && tone === "tension" ? " is-warn" : ""}`,
+          style: { width: `${Math.max(0, Math.min(100, value))}%` },
+        }),
+      ]),
+    ]);
 
   return h(
     "div",
@@ -221,78 +226,110 @@ export function FishingMinigame({
         h("button", { type: "button", class: "econ-close-btn", onClick: onClose, "aria-label": "ปิดมินิเกมตกปลา" }, "×"),
       ),
 
-      phase === "waiting" || phase === "bite"
+      phase === "connecting" || phase === "waiting" || phase === "hook"
         ? h(
             "div",
             {
-              class: `fish-stage fish-stage--water${phase === "bite" ? " is-bite" : ""}`,
-              onMouseDown: handleActionDown,
-              onTouchStart: handleActionDown,
+              class: `fish-stage fish-stage--water${phase === "hook" ? " is-bite" : ""}`,
+              onMouseDown: () => {
+                if (phase === "hook") onHook();
+              },
+              onTouchStart: () => {
+                if (phase === "hook") onHook();
+              },
             },
-            h("div", { class: "fish-bobber", "aria-hidden": true }, phase === "bite" ? "❗" : "🎣"),
+            h("div", { class: "fish-bobber", "aria-hidden": true }, phase === "hook" ? "❗" : "🎣"),
             h(
               "div",
-              { class: "fish-stage__msg" },
-              phase === "bite"
+              { class: "fish-stage__msg", "aria-live": "polite" },
+              phase === "hook"
                 ? "ปลากินเบ็ดแล้ว! กด Space หรือคลิกทันที!"
-                : "กำลังรอปลากินเบ็ด... อย่าเพิ่งกดนะ",
+                : phase === "waiting" && serverState
+                  ? `กำลังรอปลากินเบ็ด... (${serverState.cue}/${serverState.cues})`
+                  : "กำลังเหวี่ยงเบ็ดลงน้ำ...",
             ),
           )
         : null,
 
-      phase === "reeling" || phase === "submitting"
+      phase === "fight" && serverState
         ? h(
             "div",
-            {
-              class: "fish-reel-wrap",
-              onMouseDown: handleActionDown,
-              onMouseUp: handleActionUp,
-              onMouseLeave: handleActionUp,
-              onTouchStart: handleActionDown,
-              onTouchEnd: handleActionUp,
-            },
+            { class: "fish-fight" },
+            h("div", { class: "fish-track-label" }, [
+              h("span", null, "ตามตำแหน่งปลา"),
+              h("span", { class: `fish-track-status${inTrackingZone ? " is-hit" : ""}` }, inTrackingZone ? "อยู่ในระยะกรอ" : "ขยับตามปลา!"),
+            ]),
             h(
               "div",
-              { class: "fish-reel-track" },
+              { class: "fish-track", "aria-label": "ตำแหน่งผู้เล่นและปลา" },
               h("div", {
-                class: `fish-reel-bar${inZone ? " is-hit" : ""}`,
-                style: { bottom: `${barPos}%`, height: `${barHeight}%` },
+                class: `fish-track__zone${inTrackingZone ? " is-hit" : ""}`,
+                style: { left: `${zoneLeft}%`, width: `${zoneWidth}%` },
+              }),
+              h("div", {
+                class: "fish-track__player",
+                style: { left: `${serverState.playerPosition}%` },
               }),
               h(
                 "div",
-                { class: "fish-reel-target", style: { bottom: `${fishPos}%` } },
+                { class: "fish-track__fish", style: { left: `${serverState.fishPosition}%` } },
                 "🐟",
               ),
             ),
             h(
               "div",
-              { class: "fish-progress-col" },
-              h(
-                "div",
-                { class: "fish-progress-track" },
-                h("div", {
-                  class: "fish-progress-fill",
-                  style: { height: `${Math.round(progress)}%` },
-                }),
-              ),
-              h("span", { class: "fish-progress-pct" }, `${Math.round(progress)}%`),
+              { class: "fish-meters" },
+              meter("แรงตึงสาย", serverState.tension, "tension", tensionSafe),
+              meter("ความทนสาย", serverState.lineStrength, "strength"),
+              meter("ความคืบหน้า", serverState.progress, "progress"),
             ),
             h(
               "div",
-              { class: "fish-reel-hint" },
-              h("strong", null, phase === "submitting" ? "กำลังดึงปลาขึ้นฝั่ง..." : "กด Space / คลิกค้าง เพื่อยกแถบสีเขียว"),
-              h("p", null, "เลี้ยงให้รูปปลาอยู่ในแถบสีเขียวจนหลอดเต็ม 100%"),
+              { class: "fish-controls" },
+              h(
+                "button",
+                {
+                  type: "button",
+                  class: "econ-btn",
+                  onMouseDown: () => { leftHeldRef.current = true; emitControl(); },
+                  onMouseUp: () => { leftHeldRef.current = false; emitControl(); },
+                  onMouseLeave: () => { if (leftHeldRef.current) { leftHeldRef.current = false; emitControl(); } },
+                  onTouchStart: (e: TouchEvent) => { e.preventDefault(); leftHeldRef.current = true; emitControl(); },
+                  onTouchEnd: () => { leftHeldRef.current = false; emitControl(); },
+                  onTouchCancel: () => { leftHeldRef.current = false; emitControl(); },
+                },
+                "◀ ซ้าย",
+              ),
               h(
                 "button",
                 {
                   type: "button",
                   class: "econ-btn is-primary",
-                  onMouseDown: handleActionDown,
-                  onMouseUp: handleActionUp,
+                  onMouseDown: () => { reelingHeldRef.current = true; emitControl(); },
+                  onMouseUp: () => { reelingHeldRef.current = false; emitControl(); },
+                  onMouseLeave: () => { if (reelingHeldRef.current) { reelingHeldRef.current = false; emitControl(); } },
+                  onTouchStart: (e: TouchEvent) => { e.preventDefault(); reelingHeldRef.current = true; emitControl(); },
+                  onTouchEnd: () => { reelingHeldRef.current = false; emitControl(); },
+                  onTouchCancel: () => { reelingHeldRef.current = false; emitControl(); },
                 },
-                "ดึงสายเบ็ด (กดค้าง)",
+                "กรอสาย (Space)",
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  class: "econ-btn",
+                  onMouseDown: () => { rightHeldRef.current = true; emitControl(); },
+                  onMouseUp: () => { rightHeldRef.current = false; emitControl(); },
+                  onMouseLeave: () => { if (rightHeldRef.current) { rightHeldRef.current = false; emitControl(); } },
+                  onTouchStart: (e: TouchEvent) => { e.preventDefault(); rightHeldRef.current = true; emitControl(); },
+                  onTouchEnd: () => { rightHeldRef.current = false; emitControl(); },
+                  onTouchCancel: () => { rightHeldRef.current = false; emitControl(); },
+                },
+                "ขวา ▶",
               ),
             ),
+            h("p", { class: "fish-fight__hint" }, "ลูกศรซ้าย/ขวา (หรือ A/D) ตามปลา · กด Space ค้างเพื่อกรอเมื่อแรงตึงอยู่ในช่วงปลอดภัย"),
           )
         : null,
 
@@ -301,7 +338,7 @@ export function FishingMinigame({
             "div",
             { class: "fish-result is-caught" },
             h(ItemIcon, { itemId: catchResult.itemId, size: 56 }),
-            h("div", { class: "fish-result__name" }, catchResult.name),
+            h("div", { class: "fish-result__name" }, `${catchResult.name} (${catchResult.star}★)`),
             rarityInfo
               ? h("span", { class: `fish-rarity is-${rarityInfo.tone}` }, rarityInfo.label)
               : null,
@@ -311,14 +348,7 @@ export function FishingMinigame({
               { class: "fish-result__actions" },
               h(
                 "button",
-                {
-                  type: "button",
-                  class: "econ-btn is-primary",
-                  onClick: () => {
-                    onRetry();
-                    setPhase("waiting");
-                  },
-                },
+                { type: "button", class: "econ-btn is-primary", onClick: onRetry },
                 "เหวี่ยงเบ็ดต่อ",
               ),
               h("button", { type: "button", class: "econ-btn", onClick: onClose }, "ปิด"),
@@ -338,14 +368,7 @@ export function FishingMinigame({
               { class: "fish-result__actions" },
               h(
                 "button",
-                {
-                  type: "button",
-                  class: "econ-btn is-primary",
-                  onClick: () => {
-                    onRetry();
-                    setPhase("waiting");
-                  },
-                },
+                { type: "button", class: "econ-btn is-primary", onClick: onRetry },
                 "ลองใหม่",
               ),
               h("button", { type: "button", class: "econ-btn", onClick: onClose }, "ปิด"),

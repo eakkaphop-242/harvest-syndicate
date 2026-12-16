@@ -13,6 +13,7 @@ import { questsModule } from "./quests/index.js";
 import { upgradesModule } from "./upgrades/index.js";
 import { chatModule } from "./chat/index.js";
 import { foragingModule } from "./foraging/index.js";
+import { contractsModule } from "./contracts/index.js";
 
 // เพิ่มโมดูลของแต่ละ Domain ที่นี่ (หนึ่งบรรทัดต่อโมดูล) — ดู docs/tech/19-tech-foundation.md
 export function registerAllModules() {
@@ -29,5 +30,6 @@ export function registerAllModules() {
   registerModule(upgradesModule);
   registerModule(chatModule);
   registerModule(foragingModule);
+  registerModule(contractsModule);
   if (process.env.NODE_ENV !== "production") registerModule(devModule); // ลอง protocol บนเครื่อง
 }

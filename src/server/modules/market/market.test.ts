@@ -49,6 +49,23 @@ describe("Shipping Bin", () => {
     expect(left.map((x) => x.qty)).toEqual([5]);
   });
 
+  it("sells fish through C1 using the approved base price and wild-and-fish market", async () => {
+    await put({ itemId: "fish.silver-barb", star: 2, qty: 3, movedAt: new Date(cutoff.getTime() - GAME_DAY_MS) });
+    const basePrice = BALANCE.fish.baseSellPrice["fish.silver-barb"]! * BALANCE.crops.starPriceMultiplier[1]!;
+    const quote = sellQuote(basePrice, 0, 3, "wildAndFish");
+    const [sale] = await withTx(db, (tx) => cutShippingBin(tx, 1, cutoff, { seasonAt: spring }));
+
+    expect(sale).toEqual({
+      playerId: pid,
+      gross: quote.total,
+      fee: Math.ceil(quote.total * BALANCE.shippingBin.feeRatio),
+      net: quote.total - Math.ceil(quote.total * BALANCE.shippingBin.feeRatio),
+    });
+    const [marketState] = await db.select().from(marketItems);
+    expect(marketState).toMatchObject({ itemId: "fish.silver-barb", supplyS: quote.newSupplyS });
+    expect((await db.select().from(inventoryItems)).length).toBe(0);
+  });
+
   it("ฤดูหนาวคูณ winterSellMultiplier · ของเน่า/ไม่รู้จัก ไม่ขาย (ค้างใน Bin)", async () => {
     const old = new Date(EPOCH);
     await put({ itemId: "crop.winter.long", qty: 1, movedAt: old });

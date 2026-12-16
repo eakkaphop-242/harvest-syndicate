@@ -33,28 +33,47 @@ export const BUILDING_SPRITES: Record<string, WorldSpriteSpec> = {
   "town-hall": { key: "bldg:town-hall", url: "/game/sprites/buildings/town-hall.png", frameWidth: 320, frameHeight: 320, frame: 0 },
 };
 
-/** Map Tiled `Props` object names onto real sprites in `public/game/sprites/{nature,town,buildings}/`. */
+/** Map Tiled `Props` object names onto real sprites in `public/game/sprites/{nature,town,buildings,furniture}/`. */
 export const PROP_SPRITES: Record<string, WorldSpriteSpec> = {
   // Trees (8-col or 4-col sheets; frame 0/1 = spring variants)
   "tree-0": { key: "nat:tree-broadleaf", url: "/game/sprites/nature/tree-broadleaf.png", frameWidth: 96, frameHeight: 128, frame: 0 },
   "tree-1": { key: "nat:tree-broadleaf", url: "/game/sprites/nature/tree-broadleaf.png", frameWidth: 96, frameHeight: 128, frame: 1 },
   "tree-2": { key: "nat:tree-broadleaf", url: "/game/sprites/nature/tree-broadleaf.png", frameWidth: 96, frameHeight: 128, frame: 0 },
+  "tree-young-0": { key: "nat:tree-broadleaf-young", url: "/game/sprites/nature/tree-broadleaf-young.png", frameWidth: 64, frameHeight: 64, frame: 0 },
+  "tree-young-1": { key: "nat:tree-broadleaf-young", url: "/game/sprites/nature/tree-broadleaf-young.png", frameWidth: 64, frameHeight: 64, frame: 1 },
   "palm-0": { key: "nat:tree-palm", url: "/game/sprites/nature/tree-palm.png", frameWidth: 96, frameHeight: 128, frame: 0 },
   "palm-1": { key: "nat:tree-palm", url: "/game/sprites/nature/tree-palm.png", frameWidth: 96, frameHeight: 128, frame: 1 },
+  "palm-young-0": { key: "nat:tree-palm-young", url: "/game/sprites/nature/tree-palm-young.png", frameWidth: 64, frameHeight: 64, frame: 0 },
+  "palm-young-1": { key: "nat:tree-palm-young", url: "/game/sprites/nature/tree-palm-young.png", frameWidth: 64, frameHeight: 64, frame: 1 },
   "pine-0": { key: "nat:tree-pine", url: "/game/sprites/nature/tree-pine.png", frameWidth: 64, frameHeight: 128, frame: 0 },
   "pine-1": { key: "nat:tree-pine", url: "/game/sprites/nature/tree-pine.png", frameWidth: 64, frameHeight: 128, frame: 1 },
-  // Bushes & rocks
+  "pine-young-0": { key: "nat:tree-pine-young", url: "/game/sprites/nature/tree-pine-young.png", frameWidth: 64, frameHeight: 64, frame: 0 },
+  "pine-young-1": { key: "nat:tree-pine-young", url: "/game/sprites/nature/tree-pine-young.png", frameWidth: 64, frameHeight: 64, frame: 1 },
+  "stump-0": { key: "nat:tree-stump", url: "/game/sprites/nature/tree-stump.png", frameWidth: 32, frameHeight: 32, frame: 0 },
+  "stump-1": { key: "nat:tree-stump", url: "/game/sprites/nature/tree-stump.png", frameWidth: 32, frameHeight: 32, frame: 1 },
+  "stump-2": { key: "nat:tree-stump", url: "/game/sprites/nature/tree-stump.png", frameWidth: 32, frameHeight: 32, frame: 2 },
+  "log-0": { key: "nat:tree-log", url: "/game/sprites/nature/tree-log.png", frameWidth: 64, frameHeight: 32, frame: 0 },
+  "log-1": { key: "nat:tree-log", url: "/game/sprites/nature/tree-log.png", frameWidth: 64, frameHeight: 32, frame: 1 },
+  "log-2": { key: "nat:tree-log", url: "/game/sprites/nature/tree-log.png", frameWidth: 64, frameHeight: 32, frame: 2 },
+  // Bushes, reeds & rocks
   "bush-0": { key: "nat:bush-large", url: "/game/sprites/nature/bush-large.png", frameWidth: 64, frameHeight: 64, frame: 0 },
   "bush-1": { key: "nat:bush-large", url: "/game/sprites/nature/bush-large.png", frameWidth: 64, frameHeight: 64, frame: 1 },
   "bush-2": { key: "nat:bush-small", url: "/game/sprites/nature/bush-small.png", frameWidth: 32, frameHeight: 32, frame: 0 },
+  "tall-grass-0": { key: "nat:tall-grass", url: "/game/sprites/nature/tall-grass.png", frameWidth: 32, frameHeight: 32, frame: 0, flat: true },
+  "tall-grass-1": { key: "nat:tall-grass", url: "/game/sprites/nature/tall-grass.png", frameWidth: 32, frameHeight: 32, frame: 1, flat: true },
+  "tall-grass-2": { key: "nat:tall-grass", url: "/game/sprites/nature/tall-grass.png", frameWidth: 32, frameHeight: 32, frame: 2, flat: true },
   "rock-0": { key: "nat:boulder", url: "/game/sprites/nature/boulder.png", frameWidth: 64, frameHeight: 64, frame: 0 },
   "rock-1": { key: "nat:stone-small", url: "/game/sprites/nature/stone-small.png", frameWidth: 32, frameHeight: 32, frame: 0 },
   // Landmarks & beach/mountain nature
+  "beach-mat-0": { key: "nat:beach-mat", url: "/game/sprites/nature/beach-mat.png", frameWidth: 64, frameHeight: 32, frame: 0, flat: true },
+  "beach-mat-1": { key: "nat:beach-mat", url: "/game/sprites/nature/beach-mat.png", frameWidth: 64, frameHeight: 32, frame: 1, flat: true },
   boat: { key: "nat:rowboat", url: "/game/sprites/nature/rowboat.png", frameWidth: 64, frameHeight: 128, frame: 0, flat: true },
   mine: { key: "nat:mine-entrance", url: "/game/sprites/nature/mine-entrance.png", frameWidth: 96, frameHeight: 96, frame: 0 },
   onsen: { key: "nat:hot-spring", url: "/game/sprites/nature/hot-spring.png", frameWidth: 224, frameHeight: 160, frame: 0, flat: true },
   parasol: { key: "nat:parasol", url: "/game/sprites/nature/parasol.png", frameWidth: 96, frameHeight: 96, frame: 0 },
   // Town furniture & farm props
+  "barrel-0": { key: "town:barrel", url: "/game/sprites/town/barrel.png", frameWidth: 32, frameHeight: 32, frame: 0 },
+  "barrel-1": { key: "town:barrel", url: "/game/sprites/town/barrel.png", frameWidth: 32, frameHeight: 32, frame: 1 },
   bench: { key: "town:bench", url: "/game/sprites/town/bench.png", frameWidth: 64, frameHeight: 32, frame: 0 },
   board: { key: "town:notice-board", url: "/game/sprites/town/notice-board.png", frameWidth: 64, frameHeight: 96, frame: 0 },
   crates: { key: "town:crates", url: "/game/sprites/town/crates.png", frameWidth: 64, frameHeight: 64, frame: 0 },
@@ -64,9 +83,14 @@ export const PROP_SPRITES: Record<string, WorldSpriteSpec> = {
   fountain: { key: "town:fountain", url: "/game/sprites/town/fountain.png", frameWidth: 160, frameHeight: 128, frame: 0 },
   mail: { key: "town:mailbox", url: "/game/sprites/town/mailbox.png", frameWidth: 32, frameHeight: 64, frame: 0 },
   pillar: { key: "town:gate-pillar", url: "/game/sprites/town/gate-pillar.png", frameWidth: 64, frameHeight: 96, frame: 0 },
+  "planter-0": { key: "town:planter", url: "/game/sprites/town/planter.png", frameWidth: 64, frameHeight: 32, frame: 0 },
+  "planter-1": { key: "town:planter", url: "/game/sprites/town/planter.png", frameWidth: 64, frameHeight: 32, frame: 1 },
   sign: { key: "town:signpost", url: "/game/sprites/town/signpost.png", frameWidth: 64, frameHeight: 64, frame: 0 },
   streetlamp: { key: "town:streetlamp", url: "/game/sprites/town/streetlamp.png", frameWidth: 64, frameHeight: 96, frame: 0 },
   "stall-empty": { key: "town:stall-empty", url: "/game/sprites/town/stall-empty.png", frameWidth: 96, frameHeight: 96, frame: 0 },
+  "topiary-0": { key: "town:topiary", url: "/game/sprites/town/topiary.png", frameWidth: 32, frameHeight: 64, frame: 0 },
+  "topiary-1": { key: "town:topiary", url: "/game/sprites/town/topiary.png", frameWidth: 32, frameHeight: 64, frame: 1 },
+  "trash-bin": { key: "town:trash-bin", url: "/game/sprites/town/trash-bin.png", frameWidth: 32, frameHeight: 32, frame: 0 },
   // Farm buildings placed inside Props layer
   "shipping-bin": BUILDING_SPRITES["shipping-bin"]!,
   silo: BUILDING_SPRITES.silo!,

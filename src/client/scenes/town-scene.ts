@@ -43,6 +43,7 @@ import {
   type GroundTilesetMeta,
   type MinimapSnapshot,
 } from "../game/minimap-builder.js";
+import { rowboatFrameForFacing } from "./town-scene-data.js";
 import {
   isOutdoorWorldZone,
   parseWorldLayout,
@@ -1304,46 +1305,183 @@ export class TownScene extends Phaser.Scene {
     if (zone.startsWith("interior-") || !this.textures.exists("nature-ground-decals")) return;
     const groundLayer = map.getLayer("Ground");
     if (!groundLayer) return;
+    const waterLayer = map.getLayer("Water");
+    const wallsLayer = map.getLayer("Walls");
+    const bridgeLayer = map.getLayer("Bridge");
+
+    const gAt = (tx: number, ty: number) => groundLayer.data[ty]?.[tx]?.index ?? 0;
+    const wAt = (tx: number, ty: number) => waterLayer?.data[ty]?.[tx]?.index ?? 0;
+    const isGrassIdx = (g: number) => (g >= 1 && g <= 3) || (g >= 477 && g <= 481);
+    const isPathIdx = (g: number) => g >= 7 && g <= 9;
+    const isGrassPathIdx = (g: number) => g >= 37 && g <= 50;
+    const isSandIdx = (g: number) => g >= 10 && g <= 12;
+    const isGrassSandIdx = (g: number) => g >= 51 && g <= 64;
+    const isPlazaIdx = (w: number) => w >= 391 && w <= 405;
+    const isWaterTile = (tx: number, ty: number) => {
+      const g = gAt(tx, ty);
+      const w = wAt(tx, ty);
+      return (
+        (w >= 286 && w <= 345) ||
+        (w >= 406 && w <= 461) ||
+        (g >= 15 && g <= 22) ||
+        (g >= 65 && g <= 232)
+      );
+    };
 
     let seed = 0;
     for (let i = 0; i < zone.length; i++) seed = (seed * 31 + zone.charCodeAt(i)) | 0;
 
     for (let ty = 1; ty < map.height - 1; ty++) {
       for (let tx = 1; tx < map.width - 1; tx++) {
-        const tile = groundLayer.data[ty]?.[tx];
-        if (!tile) continue;
+        // Never scatter ground decals over walls, cliffs, or bridges
+        if ((wallsLayer?.data[ty]?.[tx]?.index ?? 0) > 0) continue;
+        if ((bridgeLayer?.data[ty]?.[tx]?.index ?? 0) > 0) continue;
+
+        const g = gAt(tx, ty);
+        const w = wAt(tx, ty);
+        if (g <= 0 || isWaterTile(tx, ty)) continue;
+
         // Deterministic hash per (zone, tx, ty)
         const h = Math.imul(tx * 73856093 ^ ty * 19349663 ^ seed, 2654435761) >>> 0;
         const roll = h % 100;
-        let frame = -1;
-        // Pure grass tiles (0..2 in ground.tsj): rich Octopath-style meadow dressing (decals + tall-grass + wildflowers + twigs)
-        if (tile.index >= 1 && tile.index <= 3) {
-          if (roll < 9) {
-            frame = (h >>> 8) % 4; // 0: grass tuft, 1: clover, 2: daisies, 3: wildflowers
-          } else if (roll < 12 && this.textures.exists("nature-tall-grass")) {
-            const tg = this.add
-              .image(ox + tx * 32 + 16, oy + ty * 32 + 24, "nature-tall-grass", (h >>> 10) % 4)
-              .setOrigin(0.5, 0.85)
-              .setDepth(0.85)
-              .setAlpha(0.88);
-            out.push(tg);
-          } else if (roll === 12 && this.textures.exists("nature-twig")) {
-            const tw = this.add
-              .image(ox + tx * 32 + 16, oy + ty * 32 + 18, "nature-twig", 0)
-              .setDepth(0.82)
-              .setAlpha(0.85);
-            out.push(tw);
+        const jx = ((h >>> 12) % 9) - 4;
+        const jy = ((h >>> 16) % 9) - 4;
+        const cx = ox + tx * 32 + 16 + jx;
+        const cy = oy + ty * 32 + 16 + jy;
+
+        const adjWater =
+          isWaterTile(tx - 1, ty) ||
+          isWaterTile(tx + 1, ty) ||
+          isWaterTile(tx, ty - 1) ||
+          isWaterTile(tx, ty + 1);
+        const adjGrass =
+          isGrassIdx(gAt(tx - 1, ty)) ||
+          isGrassIdx(gAt(tx + 1, ty)) ||
+          isGrassIdx(gAt(tx, ty - 1)) ||
+          isGrassIdx(gAt(tx, ty + 1));
+        const adjPathOrQuay =
+          isPathIdx(gAt(tx - 1, ty)) ||
+          isPathIdx(gAt(tx + 1, ty)) ||
+          isPathIdx(gAt(tx, ty - 1)) ||
+          isPathIdx(gAt(tx, ty + 1)) ||
+          isPlazaIdx(wAt(tx - 1, ty)) ||
+          isPlazaIdx(wAt(tx + 1, ty)) ||
+          isPlazaIdx(wAt(tx, ty - 1)) ||
+          isPlazaIdx(wAt(tx, ty + 1));
+
+        // 1) Pure grass tiles: meadow dressing + lush riverbank softening along canals/streams
+        if (isGrassIdx(g)) {
+          if (adjWater) {
+            if (roll < 36 && this.textures.exists("nature-tall-grass")) {
+              out.push(
+                this.add
+                  .image(cx, cy + 4, "nature-tall-grass", (h >>> 8) % 3)
+                  .setOrigin(0.5, 0.85)
+                  .setDepth(1.6)
+                  .setAlpha(0.9),
+              );
+            } else if (roll < 56) {
+              const f = (h >>> 9) % 3 === 0 ? 4 : (h >>> 9) % 3 === 1 ? 1 : 0; // pebbles / clover / grass tuft
+              out.push(
+                this.add
+                  .image(cx, cy, "nature-ground-decals", f)
+                  .setDepth(1.55)
+                  .setAlpha(0.88),
+              );
+            }
+            continue;
           }
-        } else if (tile.index >= 4 && tile.index <= 6 && roll < 7) {
-          // Pure dirt tiles (3..5 in ground.tsj -> GID 4..6): pebbles
-          frame = 4;
+          if (roll < 9) {
+            out.push(
+              this.add
+                .image(cx, cy, "nature-ground-decals", (h >>> 8) % 4)
+                .setDepth(0.8)
+                .setAlpha(0.92),
+            );
+          } else if (roll < 12 && this.textures.exists("nature-tall-grass")) {
+            out.push(
+              this.add
+                .image(cx, cy + 6, "nature-tall-grass", (h >>> 10) % 3)
+                .setOrigin(0.5, 0.85)
+                .setDepth(0.85)
+                .setAlpha(0.88),
+            );
+          } else if (roll === 12 && this.textures.exists("nature-twig")) {
+            out.push(
+              this.add
+                .image(cx, cy + 2, "nature-twig", (h >>> 11) % 3)
+                .setDepth(0.82)
+                .setAlpha(0.85),
+            );
+          }
+          continue;
         }
-        if (frame >= 0) {
-          const decal = this.add
-            .image(ox + tx * 32 + 16, oy + ty * 32 + 16, "nature-ground-decals", frame)
-            .setDepth(0.8)
-            .setAlpha(0.92);
-          out.push(decal);
+
+        // 2) Cobblestone / Road ↔ Grass transitions & wide plaza anti-repetition
+        if (isGrassPathIdx(g) || isPathIdx(g) || isPlazaIdx(w)) {
+          if (isGrassPathIdx(g) || adjGrass) {
+            // Soften harsh road/plaza borders with creeping grass tufts, clover, and edge pebbles
+            if (roll < 24) {
+              const edgeFrame = roll < 10 ? 0 : roll < 17 ? 1 : 4;
+              out.push(
+                this.add
+                  .image(cx, cy, "nature-ground-decals", edgeFrame)
+                  .setDepth(1.55)
+                  .setAlpha(0.74),
+              );
+            }
+          } else if (roll < 11) {
+            // Break tiling repetition across large plazas & cobblestone roads (stepping stones, pebbles, leaves, petals)
+            const plazaFrame = roll < 4 ? 5 : roll < 7 ? 4 : roll < 9 ? 6 : 7;
+            const alpha = plazaFrame === 5 ? 0.42 : plazaFrame === 4 ? 0.46 : 0.54;
+            out.push(
+              this.add
+                .image(cx, cy, "nature-ground-decals", plazaFrame)
+                .setDepth(1.5)
+                .setAlpha(alpha),
+            );
+          }
+          continue;
+        }
+
+        // 3) Beach / Sand ↔ Grass & Town-Docks transitions
+        if (isGrassSandIdx(g) || isSandIdx(g)) {
+          if (isGrassSandIdx(g) || adjGrass || adjPathOrQuay) {
+            if (roll < 22 && this.textures.exists("nature-tall-grass")) {
+              out.push(
+                this.add
+                  .image(cx, cy + 4, "nature-tall-grass", (h >>> 8) % 3)
+                  .setOrigin(0.5, 0.85)
+                  .setDepth(1.55)
+                  .setAlpha(0.76),
+              );
+            } else if (roll < 40) {
+              out.push(
+                this.add
+                  .image(cx, cy, "nature-ground-decals", roll < 32 ? 4 : 5)
+                  .setDepth(1.5)
+                  .setAlpha(0.68),
+              );
+            }
+          } else if (roll < 6) {
+            out.push(
+              this.add
+                .image(cx, cy, "nature-ground-decals", 4)
+                .setDepth(0.8)
+                .setAlpha(0.55),
+            );
+          }
+          continue;
+        }
+
+        // 4) Pure dirt tiles (3..5 in ground.tsj -> GID 4..6): pebbles
+        if (g >= 4 && g <= 6 && roll < 8) {
+          out.push(
+            this.add
+              .image(cx, cy, "nature-ground-decals", 4)
+              .setDepth(0.8)
+              .setAlpha(0.88),
+          );
         }
       }
     }
@@ -2410,9 +2548,13 @@ export class TownScene extends Phaser.Scene {
   private syncLockedLandZones() {
     const seen = new Set<string>();
     const hasTree = this.textures.exists("nat:tree-broadleaf");
+    const hasYoungTree = this.textures.exists("nat:tree-broadleaf-young");
+    const hasStump = this.textures.exists("nat:tree-stump");
+    const hasLog = this.textures.exists("nat:tree-log");
     const hasBushLg = this.textures.exists("nat:bush-large");
     const hasBushSm = this.textures.exists("nat:bush-small");
     const hasStone = this.textures.exists("nat:stone-small");
+    const hasFlowers = this.textures.exists("town:wildflowers");
     const hasGrass = this.textures.exists("nature-tall-grass");
     const hasWeeds = this.textures.exists("nature-weeds");
 
@@ -2443,8 +2585,8 @@ export class TownScene extends Phaser.Scene {
         const h = obj.height ?? 288;
 
         // 1. Subtle overgrown tint + rustic wooden fence perimeter
-        const gfx = this.add.graphics().setDepth(16);
-        gfx.fillStyle(0x28421b, 0.14);
+        const gfx = this.add.graphics().setDepth(3.5);
+        gfx.fillStyle(0x28421b, 0.11);
         gfx.fillRect(x + 2, y + 2, w - 4, h - 4);
 
         const drawHorizontalFence = (fy: number) => {
@@ -2482,54 +2624,73 @@ export class TownScene extends Phaser.Scene {
         drawVerticalFence(x + w - 6);
         objs.push(gfx);
 
-        // 2. Deterministic overgrown vegetation inside the locked zone (grass, weeds, bushes, stones, trees)
-        const seedBase = Number(plotId) * 97 + tierVal * 31;
+        // 2. Organic plot-unique overgrown vegetation (avoiding grid-like repeats across the 8 farm plots)
+        const plotNum = Number(plotId) || 1;
+        const seedBase = plotNum * 313 + tierVal * 97;
         const rand = (n: number) => {
-          const v = Math.sin(seedBase + n * 127.1) * 43758.5453;
+          const v = Math.sin(seedBase + n * 127.1 + plotNum * 19.3) * 43758.5453;
           return v - Math.floor(v);
         };
 
-        // Scatter tall grass & weeds across interior tiles
+        // Scatter tall grass, weeds, wildflowers & small stones with organic sub-tile jitter
         const cols = Math.max(2, Math.floor(w / 32) - 1);
         const rows = Math.max(2, Math.floor(h / 32) - 1);
         let idx = 1;
         for (let r = 1; r < rows; r++) {
           for (let c = 1; c < cols; c++) {
             const p = rand(idx++);
-            const tx = x + c * 32 + 16;
-            const ty = y + r * 32 + 16;
-            if (p < 0.24 && hasGrass) {
-              objs.push(this.add.image(tx, ty, "nature-tall-grass", Math.floor(rand(idx++) * 4)).setDepth(17));
-            } else if (p < 0.42 && hasWeeds) {
-              objs.push(this.add.image(tx, ty, "nature-weeds", Math.floor(rand(idx++) * 4)).setDepth(17));
-            } else if (p < 0.5 && hasStone) {
-              objs.push(this.add.image(tx, ty, "nat:stone-small", 0).setDepth(17));
+            const tx = x + c * 32 + 10 + rand(idx++) * 12;
+            const ty = y + r * 32 + 10 + rand(idx++) * 12;
+            if (p < 0.22 && hasGrass) {
+              objs.push(this.add.image(tx, ty, "nature-tall-grass", Math.floor(rand(idx++) * 3)).setDepth(4.1));
+            } else if (p < 0.37 && hasWeeds) {
+              objs.push(this.add.image(tx, ty, "nature-weeds", Math.floor(rand(idx++) * 3)).setDepth(4.1));
+            } else if (p < 0.43 && hasFlowers) {
+              objs.push(this.add.image(tx, ty, "town:wildflowers", 0).setDepth(4.1));
+            } else if (p < 0.49 && hasStone) {
+              objs.push(this.add.image(tx, ty, "nat:stone-small", 0).setDepth(worldYDepth(10, ty)));
             }
           }
         }
 
-        // Place 2–3 bushes
-        for (let b = 0; b < 2; b++) {
-          const bx = x + 36 + rand(50 + b * 3) * Math.max(24, w - 72);
-          const by = y + 40 + rand(51 + b * 3) * Math.max(24, h - 80);
-          if (b === 0 && hasBushLg) {
-            objs.push(this.add.image(bx, by, "nat:bush-large", tierVal % 2).setOrigin(0.5, 0.85).setDepth(by));
-          } else if (hasBushSm) {
-            objs.push(this.add.image(bx, by, "nat:bush-small", 0).setOrigin(0.5, 0.85).setDepth(by));
+        // Place varied low bushes, stumps & fallen logs
+        const bushCount = 2 + (rand(48) > 0.55 ? 1 : 0);
+        for (let b = 0; b < bushCount; b++) {
+          const bx = x + 28 + rand(50 + b * 5) * Math.max(24, w - 56);
+          const by = y + 36 + rand(51 + b * 5) * Math.max(24, h - 72);
+          const kindRoll = rand(52 + b * 5);
+          if (kindRoll < 0.35 && hasBushLg) {
+            objs.push(this.add.image(bx, by, "nat:bush-large", (plotNum + tierVal + b) % 2).setOrigin(0.5, 0.9).setDepth(worldYDepth(10, by)));
+          } else if (kindRoll < 0.72 && hasBushSm) {
+            objs.push(this.add.image(bx, by, "nat:bush-small", 0).setOrigin(0.5, 0.9).setDepth(worldYDepth(10, by)));
+          } else if (kindRoll < 0.88 && hasStump) {
+            objs.push(this.add.image(bx, by, "nat:tree-stump", 0).setOrigin(0.5, 0.9).setDepth(worldYDepth(10, by)));
+          } else if (hasLog) {
+            objs.push(this.add.image(bx, by, "nat:tree-log", 0).setOrigin(0.5, 0.9).setDepth(worldYDepth(10, by)));
           }
         }
 
-        // Place 1–2 broadleaf trees
-        if (hasTree) {
-          const treeCount = w >= 224 ? 2 : 1;
+        // Place organic multi-height trees (mixing mature + young saplings, varied count & scatter per plot)
+        if (hasTree || hasYoungTree) {
+          const placedTrees: Array<[number, number]> = [];
+          const treeCount = w >= 224 ? (rand(77) > 0.35 ? 2 : 1) : (rand(78) > 0.25 ? 1 : 0);
           for (let t = 0; t < treeCount; t++) {
-            const tx = x + (w / (treeCount + 1)) * (t + 1) + (rand(80 + t) - 0.5) * 28;
-            const ty = y + 72 + rand(90 + t) * Math.max(24, h - 110);
+            let tx = x + 36 + rand(80 + t * 7) * Math.max(24, w - 72);
+            let ty = y + 62 + rand(81 + t * 7) * Math.max(24, h - 96);
+            // Push apart slightly if two trees spawn right on top of each other
+            if (placedTrees.some(([px, py]) => Math.hypot(px - tx, py - ty) < 52)) {
+              tx = x + 36 + rand(110 + t * 7) * Math.max(24, w - 72);
+              ty = y + 62 + rand(111 + t * 7) * Math.max(24, h - 96);
+            }
+            placedTrees.push([tx, ty]);
+            const useYoung = hasYoungTree && (rand(82 + t * 7) < 0.45 || !hasTree);
+            const texKey = useYoung ? "nat:tree-broadleaf-young" : "nat:tree-broadleaf";
+            const frame = Math.floor(rand(83 + t * 7) * 2);
             objs.push(
               this.add
-                .image(tx, ty, "nat:tree-broadleaf", (tierVal + t) % 2)
+                .image(tx, ty, texKey, frame)
                 .setOrigin(0.5, 0.92)
-                .setDepth(ty),
+                .setDepth(worldYDepth(10, ty)),
             );
           }
         }
@@ -2547,7 +2708,7 @@ export class TownScene extends Phaser.Scene {
             resolution: 2,
           })
           .setOrigin(0.5, 1)
-          .setDepth(y + h + 5);
+          .setDepth(worldYDepth(10, y + h) + 0.15);
         objs.push(sign);
 
         this.lockedLandOverlays.set(key, objs);
@@ -2720,12 +2881,15 @@ export class TownScene extends Phaser.Scene {
         seen.add(id);
         const pos = this.toScenePos(boat.zone, boat.x, boat.y);
         const depth = worldYDepth((boat.level ?? 0) >= 1 ? 30 : 10, pos.wy) - 0.05;
+        const texture = this.textures.get("prop-rowboat");
+        const requestedFrame = rowboatFrameForFacing(boat.facing ?? "down");
+        const frame = requestedFrame < texture.frameTotal - 1 ? requestedFrame : 0;
         let sprite = this.boatSprites.get(id);
         if (!sprite) {
-          sprite = this.add.image(pos.wx, pos.wy, "prop-rowboat", 0).setOrigin(0.5, 0.82);
+          sprite = this.add.image(pos.wx, pos.wy, "prop-rowboat", frame).setOrigin(0.5, 0.82);
           this.boatSprites.set(id, sprite);
         }
-        sprite.setPosition(pos.wx, pos.wy).setDepth(depth);
+        sprite.setFrame(frame).setPosition(pos.wx, pos.wy).setDepth(depth);
       });
     }
     for (const [id, sprite] of this.boatSprites) {

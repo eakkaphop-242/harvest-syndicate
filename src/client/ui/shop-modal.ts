@@ -1,7 +1,6 @@
 import { h } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { baseSellPrice, starMultiplier } from "../../shared/items.js";
-import { fishShopSellPrice } from "../../shared/fishing.js";
 import type { BagItem } from "../game/game-hud-model.js";
 import {
   describeItemTh,
@@ -56,7 +55,7 @@ export function ShopModal({
     return () => window.removeEventListener("keydown", onKey, true);
   }, [onClose]);
 
-  const sellableItems = bag.filter((item) => (baseSellPrice(item.itemId) ?? fishShopSellPrice(item.itemId)) != null);
+  const sellableItems = bag.filter((item) => baseSellPrice(item.itemId) != null);
 
   return h(
     "div",
@@ -364,7 +363,7 @@ export function ShopModal({
                     const desc = describeItemTh(item.itemId);
                     const rotten = item.freshness === "rotten";
                     const fresh = item.freshness ? freshnessLabelTh(item.freshness) : null;
-                    const base = baseSellPrice(item.itemId) ?? fishShopSellPrice(item.itemId) ?? 0;
+                    const base = baseSellPrice(item.itemId) ?? 0;
                     const mult = catalog.marketMultipliers[item.itemId] ?? 1;
                     const estUnit = rotten
                       ? 0

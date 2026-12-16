@@ -4,6 +4,32 @@ export type WeatherKind = "sunny" | "rain" | "storm" | "snow";
 export type FishingZoneKind = "nearshore" | "offshore" | "reef";
 export type FishRarity = "common" | "uncommon" | "rare";
 
+/** Tunable I1 minigame defaults for playtesting; these are not locked economy values. */
+export const FISHING_PLAYTEST = {
+  cooldownMs: 5_000,
+  biteDelayMinMs: 2_000,
+  biteDelayMaxMs: 4_000,
+  cueIntervalMs: 450,
+  hookWindowMs: 1_200,
+  updateIntervalMs: 100,
+  playerSpeed: 42,
+  fishSpeed: { common: 20, uncommon: 27, rare: 34 } satisfies Record<FishRarity, number>,
+  fishMoveMinMs: 650,
+  fishMoveMaxMs: 1_450,
+  startingTension: 42,
+  startingLineStrength: 100,
+  safeTensionMin: 25,
+  safeTensionMax: 70,
+  reelTensionPerSecond: 20,
+  relaxTensionPerSecond: 24,
+  distantFishTensionPerSecond: 7,
+  lineDamagePerSecondAtMaxTension: 3,
+  slackThreshold: 10,
+  slackEscapeMs: 2_500,
+  trackingDistance: 18,
+  catchProgressPerSecond: 9,
+} as const;
+
 export interface FishSpecies {
   itemId: string;
   name: string;
@@ -85,17 +111,4 @@ export function rollFishingCatch(ctx: FishingContext, rng: () => number = Math.r
     if (pick <= 0) return tier[i]!;
   }
   return tier.at(-1) ?? null;
-}
-
-const FISH_SHOP_PRICE_BY_RARITY: Record<FishRarity, number> = {
-  common: 35,
-  uncommon: 75,
-  rare: 180,
-};
-
-/** ราคาขายปลาสดตรงที่ร้านมิ้นท์ (แยกจาก Shipping Bin C1 เพื่อไม่กระทบฐานราคาที่ยังไม่ล็อก) */
-export function fishShopSellPrice(itemId: string): number | null {
-  const fish = FISH_ROSTER.find((f) => f.itemId === itemId);
-  if (!fish) return null;
-  return FISH_SHOP_PRICE_BY_RARITY[fish.rarity];
 }

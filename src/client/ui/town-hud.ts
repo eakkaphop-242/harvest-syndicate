@@ -342,61 +342,6 @@ export function TownHud({
             h("span", { className: "town-zone-plaque__zone" }, zoneLabel),
             h("span", { className: "town-zone-plaque__key" }, "M"),
           ),
-          h(
-            "button",
-            {
-              type: "button",
-              className: "wood-plaque town-zone-plaque",
-              onClick: () => {
-                setMenuOpen(false);
-                setMapOpen(false);
-                onEconomyAction?.({ kind: backpackOpen ? "close-backpack" : "open-backpack" });
-              },
-              title: "กระเป๋า & ทำปุ๋ยหมัก (I)",
-            },
-            h("span", { className: "town-zone-plaque__zone" }, "กระเป๋า"),
-            h("span", { className: "town-zone-plaque__key" }, "I"),
-          ),
-          h(
-            "button",
-            {
-              type: "button",
-              className: "wood-plaque town-zone-plaque",
-              onClick: () => {
-                setMenuOpen(false);
-                setMapOpen(false);
-                onEconomyAction?.({ kind: mailboxOpen ? "close-mailbox" : "open-mailbox" });
-              },
-              title: "ตู้จดหมาย บิล และสรุปเหตุการณ์ (L)",
-            },
-            h(
-              "span",
-              { className: "town-zone-plaque__zone" },
-              (marketSummary?.unpaidBills.length ?? 0) > 0 ? `จดหมาย (${marketSummary!.unpaidBills.length})` : "จดหมาย",
-            ),
-            h("span", { className: "town-zone-plaque__key" }, "L"),
-          ),
-          h(
-            "button",
-            {
-              type: "button",
-              className: "wood-plaque town-zone-plaque",
-              onClick: () => {
-                setMenuOpen(false);
-                setMapOpen(false);
-                onEconomyAction?.({ kind: journalOpen ? "close-journal" : "open-journal" });
-              },
-              title: "สมุดบันทึกคำขอ NPC & ทักษะฟาร์ม (J)",
-            },
-            h(
-              "span",
-              { className: "town-zone-plaque__zone" },
-              (questsSnapshot?.activeQuests.length ?? 0) > 0
-                ? `สมุดบันทึก (${questsSnapshot!.activeQuests.length})`
-                : "สมุดบันทึก",
-            ),
-            h("span", { className: "town-zone-plaque__key" }, "J"),
-          ),
         ),
         showMinimap && minimap?.imageUrl
           ? h(
@@ -626,18 +571,15 @@ export function TownHud({
     h(
       "div",
       { className: "town-hud-bottom" },
-      showControlsHint
-        ? h(
-            "div",
-            { className: "town-hud__active-label" },
-            selectedInfo
-              ? `${selectedInfo.label} · Space / คลิกซ้าย ใช้งาน · คลิกขวา / F เก็บเกี่ยว`
-              : "WASD หรือคลิกพื้นเพื่อเดิน · ลูกกลิ้งเมาส์/1–0 เลือกช่อง · Shift วิ่ง · M แผนที่",
-          )
+      showControlsHint && selectedInfo
+        ? h("div", { className: "town-hud__active-label" }, selectedInfo.label)
         : null,
       h(
         "div",
-        { className: "town-hotbar", role: "radiogroup", "aria-label": "แถบเครื่องมือและไอเทม" },
+        { className: "town-hotbar-dock" },
+        h(
+          "div",
+          { className: "town-hotbar", role: "radiogroup", "aria-label": "แถบเครื่องมือและไอเทม" },
         Array.from({ length: HOTBAR_SLOTS }, (_, idx) => {
           const entry = bySlot.get(idx);
           const info = entry ? describeItem(entry.itemId) : null;
@@ -686,6 +628,56 @@ export function TownHud({
             entry && entry.qty > 1 ? h("span", { className: "town-hotbar__qty" }, String(entry.qty)) : null,
           );
         }),
+        ),
+        h(
+          "div",
+          { className: "town-utility-dock", role: "toolbar", "aria-label": "เมนูลัด" },
+          h(
+            "button",
+            {
+              type: "button",
+              className: `town-utility-btn${backpackOpen ? " is-active" : ""}`,
+              onClick: () => {
+                setMenuOpen(false);
+                setMapOpen(false);
+                onEconomyAction?.({ kind: backpackOpen ? "close-backpack" : "open-backpack" });
+              },
+              title: "กระเป๋า & ทำปุ๋ยหมัก (I)",
+            },
+            h("span", null, "กระเป๋า"),
+            h("kbd", null, "I"),
+          ),
+          h(
+            "button",
+            {
+              type: "button",
+              className: `town-utility-btn${mailboxOpen ? " is-active" : ""}`,
+              onClick: () => {
+                setMenuOpen(false);
+                setMapOpen(false);
+                onEconomyAction?.({ kind: mailboxOpen ? "close-mailbox" : "open-mailbox" });
+              },
+              title: "ตู้จดหมาย & บิล (L)",
+            },
+            h("span", null, (marketSummary?.unpaidBills.length ?? 0) > 0 ? `จดหมาย (${marketSummary!.unpaidBills.length})` : "จดหมาย"),
+            h("kbd", null, "L"),
+          ),
+          h(
+            "button",
+            {
+              type: "button",
+              className: `town-utility-btn${journalOpen ? " is-active" : ""}`,
+              onClick: () => {
+                setMenuOpen(false);
+                setMapOpen(false);
+                onEconomyAction?.({ kind: journalOpen ? "close-journal" : "open-journal" });
+              },
+              title: "สมุดบันทึกคำขอ & ทักษะ (J)",
+            },
+            h("span", null, (questsSnapshot?.activeQuests.length ?? 0) > 0 ? `สมุด (${questsSnapshot!.activeQuests.length})` : "สมุด"),
+            h("kbd", null, "J"),
+          ),
+        ),
       ),
     ),
 

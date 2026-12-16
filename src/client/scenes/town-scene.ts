@@ -26,6 +26,7 @@ import {
 } from "../game/character-sprite-baker.js";
 import {
   cropSlugFromId,
+  describeItem,
   frontTileOf,
   getActionTargetTiles,
   resolvePrimaryAction,
@@ -327,6 +328,10 @@ export class TownScene extends Phaser.Scene {
   private reqSeq = 0;
 
   private avatars = new Map<string, PlayerAvatar>();
+  private heldItemSprite?: Phaser.GameObjects.Image;
+  private heldItemLastKey = "";
+  private heldSwingUntil = 0;
+  private npcTalkPrompt?: Phaser.GameObjects.Text;
   private speechBubbles = new Map<string, { container: Phaser.GameObjects.Container; expiresAt: number }>();
   private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
   private wasd?: {
@@ -425,6 +430,15 @@ export class TownScene extends Phaser.Scene {
     if (!this.textures.exists("nature-tree-stump")) {
       this.load.image("nature-tree-stump", "/game/sprites/nature/tree-stump.png");
     }
+    if (!this.textures.exists("items-tools")) {
+      this.load.spritesheet("items-tools", "/game/sprites/items/tools.png", {
+        frameWidth: 32,
+        frameHeight: 32,
+      });
+    }
+    if (!this.textures.exists("items-compost")) {
+      this.load.image("items-compost", "/game/sprites/items/compost-bag.png");
+    }
     if (!this.textures.exists("town:bridge-cozy")) {
       this.load.image("town:bridge-cozy", "/game/sprites/town/bridge-cozy.png");
     }
@@ -443,6 +457,13 @@ export class TownScene extends Phaser.Scene {
         this.load.spritesheet(key, `/game/sprites/crops/${slug}-stages.png`, {
           frameWidth: 32,
           frameHeight: crop.tall ? 64 : 32,
+        });
+      }
+      const iconKey = `crop-icon:${slug}`;
+      if (!this.textures.exists(iconKey)) {
+        this.load.spritesheet(iconKey, `/game/sprites/crops/${slug}-icons.png`, {
+          frameWidth: 32,
+          frameHeight: 32,
         });
       }
     }
@@ -494,6 +515,25 @@ export class TownScene extends Phaser.Scene {
         const wx = pointer.worldX;
         const wy = pointer.worldY;
         const meW = this.toScenePos(me.zone, me.x, me.y);
+
+        // Left-clicking directly on a nearby NPC opens dialogue immediately!
+        for (const npc of this.npcActors.values()) {
+          if (npc.def.zone !== this.activeZone || !npc.sprite.visible) continue;
+          const hitNpc = Math.hypot(wx - npc.sprite.x, wy - (npc.sprite.y - 20)) <= 28;
+          if (hitNpc) {
+            const distToNpc = Math.hypot(me.x - npc.x, me.y - npc.y);
+            if (distToNpc <= 96) {
+              this.clickMoveTarget = null;
+              const dx = me.x - npc.x;
+              const dy = me.y - npc.y;
+              npc.facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up";
+              npc.pauseMs = 3000;
+              this.onTalkNpc?.(npc.def.id);
+              return;
+            }
+          }
+        }
+
         const dist = Math.hypot(wx - meW.wx, wy - meW.wy);
         const selected = this.getSelectedItemId?.() ?? null;
         const holdingActionItem = Boolean(
@@ -654,6 +694,11 @@ export class TownScene extends Phaser.Scene {
       npc.label.destroy();
     }
     this.npcActors.clear();
+    this.heldItemSprite?.destroy();
+    this.heldItemSprite = undefined;
+    this.heldItemLastKey = "";
+    this.npcTalkPrompt?.destroy();
+    this.npcTalkPrompt = undefined;
     for (const b of this.speechBubbles.values()) {
       b.container.destroy();
     }
@@ -1007,6 +1052,7 @@ export class TownScene extends Phaser.Scene {
     const reqId = ++this.reqSeq;
     try {
       this.room.send(planned.type, { reqId, data: planned.payload });
+      this.heldSwingUntil = Date.now() + 200;
     } catch {
       // Ignore if socket closed
     }
@@ -1970,7 +2016,141 @@ export class TownScene extends Phaser.Scene {
       void this.refreshWildNodes();
     }
     this.syncWildNodes();
+    this.updateHeldItemVisual();
+    this.updateNpcTalkPrompt();
     this.updateSpeechBubbles();
+  }
+
+  private updateHeldItemVisual() {
+    const myAv = this.avatars.get(this.room?.sessionId);
+    const playersMap = (this.room?.state as { players?: Map<string, RemotePlayerState> } | undefined)?.players;
+    const me = playersMap?.get(this.room?.sessionId);
+    const selectedId = this.getSelectedItemId?.() ?? null;
+
+    if (!myAv || !myAv.sprite.visible || !me || !selectedId) {
+      this.heldItemSprite?.setVisible(false);
+      return;
+    }
+
+    const info = describeItem(selectedId);
+    let texKey = "";
+    let frame: number | undefined;
+    if (info.toolSprite && this.textures.exists("items-tools")) {
+      texKey = "items-tools";
+      frame = info.toolSprite.row * 5 + info.toolSprite.col;
+    } else if (info.cropSlug && (info.kind === "crop" || info.kind === "seed")) {
+      const ck = `crop-icon:${info.cropSlug}`;
+      if (this.textures.exists(ck)) {
+        texKey = ck;
+        frame = info.kind === "seed" ? 1 : 0;
+      }
+    } else if (selectedId === "fertilizer.compost" && this.textures.exists("items-compost")) {
+      texKey = "items-compost";
+    } else if (selectedId === "res.wood" && this.textures.exists("nature-tree-stump")) {
+      texKey = "nature-tree-stump";
+    } else if (selectedId === "res.stone" && this.textures.exists("nat:stone-small")) {
+      texKey = "nat:stone-small";
+      frame = 0;
+    } else if (selectedId === "res.fiber" && this.textures.exists("nature-weeds")) {
+      texKey = "nature-weeds";
+      frame = 0;
+    }
+
+    if (!texKey) {
+      this.heldItemSprite?.setVisible(false);
+      return;
+    }
+
+    const sig = `${texKey}:${frame ?? ""}`;
+    if (!this.heldItemSprite) {
+      this.heldItemSprite = this.add.image(myAv.sprite.x, myAv.sprite.y, texKey, frame).setOrigin(0.5, 0.5);
+      this.heldItemLastKey = sig;
+    } else if (this.heldItemLastKey !== sig) {
+      this.heldItemSprite.setTexture(texKey, frame);
+      this.heldItemLastKey = sig;
+    }
+
+    const facing = normalizeFacing(me.facing);
+    const now = Date.now();
+    const swinging = now < this.heldSwingUntil;
+    const swingProgress = swinging ? 1 - (this.heldSwingUntil - now) / 200 : 0;
+    const swingAngle = swinging ? Math.sin(swingProgress * Math.PI) * 58 : 0;
+    const bobY = Math.sin(now / 260) * 0.8;
+
+    let ox = 9;
+    let oy = -14 + bobY;
+    let flipX = false;
+    let angle = -12 + swingAngle;
+    let depthOffset = 2;
+
+    if (facing === "left") {
+      ox = -10;
+      oy = -15 + bobY;
+      flipX = true;
+      angle = 12 - swingAngle;
+    } else if (facing === "right") {
+      ox = 10;
+      oy = -15 + bobY;
+      flipX = false;
+      angle = -12 + swingAngle;
+    } else if (facing === "up") {
+      ox = 8;
+      oy = -18 + bobY;
+      depthOffset = -1;
+      angle = -22 + swingAngle;
+    }
+
+    const scale = info.kind === "tool" ? 0.62 : 0.48;
+    this.heldItemSprite
+      .setVisible(true)
+      .setPosition(myAv.sprite.x + ox, myAv.sprite.y + oy)
+      .setScale(scale)
+      .setFlipX(flipX)
+      .setAngle(angle)
+      .setDepth(myAv.sprite.y + depthOffset);
+  }
+
+  private updateNpcTalkPrompt() {
+    const playersMap = (this.room?.state as { players?: Map<string, RemotePlayerState> } | undefined)?.players;
+    const me = playersMap?.get(this.room?.sessionId);
+    if (!me) {
+      this.npcTalkPrompt?.setVisible(false);
+      return;
+    }
+    let nearest: { x: number; y: number; text: string } | null = null;
+    let bestDist = 78;
+    for (const npc of this.npcActors.values()) {
+      if (npc.def.zone !== this.activeZone || !npc.sprite.visible) continue;
+      const d = Math.hypot(me.x - npc.x, me.y - npc.y);
+      if (d < bestDist) {
+        bestDist = d;
+        nearest = {
+          x: npc.sprite.x,
+          y: npc.sprite.y - 64,
+          text: npc.def.id === "mint" ? "[F / คลิก] คุยกับมิ้นท์ · ร้านเมล็ด" : `[F / คลิก] คุยกับ${npc.def.nameTh}`,
+        };
+      }
+    }
+    if (!nearest) {
+      this.npcTalkPrompt?.setVisible(false);
+      return;
+    }
+    if (!this.npcTalkPrompt) {
+      this.npcTalkPrompt = this.add
+        .text(nearest.x, nearest.y, nearest.text, {
+          fontFamily: '"Itim", "Noto Sans Thai", system-ui, sans-serif',
+          fontSize: "10px",
+          color: "#fff8d6",
+          backgroundColor: "rgba(58, 35, 16, 0.88)",
+          padding: { x: 6, y: 2 },
+          resolution: 2,
+        })
+        .setOrigin(0.5, 1)
+        .setDepth(900);
+    } else {
+      if (this.npcTalkPrompt.text !== nearest.text) this.npcTalkPrompt.setText(nearest.text);
+      this.npcTalkPrompt.setPosition(nearest.x, nearest.y).setVisible(true);
+    }
   }
 
   public async refreshWildNodes(): Promise<void> {

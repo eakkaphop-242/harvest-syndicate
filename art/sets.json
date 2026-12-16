@@ -735,6 +735,342 @@
           "what": "a rectangular beach towel lying flat on the ground"
         }
       ]
+    },
+    {
+      "slug": "furniture-home-mint",
+      "th": "ของตกแต่งบ้านมิ้นท์+โมจิ (Demo)",
+      "issue": 268,
+      "dir": "furniture",
+      "sheets": [
+        {
+          "slug": "child-bed",
+          "th": "เตียงเด็ก",
+          "cell": "32x64",
+          "what": "a small simple children's bed with a short wooden frame, small pillow, and a soft patterned blanket in a cheerful color, noticeably smaller than a normal adult bed",
+          "variants": [
+            "warm wood frame, cheerful patterned blanket"
+          ]
+        },
+        {
+          "slug": "plush-toy",
+          "th": "ตุ๊กตา",
+          "cell": "32x32",
+          "what": "a small soft plush toy animal sitting upright, simple rounded shape like a bear or rabbit, friendly and child-appropriate design",
+          "variants": [
+            "soft beige plush, friendly rounded shape"
+          ]
+        },
+        {
+          "slug": "window-seedling-pot",
+          "th": "กระถางต้นกล้าริมหน้าต่าง",
+          "cell": "32x32",
+          "what": "a small terracotta flowerpot with a young green seedling sprouting inside, sitting on a narrow wooden windowsill ledge",
+          "variants": [
+            "terracotta pot, fresh green seedling"
+          ]
+        },
+        {
+          "slug": "stray-dog-cushion",
+          "th": "เบาะหมาจร",
+          "cell": "32x32",
+          "what": "a small worn round cushion mat for a stray dog to sleep on, faint fabric pattern, lying flat and empty with no animal on it",
+          "variants": [
+            "worn fabric, faded warm tone"
+          ]
+        },
+        {
+          "slug": "season-notice-board",
+          "th": "กระดานโน้ต/ปฏิทินฤดู",
+          "cell": "32x64",
+          "what": "a small wooden wall-mounted notice board or seasonal calendar frame, blank inner panel with no readable text so UI can draw on it later, simple frame",
+          "variants": [
+            "plain wood frame, blank panel"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "furniture-home-june-fah",
+      "th": "ของตกแต่งบ้านจูน+ฟ้า",
+      "issue": 269,
+      "dir": "furniture",
+      "sheets": [
+        {
+          "slug": "egg-basket",
+          "th": "ตะกร้าไข่",
+          "cell": "32x32",
+          "what": "a woven wicker basket filled with pale brown eggs, used at a livestock shop or farmhouse kitchen",
+          "variants": [
+            "wicker basket, pale brown eggs"
+          ]
+        },
+        {
+          "slug": "cow-photo",
+          "th": "ภาพวัว",
+          "cell": "32x32",
+          "what": "a small framed wall photo or simple painting of a dairy cow in a farm scene",
+          "variants": [
+            "wooden frame, warm farm scene"
+          ]
+        },
+        {
+          "slug": "feed-bin",
+          "th": "ถังอาหารสัตว์",
+          "cell": "32x32",
+          "what": "a closed sturdy metal feed bin for livestock, plain and functional",
+          "variants": [
+            "dull metal, closed lid"
+          ]
+        },
+        {
+          "slug": "small-mannequin",
+          "th": "หุ่นลองเสื้อเล็ก",
+          "cell": "32x64",
+          "what": "a small simple dress form mannequin for fitting clothes, plain fabric covered torso, smaller than a shop display mannequin",
+          "variants": [
+            "cream fabric cover, small size"
+          ]
+        },
+        {
+          "slug": "cat-cushion",
+          "th": "เบาะแมว",
+          "cell": "32x32",
+          "what": "a small round soft cushion bed for a cat, lying flat and empty with no animal on it",
+          "variants": [
+            "soft round shape, warm fabric"
+          ]
+        },
+        {
+          "slug": "three-generation-photo",
+          "th": "รูปสามรุ่น",
+          "cell": "32x32",
+          "what": "a small framed family photo showing three generations together, a simple warm portrait",
+          "variants": [
+            "wooden frame, warm sepia tone"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "furniture-home-bank-toey",
+      "th": "ของตกแต่งบ้านแบงค์+เต้ย",
+      "issue": 270,
+      "dir": "furniture",
+      "sheets": [
+        {
+          "slug": "wall-tool-rack",
+          "th": "เครื่องมือแขวนผนัง",
+          "cell": "32x32",
+          "what": "a wall-mounted wooden rack holding a few simple blacksmith hand tools hanging neatly",
+          "variants": [
+            "dark wood rack, a few hand tools"
+          ]
+        },
+        {
+          "slug": "small-anvil",
+          "th": "ทั่งเล็ก",
+          "cell": "32x32",
+          "what": "a small compact blacksmith's anvil set on a short wooden stump base, smaller and simpler than a full workshop anvil",
+          "variants": [
+            "dark iron, small stump base"
+          ]
+        },
+        {
+          "slug": "carved-woodwork",
+          "th": "งานไม้แกะสลัก",
+          "cell": "32x32",
+          "what": "a small decorative hand-carved wooden figurine or ornament, simple folk-craft style",
+          "variants": [
+            "warm wood, simple carved shape"
+          ]
+        },
+        {
+          "slug": "stacked-firewood",
+          "th": "กองไม้เรียง",
+          "cell": "32x32",
+          "what": "a neat stack of cut firewood logs piled together",
+          "variants": [
+            "brown bark, neatly stacked"
+          ]
+        },
+        {
+          "slug": "mismatched-dining-table",
+          "th": "โต๊ะอาหารแก้วไม่เข้าชุด",
+          "cell": "64x32",
+          "what": "a simple wooden dining table set with a few drinking cups on top that are deliberately mismatched in shape and color",
+          "variants": [
+            "plain table, mismatched cups"
+          ]
+        },
+        {
+          "slug": "childhood-siblings-photo",
+          "th": "รูปพี่น้องวัยเด็ก",
+          "cell": "32x32",
+          "what": "a small framed photo of two young brothers together as children, a warm nostalgic portrait",
+          "variants": [
+            "wooden frame, warm nostalgic tone"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "furniture-home-may",
+      "th": "ของตกแต่งบ้านเมย์",
+      "issue": 271,
+      "dir": "furniture",
+      "sheets": [
+        {
+          "slug": "cooking-pot",
+          "th": "หม้อแกง",
+          "cell": "32x32",
+          "what": "a large simmering cooking pot with its lid slightly ajar, used for Thai curry soup",
+          "variants": [
+            "dark pot, lid slightly ajar"
+          ]
+        },
+        {
+          "slug": "spice-shelf",
+          "th": "ชั้นเครื่องปรุง/ชาม",
+          "cell": "32x64",
+          "what": "a small wooden wall shelf holding a few spice jars and stacked bowls",
+          "variants": [
+            "wood shelf, jars and bowls"
+          ]
+        },
+        {
+          "slug": "apron",
+          "th": "ผ้ากันเปื้อน",
+          "cell": "32x32",
+          "what": "a cloth kitchen apron draped over the back of a chair",
+          "variants": [
+            "warm cloth, simple apron shape"
+          ]
+        },
+        {
+          "slug": "food-box-for-others",
+          "th": "กล่องอาหารเผื่อคนอื่น",
+          "cell": "32x32",
+          "what": "a stacked set of simple takeaway food containers, ready to be given away to someone",
+          "variants": [
+            "simple containers, neatly stacked"
+          ]
+        },
+        {
+          "slug": "may-leo-photo",
+          "th": "รูปเมย์กับเลโอ",
+          "cell": "32x32",
+          "what": "a small framed photo of an adult woman and her older brother together, a warm sibling portrait",
+          "variants": [
+            "wooden frame, warm portrait tone"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "furniture-home-leo",
+      "th": "ของตกแต่งบ้านเลโอ",
+      "issue": 272,
+      "dir": "furniture",
+      "sheets": [
+        {
+          "slug": "small-desk",
+          "th": "โต๊ะทำงานเล็ก",
+          "cell": "64x32",
+          "what": "a small modest wooden work desk, slightly cluttered, used for home paperwork",
+          "variants": [
+            "plain wood desk, slightly cluttered"
+          ]
+        },
+        {
+          "slug": "folded-town-flag",
+          "th": "ธงเมืองพับ",
+          "cell": "32x32",
+          "what": "a town flag neatly folded and set upright in a small stand, not flying",
+          "variants": [
+            "folded cloth, small wooden stand"
+          ]
+        },
+        {
+          "slug": "messy-documents",
+          "th": "เอกสารไม่เรียบร้อย/กระดานเตือนส่วนตัว",
+          "cell": "32x32",
+          "what": "a small messy stack of loose papers beside a personal reminder corkboard with a few blank note cards pinned, no readable text",
+          "variants": [
+            "loose papers, blank corkboard notes"
+          ]
+        },
+        {
+          "slug": "vase-from-may",
+          "th": "แจกันดอกไม้หรือถ้วยจากเมย์",
+          "cell": "32x32",
+          "what": "a simple ceramic flower vase with a few flowers in it, a warm handmade-looking gift",
+          "variants": [
+            "ceramic vase, a few flowers"
+          ]
+        },
+        {
+          "slug": "leo-siblings-photo",
+          "th": "รูปพี่น้องเลโอกับเมย์",
+          "cell": "32x32",
+          "what": "a small framed photo of two adult siblings together, a warm family portrait",
+          "variants": [
+            "wooden frame, warm family tone"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "furniture-home-ice",
+      "th": "ของตกแต่งบ้านไอซ์",
+      "issue": 273,
+      "dir": "furniture",
+      "sheets": [
+        {
+          "slug": "uniform-rack",
+          "th": "ราวเครื่องแบบ",
+          "cell": "32x64",
+          "what": "a wall-mounted clothes rack holding one hung police uniform jacket",
+          "variants": [
+            "dark uniform jacket, simple rack"
+          ]
+        },
+        {
+          "slug": "small-case-board",
+          "th": "กระดานคดีเล็ก",
+          "cell": "32x32",
+          "what": "a small personal case corkboard with a few blank note cards pinned and string connecting them, no readable text",
+          "variants": [
+            "corkboard, blank pinned notes"
+          ]
+        },
+        {
+          "slug": "equipment-box",
+          "th": "กล่องอุปกรณ์",
+          "cell": "32x32",
+          "what": "a closed sturdy equipment storage box, plain and official looking",
+          "variants": [
+            "plain box, sturdy official look"
+          ]
+        },
+        {
+          "slug": "coffee-set",
+          "th": "ชุดกาแฟ/แก้วสำรอง",
+          "cell": "32x32",
+          "what": "a simple coffee pot with a couple of spare cups beside it",
+          "variants": [
+            "dark coffee pot, spare cups"
+          ]
+        },
+        {
+          "slug": "bank-toey-relatives-photo",
+          "th": "รูปญาติแบงค์–เต้ย",
+          "cell": "32x32",
+          "what": "a small framed photo of two young adult male cousins together, a warm family portrait",
+          "variants": [
+            "wooden frame, warm family tone"
+          ]
+        }
+      ]
     }
   ]
 }

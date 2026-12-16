@@ -2,6 +2,7 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { BALANCE } from "../../../shared/balance-config.js";
 import { CROPS } from "../../../shared/crops.js";
 import { baseSellPrice, parseCropItem, seedItemId, starMultiplier } from "../../../shared/items.js";
+import { fishShopSellPrice } from "../../../shared/fishing.js";
 import { marketMultiplier, recover, sellQuote } from "../../../shared/market.js";
 import { freshView } from "../../../shared/spoilage.js";
 import { GameError } from "../../core/errors.js";
@@ -147,7 +148,7 @@ export async function sellCrop(
     const fresh = freshView(row, "backpack", now);
     if (fresh.rotten) throw new GameError("inventory.wrong_store");
 
-    const base = baseSellPrice(row.itemId);
+    const base = baseSellPrice(row.itemId) ?? fishShopSellPrice(row.itemId);
     if (base == null) throw new GameError("inventory.wrong_store");
 
     const winter = season === "winter" ? BALANCE.crops.winterSellMultiplier : 1;

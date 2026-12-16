@@ -11,6 +11,7 @@ import { boatModule } from "./boat/index.js";
 import { fishingModule } from "./fishing/index.js";
 import { questsModule } from "./quests/index.js";
 import { upgradesModule } from "./upgrades/index.js";
+import { chatModule } from "./chat/index.js";
 
 // เพิ่มโมดูลของแต่ละ Domain ที่นี่ (หนึ่งบรรทัดต่อโมดูล) — ดู docs/tech/19-tech-foundation.md
 export function registerAllModules() {
@@ -25,5 +26,6 @@ export function registerAllModules() {
   registerModule(fishingModule);
   registerModule(questsModule);
   registerModule(upgradesModule);
+  registerModule(chatModule);
   if (process.env.NODE_ENV !== "production") registerModule(devModule); // ลอง protocol บนเครื่อง
 }

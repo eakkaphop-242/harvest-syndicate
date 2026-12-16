@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createMemoryDb } from "../../db/memory-db.js";
 import { farmPlots, inventoryItems, players } from "../../db/schema/index.js";
 import type { Database } from "../../db/types.js";
-import { expandLand, getUpgradesState, listZoneLandLevels, upgradeTool } from "./service.js";
+import { eatCropFromBackpack, expandLand, getUpgradesState, listZoneLandLevels, upgradeTool } from "./service.js";
 
 describe("upgrades module (tools & B6 land expansion)", () => {
   let db: Database;
@@ -64,5 +64,22 @@ describe("upgrades module (tools & B6 land expansion)", () => {
 
   it("rejects land expansion when cash is insufficient", async () => {
     await expect(expandLand(db, playerId)).rejects.toThrow("ledger.insufficient_funds");
+  });
+
+  it("eats a fresh crop from backpack to restore stamina", async () => {
+    const now = Date.now();
+    await db.update(players).set({ stamina: 50, staminaAt: new Date(now) }).where(eq(players.id, playerId));
+    await db.insert(inventoryItems).values({
+      playerId,
+      container: "backpack",
+      slot: 5,
+      itemId: "crop.spring.fast",
+      qty: 2,
+      star: 3,
+      rotten: false,
+    });
+    const res = await eatCropFromBackpack(db, playerId, 5, now);
+    expect(res.restored).toBe(18);
+    expect(res.stamina).toBe(68);
   });
 });

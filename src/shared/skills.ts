@@ -61,3 +61,39 @@ export function farmingSkillFromXp(rawXp: number): FarmingSkillView {
     star5BonusPct,
   };
 }
+
+export const SKILL_IDS = ["farming", "fishing", "stealth", "defense"] as const;
+export type SkillId = (typeof SKILL_IDS)[number];
+
+export interface SkillSummaryView {
+  skill: SkillId;
+  nameTh: string;
+  hintTh: string;
+  level: number;
+  maxLevel: number;
+  xp: number;
+  currentLevelXp: number;
+  nextLevelXp: number | null;
+}
+
+export const SKILL_META: Record<SkillId, { nameTh: string; hintTh: string }> = {
+  farming: { nameTh: "ทำฟาร์ม", hintTh: "พรวน/รดน้ำ +2 · หว่าน +4 · เก็บเกี่ยว +12 EXP" },
+  fishing: { nameTh: "ตกปลา", hintTh: "ตกปลาสำเร็จ +15 EXP (ปลาระดับสูงได้เพิ่ม)" },
+  stealth: { nameTh: "ลอบเร้น", hintTh: "เริ่มร่ายขโมย +10 EXP" },
+  defense: { nameTh: "ป้องกันตัว", hintTh: "หวดไล่ผู้บุกรุก +12 EXP" },
+};
+
+export function skillSummaryFromXp(skill: SkillId, rawXp: number): SkillSummaryView {
+  const base = farmingSkillFromXp(rawXp);
+  const meta = SKILL_META[skill];
+  return {
+    skill,
+    nameTh: meta.nameTh,
+    hintTh: meta.hintTh,
+    level: base.level,
+    maxLevel: base.maxLevel,
+    xp: base.xp,
+    currentLevelXp: base.currentLevelXp,
+    nextLevelXp: base.nextLevelXp,
+  };
+}

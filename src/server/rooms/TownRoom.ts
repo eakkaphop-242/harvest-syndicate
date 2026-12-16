@@ -21,6 +21,7 @@ import { getGround, setGroundListener } from "../modules/inventory/index.js";
 import type { GroundRow } from "../modules/inventory/ground.js";
 import { findTarget } from "../modules/crime/service.js";
 import { setFishingNotifier } from "../modules/fishing/index.js";
+import { setChatRoom } from "../modules/chat/index.js";
 
 // คิวและ limiter ใช้ร่วมทุกห้อง — ผู้เล่นคนเดียวมีคิวเดียวแม้เปิดหลายห้อง/แท็บ
 // สร้างตอนห้องแรกเปิด (หลัง registerAllModules) ไม่ใช่ตอน import
@@ -97,6 +98,10 @@ export class TownRoom extends Room<{ state: TownState }> {
     // ส่งถึงผู้เล่นตาม playerId (ไม่ออนไลน์ = ไม่ส่ง · เจ้าของออฟไลน์ดูใน Absence Summary)
     const send = (playerId: number, type: string, payload: unknown) => this.byPlayer.get(playerId)?.send(type, payload);
     setFishingNotifier({ catch: (id, p) => send(id, ServerMessages.fishingCatch, p) });
+    setChatRoom({
+      broadcast: (msg) => this.broadcast(ServerMessages.chatMessage, msg),
+      playerName: (sessionId) => this.state.players.get(sessionId)?.name ?? "",
+    });
     const locate = (playerId: number) => {
       const c = this.byPlayer.get(playerId);
       return c ? movement.locate(c.sessionId) : null;

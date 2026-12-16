@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
+import { fishShopSellPrice } from "./fishing.js";
 import {
   buildLandLevelsView,
+  cropEatStamina,
   LAND_MAX_LEVEL,
   nextLandPrice,
   nextToolTier,
   parseToolItem,
   TOOL_UPGRADE_PRICE,
   toolAoELabelTh,
+  toolAoEOffsetsForTier,
 } from "./upgrades.js";
 
 describe("shared upgrades (tools & B6 land expansion)", () => {
@@ -36,5 +39,18 @@ describe("shared upgrades (tools & B6 land expansion)", () => {
     expect(nextLandPrice(1)).toBe(3000);
     expect(nextLandPrice(2)).toBe(7000);
     expect(nextLandPrice(6)).toBeNull();
+  });
+
+  it("computes multi-tile tool AoE offsets, crop eat stamina, and fish direct shop prices", () => {
+    expect(toolAoEOffsetsForTier("wood", "down")).toHaveLength(1);
+    expect(toolAoEOffsetsForTier("copper", "down")).toHaveLength(3);
+    expect(toolAoEOffsetsForTier("iron", "right")).toHaveLength(5);
+    expect(toolAoEOffsetsForTier("gold", "up")).toHaveLength(9);
+    expect(toolAoEOffsetsForTier("iridium", "left")).toHaveLength(18);
+    expect(cropEatStamina("crop.spring.fast", 1)).toBe(12);
+    expect(cropEatStamina("crop.spring.fast", 5)).toBe(24);
+    expect(cropEatStamina("seed.spring.fast", 1)).toBeNull();
+    expect(fishShopSellPrice("fish.silver-barb")).toBe(35);
+    expect(fishShopSellPrice("fish.grouper")).toBe(180);
   });
 });

@@ -1,6 +1,7 @@
 import { h } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { BALANCE } from "../../shared/balance-config.js";
+import { cropEatStamina } from "../../shared/upgrades.js";
 import type { BagItem } from "../game/game-hud-model.js";
 import { describeItemTh, freshnessLabelTh } from "../game/economy-model.js";
 import { ItemIcon } from "./item-icon.js";
@@ -13,6 +14,7 @@ export interface BackpackModalProps {
   feedback: { tone: "ok" | "err"; text: string } | null;
   onSelectHotbarSlot: (slot: number) => void;
   onMakeCompost: (bags: number) => void;
+  onEatCrop?: (slot: number) => void;
   onClose: () => void;
 }
 
@@ -23,6 +25,7 @@ export function BackpackModal({
   feedback,
   onSelectHotbarSlot,
   onMakeCompost,
+  onEatCrop,
   onClose,
 }: BackpackModalProps) {
   const [focusedSlot, setFocusedSlot] = useState<number>(selectedSlot);
@@ -55,6 +58,10 @@ export function BackpackModal({
   const focusedItem = bySlot.get(focusedSlot) ?? null;
   const focusedInfo = focusedItem ? describeItemTh(focusedItem.itemId) : null;
   const focusedFresh = focusedItem?.freshness ? freshnessLabelTh(focusedItem.freshness) : null;
+  const focusedEatGain =
+    focusedItem && focusedItem.freshness !== "rotten"
+      ? cropEatStamina(focusedItem.itemId, focusedItem.star)
+      : null;
 
   return h(
     "div",
@@ -167,6 +174,19 @@ export function BackpackModal({
                         : null,
                     ),
                   ),
+                  focusedEatGain != null && onEatCrop
+                    ? h(
+                        "button",
+                        {
+                          type: "button",
+                          class: "econ-btn is-primary",
+                          style: { marginLeft: "auto" },
+                          disabled: busy,
+                          onClick: () => onEatCrop(focusedItem.slot),
+                        },
+                        `กิน (+${focusedEatGain} พลังกาย)`,
+                      )
+                    : null,
                 ]
               : h(
                   "div",

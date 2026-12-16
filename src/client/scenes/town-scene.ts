@@ -322,6 +322,7 @@ export class TownScene extends Phaser.Scene {
   private reqSeq = 0;
 
   private avatars = new Map<string, PlayerAvatar>();
+  private speechBubbles = new Map<string, { label: Phaser.GameObjects.Text; expiresAt: number }>();
   private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
   private wasd?: {
     W: Phaser.Input.Keyboard.Key;
@@ -645,6 +646,10 @@ export class TownScene extends Phaser.Scene {
       npc.label.destroy();
     }
     this.npcActors.clear();
+    for (const b of this.speechBubbles.values()) {
+      b.label.destroy();
+    }
+    this.speechBubbles.clear();
     for (const sign of this.plotSignLabels.values()) {
       sign.destroy();
     }
@@ -1947,6 +1952,45 @@ export class TownScene extends Phaser.Scene {
       void this.refreshLandLevels();
     }
     this.syncLockedLandZones();
+    this.updateSpeechBubbles();
+  }
+
+  public showSpeechBubble(sessionId: string, text: string): void {
+    const existing = this.speechBubbles.get(sessionId);
+    if (existing) {
+      existing.label.destroy();
+      this.speechBubbles.delete(sessionId);
+    }
+    const avatar = this.avatars.get(sessionId);
+    if (!avatar || !avatar.sprite.visible) return;
+    const clipped = text.length > 48 ? `${text.slice(0, 47)}…` : text;
+    const label = this.add
+      .text(avatar.sprite.x, avatar.sprite.y - 54, clipped, {
+        fontFamily: '"Itim", "Noto Sans Thai", system-ui, sans-serif',
+        fontSize: "11px",
+        color: "#3a2310",
+        backgroundColor: "rgba(255, 248, 230, 0.94)",
+        padding: { x: 7, y: 3 },
+        wordWrap: { width: 150 },
+        align: "center",
+        resolution: 2,
+      })
+      .setOrigin(0.5, 1)
+      .setDepth(avatar.sprite.y + 60);
+    this.speechBubbles.set(sessionId, { label, expiresAt: Date.now() + 5_500 });
+  }
+
+  private updateSpeechBubbles() {
+    const now = Date.now();
+    for (const [sid, entry] of this.speechBubbles) {
+      const avatar = this.avatars.get(sid);
+      if (now >= entry.expiresAt || !avatar || !avatar.sprite.visible) {
+        entry.label.destroy();
+        this.speechBubbles.delete(sid);
+      } else {
+        entry.label.setPosition(avatar.sprite.x, avatar.sprite.y - 54).setDepth(avatar.sprite.y + 60);
+      }
+    }
   }
 
   public async refreshLandLevels(): Promise<void> {

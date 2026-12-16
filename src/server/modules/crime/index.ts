@@ -6,6 +6,7 @@ import { productiveStaminaLast24h } from "../../db/stamina.js";
 import { getFarm } from "../farm/index.js";
 import { getMovement } from "../movement/index.js";
 import { getGround } from "../inventory/index.js";
+import { addSkillXp } from "../quests/skills.js";
 import { createTheft, type CrimeWorld, type Theft, type TheftNotifier } from "./service.js";
 
 /** ห้องเกมลงทะเบียนช่องทางส่งข้อความถึงผู้เล่น + ตัวละครในโลกไว้ที่นี่ (ยังไม่มีห้อง = ไม่ส่ง/หวดไม่ได้) */
@@ -54,7 +55,9 @@ export const crimeModule: GameModule = {
         const playerId = who(ctx);
         const body = getMovement().locate(ctx.sessionId);
         if (!body || body.away) throw new GameError("not_allowed");
-        await getTheft().start(runtime().db, { playerId, body, ...d }, Date.now());
+        const now = Date.now();
+        await getTheft().start(runtime().db, { playerId, body, ...d }, now);
+        await addSkillXp(runtime().db, playerId, "stealth", 10, now);
       },
     },
     {
@@ -69,7 +72,9 @@ export const crimeModule: GameModule = {
         const playerId = who(ctx);
         const body = getMovement().locate(ctx.sessionId);
         if (!body || body.away) throw new GameError("not_allowed");
-        await getTheft().swat(runtime().db, { playerId, body, ...d }, Date.now());
+        const now = Date.now();
+        await getTheft().swat(runtime().db, { playerId, body, ...d }, now);
+        await addSkillXp(runtime().db, playerId, "defense", 12, now);
       },
     },
   ],

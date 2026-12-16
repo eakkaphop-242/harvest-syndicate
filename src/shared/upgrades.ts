@@ -1,4 +1,6 @@
 import { BALANCE } from "./balance-config.js";
+import { parseCropItem } from "./items.js";
+import type { Facing } from "./tilemap.js";
 
 export const TOOL_KINDS = ["hoe", "wateringCan", "axe", "pickaxe", "scythe"] as const;
 export type ToolKind = (typeof TOOL_KINDS)[number];
@@ -93,4 +95,53 @@ export function buildLandLevelsView(currentLevel: number): LandLevelView[] {
 export function nextLandPrice(currentLevel: number): number | null {
   if (currentLevel < 1 || currentLevel >= LAND_MAX_LEVEL) return null;
   return BALANCE.land.levels[currentLevel]!.price;
+}
+
+/** ช่องเป้าหมาย AoE ของจอบ/บัวรดน้ำตามระดับเครื่องมือ (wood 1×1, copper 1×3, iron 1×5, gold 3×3, iridium 3×6) */
+export function toolAoEOffsetsForTier(tier: ToolTier, facing: Facing): Array<{ dx: number; dy: number }> {
+  const fwd =
+    facing === "up"
+      ? { x: 0, y: -1 }
+      : facing === "down"
+        ? { x: 0, y: 1 }
+        : facing === "left"
+          ? { x: -1, y: 0 }
+          : { x: 1, y: 0 };
+  const side = { x: -fwd.y, y: fwd.x };
+  const out: Array<{ dx: number; dy: number }> = [];
+  const push = (f: number, s: number) => out.push({ dx: fwd.x * f + side.x * s, dy: fwd.y * f + side.y * s });
+
+  if (tier === "copper") {
+    for (let f = 0; f < 3; f++) push(f, 0);
+    return out;
+  }
+  if (tier === "iron") {
+    for (let f = 0; f < 5; f++) push(f, 0);
+    return out;
+  }
+  if (tier === "gold") {
+    for (let f = 0; f < 3; f++) for (let s = -1; s <= 1; s++) push(f, s);
+    return out;
+  }
+  if (tier === "iridium") {
+    for (let f = 0; f < 6; f++) for (let s = -1; s <= 1; s++) push(f, s);
+    return out;
+  }
+  return [{ dx: 0, dy: 0 }];
+}
+
+const CROP_STAMINA_BY_SLOT: Record<string, number> = {
+  fast: 12,
+  mid: 18,
+  regrow: 20,
+  premium: 30,
+};
+
+/** พลังกายที่ฟื้นได้จากการกินผลผลิตสด (B5 เบื้องต้น — ผักเน่ากินไม่ได้) */
+export function cropEatStamina(itemId: string, star: number | null | undefined): number | null {
+  const c = parseCropItem(itemId);
+  if (!c || c.kind !== "crop") return null;
+  const base = CROP_STAMINA_BY_SLOT[c.slot] ?? 12;
+  const starBonus = Math.max(0, (star ?? 1) - 1) * 3;
+  return base + starBonus;
 }

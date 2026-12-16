@@ -5,10 +5,14 @@ import { GameError } from "../../core/errors.js";
 import type { GameModule } from "../../core/module.js";
 import { runtime } from "../../core/runtime.js";
 import { getAccounts } from "../account/index.js";
-import { expandLand, getUpgradesState, listZoneLandLevels, upgradeTool } from "./service.js";
+import { eatCropFromBackpack, expandLand, getUpgradesState, listZoneLandLevels, upgradeTool } from "./service.js";
 
 const upgradeToolBody = z.object({
   kind: z.enum(TOOL_KINDS),
+});
+
+const eatBody = z.object({
+  slot: z.number().int().min(0).max(99),
 });
 
 function bearerOf(req: Request): string | null {
@@ -78,6 +82,29 @@ export const upgradesModule: GameModule = {
       }
       try {
         const result = await expandLand(runtime().db, auth.playerId);
+        res.json({ ok: true, ...result });
+      } catch (err) {
+        if (err instanceof GameError) {
+          res.status(400).json({ code: err.code });
+          return;
+        }
+        throw err;
+      }
+    });
+
+    app.post("/api/inventory/eat", async (req, res) => {
+      const auth = await requirePlayer(req);
+      if (!auth.ok) {
+        res.status(auth.status).json({ code: auth.code });
+        return;
+      }
+      const parsed = eatBody.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ code: "invalid_payload" });
+        return;
+      }
+      try {
+        const result = await eatCropFromBackpack(runtime().db, auth.playerId, parsed.data.slot);
         res.json({ ok: true, ...result });
       } catch (err) {
         if (err instanceof GameError) {

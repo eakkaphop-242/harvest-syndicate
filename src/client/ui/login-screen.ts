@@ -1,7 +1,8 @@
 import { h, type ComponentChildren } from "preact";
 import type { StoreId } from "../../shared/inventory.js";
-import type { FarmingSkillView } from "../../shared/skills.js";
-import type { CharacterAppearance, CharacterCreateInput } from "../../shared/protocol.js";
+import type { FarmingSkillView, SkillSummaryView } from "../../shared/skills.js";
+import type { CharacterAppearance, CharacterCreateInput, ChatMessage } from "../../shared/protocol.js";
+import type { OnlinePlayerView } from "./town-chat.js";
 import { CharacterCreator } from "./character-creator.js";
 import { CharacterBaseWipPreview } from "./character-base-wip-preview.js";
 import { TownHud, type AdminAction, type EconomyAction, type OnboardingAction, type TownHudToast } from "./town-hud.js";
@@ -47,7 +48,10 @@ export type LoginState =
       npcQuestCompletedText?: string | null;
       journalOpen?: boolean;
       farmingSkill?: FarmingSkillView | null;
+      allSkills?: readonly SkillSummaryView[];
       questsSnapshot?: QuestsSnapshot | null;
+      chatMessages?: readonly ChatMessage[];
+      onlinePlayers?: readonly OnlinePlayerView[];
       frontFarmTile?: FarmTileView | null;
       theftCast?: TheftCastState | null;
       raidAlert?: RaidAlertState | null;
@@ -217,7 +221,10 @@ export function LoginScreen({
       npcQuestCompletedText: state.npcQuestCompletedText ?? null,
       journalOpen: state.journalOpen ?? false,
       farmingSkill: state.farmingSkill ?? null,
+      allSkills: state.allSkills ?? [],
       questsSnapshot: state.questsSnapshot ?? null,
+      chatMessages: state.chatMessages ?? [],
+      onlinePlayers: state.onlinePlayers ?? [],
       frontFarmTile: state.frontFarmTile ?? null,
       theftCast: state.theftCast ?? null,
       raidAlert: state.raidAlert ?? null,

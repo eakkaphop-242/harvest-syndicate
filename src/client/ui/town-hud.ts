@@ -2,7 +2,8 @@ import { h } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { StoreId } from "../../shared/inventory.js";
 import type { Season } from "../../shared/items.js";
-import type { FarmingSkillView } from "../../shared/skills.js";
+import type { FarmingSkillView, SkillSummaryView } from "../../shared/skills.js";
+import type { ChatMessage } from "../../shared/protocol.js";
 import { formatZoneLabel, type AdminInspectorState } from "../scenes/town-scene.js";
 import type { MinimapSnapshot } from "../game/minimap-builder.js";
 import type { OnboardingState } from "../game/onboarding-model.js";
@@ -19,6 +20,7 @@ import type { ToolKind } from "../../shared/upgrades.js";
 import type { UpgradesSnapshot } from "../../server/modules/upgrades/service.js";
 import { ShopModal } from "./shop-modal.js";
 import { StorageModal } from "./storage-modal.js";
+import { TownChat, type OnlinePlayerView } from "./town-chat.js";
 import {
   describeItem,
   type CharacterHudSnapshot,
@@ -48,6 +50,8 @@ export type EconomyAction =
   | { kind: "open-backpack" }
   | { kind: "close-backpack" }
   | { kind: "make-compost"; bags: number }
+  | { kind: "eat-crop"; slot: number }
+  | { kind: "send-chat"; text: string }
   | { kind: "open-mailbox" }
   | { kind: "close-mailbox" }
   | { kind: "pay-bill"; billId: number }
@@ -89,7 +93,10 @@ type TownHudProps = {
   npcQuestCompletedText?: string | null;
   journalOpen?: boolean;
   farmingSkill?: FarmingSkillView | null;
+  allSkills?: readonly SkillSummaryView[];
   questsSnapshot?: QuestsSnapshot | null;
+  chatMessages?: readonly ChatMessage[];
+  onlinePlayers?: readonly OnlinePlayerView[];
   frontFarmTile?: FarmTileView | null;
   theftCast?: TheftCastState | null;
   raidAlert?: RaidAlertState | null;
@@ -160,7 +167,10 @@ export function TownHud({
   npcQuestCompletedText = null,
   journalOpen = false,
   farmingSkill = null,
+  allSkills = [],
   questsSnapshot = null,
+  chatMessages = [],
+  onlinePlayers = [],
   frontFarmTile = null,
   theftCast = null,
   raidAlert = null,
@@ -932,6 +942,7 @@ export function TownHud({
             onEconomyAction?.({ kind: "close-backpack" });
           },
           onMakeCompost: (bags) => onEconomyAction?.({ kind: "make-compost", bags }),
+          onEatCrop: (slot) => onEconomyAction?.({ kind: "eat-crop", slot }),
           onClose: () => onEconomyAction?.({ kind: "close-backpack" }),
         })
       : null,
@@ -952,6 +963,7 @@ export function TownHud({
     journalOpen
       ? h(JournalModal, {
           farmingSkill,
+          allSkills,
           quests: questsSnapshot,
           bag: character?.backpack ?? [],
           onClose: () => onEconomyAction?.({ kind: "close-journal" }),
@@ -971,6 +983,16 @@ export function TownHud({
           onClose: () => onEconomyAction?.({ kind: "close-npc" }),
         })
       : null,
+
+    // Bottom-left Town Chat & Online Villagers
+    h(TownChat, {
+      messages: chatMessages,
+      onlinePlayers,
+      disabled: Boolean(
+        shopOpen || activeStore || backpackOpen || mailboxOpen || journalOpen || npcDialogue || menuOpen || mapOpen,
+      ),
+      onSend: (text) => onEconomyAction?.({ kind: "send-chat", text }),
+    }),
 
     // Raid Alert Banner (D1/D3)
     raidAlert

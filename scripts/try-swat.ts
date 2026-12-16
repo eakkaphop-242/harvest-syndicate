@@ -10,6 +10,7 @@ import { createMemoryDb } from "../src/server/db/memory-db.js";
 import { accounts, groundItems, inventoryItems, players, theftEvents, weatherDays } from "../src/server/db/schema/index.js";
 import { productiveStaminaLast24h, recordStaminaSpend } from "../src/server/db/stamina.js";
 import { createTheft, findTarget } from "../src/server/modules/crime/service.js";
+import { acceptGuardContract, activeEmployersForGuard, cancelGuardContract, createGuardContract } from "../src/server/modules/contracts/service.js";
 import { createFarm, type FarmAction } from "../src/server/modules/farm/service.js";
 import { standInFarmRules } from "../src/server/modules/farm/stand-in-rules.js";
 import { createGround } from "../src/server/modules/inventory/ground.js";
@@ -56,6 +57,7 @@ const ground = createGround({ maps, farm, listener: { added: (r) => inbox.push(`
 const theft = createTheft({
   maps, farm, ground,
   staminaUsedLast24h: productiveStaminaLast24h, // ตัวเดียวกับ server (#132)
+  guardEmployersOf: activeEmployersForGuard,
   notify: {
     raidAlert: (to, p) => inbox.push(`📣 ถึง${name.get(to)}: มีคนกำลังขโมยช่อง (${p.tileX},${p.tileY})`),
     raidEnded: (to, p) => inbox.push(`📣 ถึง${name.get(to)}: การขโมยจบ → ${p.outcome}`),
@@ -154,6 +156,25 @@ const life = BALANCE.theft.groundDespawnSeconds * 1000;
 now = g2!.createdAt.getTime() + life;
 check(`18) ไม่มีใครเก็บ ${BALANCE.theft.groundDespawnSeconds / 60} นาที → ของหายจากพื้น`, await pickup(black, g2!.tx, g2!.ty), "inventory.nothing_here");
 check("   ...ห้องล้างแถวออกจาก DB", await ground.sweep(db, now), 1);
+
+// ทดสอบบอดี้การ์ดมีสัญญาจ้าง F1 (#133): ขาวจ้างดำ 5 นาที → นับ hits รวมกัน + จองของให้ขาว
+now += BALANCE.theft.farmDamageCapWindowHours * H + SW.hitsWindowSeconds * 1000;
+await recordStaminaSpend(db, { playerId: red, action: "water", amount: BALANCE.antiAlt.minStaminaLast24h, at: new Date(now) });
+await db.update(players).set({ stamina: BALANCE.stamina.max, staminaAt: new Date(now) }).where(eq(players.id, white));
+await db.update(players).set({ stamina: BALANCE.stamina.max, staminaAt: new Date(now) }).where(eq(players.id, black));
+const contract = await createGuardContract(db, { employerId: white, guardId: black, wage: 0, durationSeconds: 300 }, now);
+await acceptGuardContract(db, { contractId: contract.id, guardId: black }, now);
+check("19) แดงขโมยช่อง (18,10) (หลังพ้น 24 ชม.)", await steal(18), "ok");
+now += CAST;
+for (const j of theft.tick(now, (id) => bodies.get(id) ?? null)) await j.run(db);
+await swat(white, 1000);
+await swat(black, 1000);
+const guardDrop = await swat(black, 1000);
+check("20) ขาว 1 ที + ดำ (บอดี้การ์ดมีสัญญา) 2 ที → ของหล่น", typeof guardDrop === "object" && guardDrop.dropped.map((d) => `${d.itemId}×${d.qty}`), ["crop.spring.fast×1"]);
+const [g3] = await db.select().from(groundItems);
+check("   ...บอดี้การ์ดเก็บเองไม่ได้ (จองให้ขาว)", await pickup(black, g3!.tx, g3!.ty), "inventory.reserved");
+check("   ...ขาว (เจ้าของฟาร์ม) เก็บคืนได้", await pickup(white, g3!.tx, g3!.ty), "ok");
+await cancelGuardContract(db, { contractId: contract.id, actorId: white }, now);
 
 console.log(`\nผล: ${fail ? "ไม่ผ่าน" : "ผ่าน"} ${pass}/${pass + fail}`);
 await close();

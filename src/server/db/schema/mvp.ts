@@ -56,3 +56,28 @@ export const playerQuests = pgTable(
   },
   (t) => [index("player_quests_player_status_idx").on(t.playerId, t.status)],
 );
+
+/** สัญญาจ้างบอดี้การ์ดเฝ้าฟาร์ม (F1 / #133 — พักเงินกลาง Escrow, หมดอายุ/ยกเลิก = หมดสิทธิ์ทันที) */
+export const guardContracts = pgTable(
+  "guard_contracts",
+  {
+    id: serial("id").primaryKey(),
+    employerId: integer("employer_id")
+      .notNull()
+      .references(() => players.id, { onDelete: "cascade" }),
+    guardId: integer("guard_id")
+      .notNull()
+      .references(() => players.id, { onDelete: "cascade" }),
+    wage: integer("wage").notNull().default(0),
+    durationSeconds: integer("duration_seconds").notNull(),
+    status: text("status").notNull().default("pending"), // "pending" | "active" | "completed" | "cancelled"
+    startsAt: tstz("starts_at"),
+    endsAt: tstz("ends_at"),
+    createdAt: tstz("created_at").notNull().defaultNow(),
+    endedAt: tstz("ended_at"),
+  },
+  (t) => [
+    index("guard_contracts_employer_status_idx").on(t.employerId, t.status),
+    index("guard_contracts_guard_status_idx").on(t.guardId, t.status),
+  ],
+);

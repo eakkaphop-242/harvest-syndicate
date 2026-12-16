@@ -84,6 +84,38 @@
     3
    ],
    "room": "interior-home-may-t1"
+  },
+  "npc-home-june-fah": {
+   "sprite": "npc-home-family",
+   "size": [
+    6,
+    3
+   ],
+   "room": "interior-home-june-fah-t1"
+  },
+  "npc-home-bank-toey": {
+   "sprite": "npc-home-family",
+   "size": [
+    6,
+    3
+   ],
+   "room": "interior-home-bank-toey-t1"
+  },
+  "npc-home-leo": {
+   "sprite": "npc-home-single",
+   "size": [
+    5,
+    3
+   ],
+   "room": "interior-home-leo-t1"
+  },
+  "npc-home-ice": {
+   "sprite": "npc-home-single",
+   "size": [
+    5,
+    3
+   ],
+   "room": "interior-home-ice-t1"
   }
  },
  "lots": {

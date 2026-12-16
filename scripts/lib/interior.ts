@@ -24,6 +24,11 @@ export const ROOM_SIZE: Record<string, [number, number]> = {
   "interior-pet-fashion-shop-t1": [10, 8],
   "interior-town-hall-t1": [16, 10],
   "interior-police-station-t1": [14, 9],
+  "interior-home-may-t1": [8, 6],
+  "interior-home-june-fah-t1": [10, 7],
+  "interior-home-bank-toey-t1": [10, 7],
+  "interior-home-leo-t1": [8, 6],
+  "interior-home-ice-t1": [8, 6],
 };
 
 export type Status = "ok" | "fail" | "warn";

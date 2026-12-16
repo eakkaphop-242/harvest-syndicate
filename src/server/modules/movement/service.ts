@@ -41,6 +41,19 @@ export function createMovement(maps: Map<string, GameMap>, params: MoveParams, s
     p.boating = false;
     p.boatFacing = "down";
   };
+  const slideBoat = (map: GameMap, from: number, delta: number, box: (position: number) => ReturnType<typeof boxOf>) => {
+    if (!delta) return from;
+    const direction = Math.sign(delta);
+    const distance = Math.abs(delta);
+    if (!boatBlocked(map, box(from + delta), 0)) return from + delta;
+    let safe = 0, blockedDistance = distance;
+    for (let i = 0; i < 16; i++) {
+      const mid = (safe + blockedDistance) / 2;
+      if (boatBlocked(map, box(from + direction * mid), 0)) blockedDistance = mid;
+      else safe = mid;
+    }
+    return from + direction * safe;
+  };
   const boatStep = (map: GameMap, p: Mover, i: MoveIntent, dtMs: number, pp: MoveParams): Mover => {
     if (!i.dx && !i.dy) return p;
     const len = Math.hypot(i.dx, i.dy);
@@ -49,11 +62,8 @@ export function createMovement(maps: Map<string, GameMap>, params: MoveParams, s
     let x = p.x, y = p.y;
     for (let n = 0; n < parts; n++) {
       const vx = (i.dx / len) * (dist / parts), vy = (i.dy / len) * (dist / parts);
-      let nx = x + vx;
-      let ny = y;
-      if (!boatBlocked(map, boxOf({ x: nx, y }, pp), 0)) x = nx;
-      ny = y + vy;
-      if (!boatBlocked(map, boxOf({ x, y: ny }, pp), 0)) y = ny;
+      x = slideBoat(map, x, vx, (nextX) => boxOf({ x: nextX, y }, pp));
+      y = slideBoat(map, y, vy, (nextY) => boxOf({ x, y: nextY }, pp));
     }
     return { ...p, x, y, level: 0 };
   };

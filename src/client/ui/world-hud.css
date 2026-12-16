@@ -17,6 +17,24 @@
   font-weight: 800;
 }
 
+.world-hud__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.world-hud__logout {
+  padding: 3px 7px;
+  border: 1px solid var(--paper-edge);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.8rem;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
 .world-hud__prompt,
 .world-hud__notice {
   margin-top: 4px;

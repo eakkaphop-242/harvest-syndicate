@@ -276,6 +276,7 @@ export class TownScene extends Phaser.Scene {
   private adminOverlayObjects: Phaser.GameObjects.GameObject[] = [];
   private adminDragStart: { x: number; y: number; scrollX: number; scrollY: number } | null = null;
   private groundMarkers = new Map<string, GroundMarker>();
+  private boatSprites = new Map<string, Phaser.GameObjects.Image>();
   private farmTiles = new Map<string, FarmTileView>();
   private farmVisuals = new Map<string, { soil: Phaser.GameObjects.Image; crop?: Phaser.GameObjects.Image }>();
   private targetCursors: Phaser.GameObjects.Rectangle[] = [];
@@ -555,6 +556,10 @@ export class TownScene extends Phaser.Scene {
       gm.container.destroy();
     }
     this.groundMarkers.clear();
+    for (const b of this.boatSprites.values()) {
+      b.destroy();
+    }
+    this.boatSprites.clear();
     this.clearFarmVisuals();
     this.clearWeatherParticles();
     this.seasonTintRect?.destroy();
@@ -1708,8 +1713,39 @@ export class TownScene extends Phaser.Scene {
       }
     }
 
-    // Sync dropped ground items across all mounted zones
+    // Sync dropped ground items & active rowboats across all mounted zones
     this.syncGroundItems(viewZone);
+    this.syncBoats(viewZone);
+  }
+
+  private syncBoats(viewZone: string) {
+    const boatsMap = (
+      this.room.state as {
+        boats?: Map<string, { zone: string; x: number; y: number; level?: number; facing?: string }>;
+      }
+    ).boats;
+    const seen = new Set<string>();
+    if (boatsMap && typeof boatsMap.forEach === "function" && this.textures.exists("prop-rowboat")) {
+      boatsMap.forEach((boat, id) => {
+        const visible = this.inOutdoorWorld ? this.mountedChunks.has(boat.zone) : !viewZone || boat.zone === viewZone;
+        if (!visible) return;
+        seen.add(id);
+        const pos = this.toScenePos(boat.zone, boat.x, boat.y);
+        const depth = worldYDepth((boat.level ?? 0) >= 1 ? 30 : 10, pos.wy) - 0.05;
+        let sprite = this.boatSprites.get(id);
+        if (!sprite) {
+          sprite = this.add.image(pos.wx, pos.wy, "prop-rowboat", 0).setOrigin(0.5, 0.82);
+          this.boatSprites.set(id, sprite);
+        }
+        sprite.setPosition(pos.wx, pos.wy).setDepth(depth);
+      });
+    }
+    for (const [id, sprite] of this.boatSprites) {
+      if (!seen.has(id)) {
+        sprite.destroy();
+        this.boatSprites.delete(id);
+      }
+    }
   }
 
   private syncGroundItems(viewZone: string) {

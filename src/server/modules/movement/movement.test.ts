@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { loadMaps } from "./maps.js";
 import { createMovement } from "./service.js";
 import { parseTiledMap } from "../../../shared/tilemap.js";
+import { connectWorld } from "../../../shared/town.js";
 
 const P = { speedTilesPerSec: 4, hitbox: { w: 20, h: 12 } }; // ค่าทดสอบ
 const maps = loadMaps(undefined, { includeDev: true });
@@ -208,6 +209,21 @@ describe("movement (แมป dev)", () => {
     expect([...farm.plots].filter(([, p]) => Array.from({ length: 16 }, (_, i) => [p.x / 32 + (i % 4), p.y / 32 + Math.floor(i / 4)]).some(([x, y]) => !reached("farm-lane-1", x!, y!, 0))).map(([n]) => n)).toEqual([]);
   }, 30_000);
 
+  it("#212 เมืองจริง: ซีไทล์ใน Ground พายเรือได้จากท่าจนถึงโซน nearshore", () => {
+    const m = createMovement(maps, P, { zone: "town-plaza", spawn: "start" });
+    const p = mk();
+    m.spawn(p, "boat-test");
+    const dock = maps.get("town-docks")!.boatDocks[0]!;
+    Object.assign(p, { zone: "town-docks", x: dock.x + dock.w / 2, y: dock.y + dock.h / 2 });
+    expect(m.enterBoat("boat-test")).toBe(true);
+    m.setIntent("boat-test", { dx: 1, dy: 0 });
+    for (let i = 0; i < 80 && p.x < 1_000; i++) m.tick([["boat-test", p]], 50);
+    m.setIntent("boat-test", { dx: 0, dy: -1 });
+    for (let i = 0; i < 80 && p.y > 260; i++) m.tick([["boat-test", p]], 50);
+    expect(p).toMatchObject({ zone: "town-docks", boating: true });
+    expect(m.fishingZone("boat-test")).toBe("nearshore");
+  });
+
   it("จุดเกิดไม่มีจริง → error ตอนบูต", () => {
     expect(() => createMovement(maps, P, { zone: "dev-sandbox", spawn: "nope" })).toThrow();
   });
@@ -285,6 +301,58 @@ describe("movement (แมป dev)", () => {
     expect(b.boating).toBe(true);
     expect(a.x).not.toBe(b.x);
     expect([...m.boats()].map(([id]) => id).sort()).toEqual(["a", "b"]);
+  });
+
+  it("#212 เรือข้ามช่องต่อไปอีกแมปและตกปลาได้ ก่อน reset/ออกจากโลกโดยไม่ค้างในน้ำ", () => {
+    const makeMap = (id: string, side: "E" | "W") => {
+      const water = Array(64).fill(0);
+      for (let y = 2; y <= 5; y++) {
+        for (let x = side === "E" ? 2 : 0; x <= (side === "E" ? 7 : 4); x++) water[y * 8 + x] = 1;
+      }
+      return parseTiledMap(id, {
+        width: 8,
+        height: 8,
+        tilewidth: 32,
+        tileheight: 32,
+        infinite: false,
+        layers: [
+          { name: "Ground", type: "tilelayer", width: 8, height: 8, data: Array(64).fill(1) },
+          { name: "Water", type: "tilelayer", width: 8, height: 8, data: water },
+          { name: "Collision", type: "tilelayer", width: 8, height: 8, data: Array(64).fill(0) },
+          { name: "Zones", type: "objectgroup", objects: [
+            ...(side === "E"
+              ? [
+                  { id: 1, name: "start", type: "spawn", x: 192, y: 128 },
+                  { id: 2, name: "dock", type: "boatDock", x: 128, y: 64, width: 128, height: 128 },
+                  { id: 3, name: "east", type: "edge", x: 224, y: 64, width: 32, height: 128 },
+                ]
+              : [
+                  { id: 1, name: "west", type: "edge", x: 0, y: 64, width: 32, height: 128 },
+                  { id: 2, name: "shore", type: "fishingZone", x: 32, y: 64, width: 96, height: 128, properties: [{ name: "kind", type: "string", value: "nearshore" }] },
+                ]),
+          ] },
+        ],
+      });
+    };
+    const a = makeMap("boat-a", "E");
+    const b = makeMap("boat-b", "W");
+    const route = new Map([[a.id, a], [b.id, b]]);
+    connectWorld("boat-world", { maps: [{ fileName: "boat-a.tmj", x: 0, y: 0 }, { fileName: "boat-b.tmj", x: 256, y: 0 }] }, route);
+    expect(a.edges[0]?.to).toEqual({ map: "boat-b", dx: -256, dy: 0 });
+    const m = createMovement(route, P, { zone: "boat-a", spawn: "start" });
+    const p = mk();
+    m.spawn(p, "captain");
+    expect(m.enterBoat("captain")).toBe(true);
+    m.setIntent("captain", { dx: 1, dy: 0 });
+    for (let i = 0; i < 80 && p.zone !== "boat-b"; i++) m.tick([["captain", p]], 50);
+    expect(p).toMatchObject({ zone: "boat-b" });
+    for (let i = 0; i < 20 && !m.fishingZone("captain"); i++) m.tick([["captain", p]], 50);
+    expect(m.fishingZone("captain")).toBe("nearshore");
+    expect(m.resetBoatsToDock()).toBe(1);
+    expect(p).toMatchObject({ zone: "boat-a", boating: false });
+    m.remove("captain");
+    expect(m.locate("captain")).toBeNull();
+    expect([...m.boats()]).toHaveLength(0);
   });
 
   it("#212 เรือรองรับทิศ 8 ทิศสำหรับ sprite sheet", () => {

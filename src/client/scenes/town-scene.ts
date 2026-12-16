@@ -1,7 +1,10 @@
 import Phaser from "phaser";
 import type { Room } from "@colyseus/sdk";
 import { CROPS } from "../../shared/crops.js";
+import { STORE_IDS, type StoreId } from "../../shared/inventory.js";
+import type { Season } from "../../shared/items.js";
 import { ServerMessages, type Ack, type CharacterAppearance } from "../../shared/protocol.js";
+import { computeAtmosphere, type AtmosphereState } from "../game/economy-model.js";
 import {
   animKey,
   appearanceCacheKey,
@@ -56,6 +59,8 @@ export type TownSceneData = {
   onMinimapUpdate?: (snap: MinimapSnapshot) => void;
   onAdminStateChange?: (state: AdminInspectorState) => void;
   onHotbarWheel?: (delta: -1 | 1) => void;
+  onOpenStore?: (target: { storeKind: StoreId; tileX: number; tileY: number }) => void;
+  onOpenShop?: () => void;
   onReady?: () => void;
 };
 
@@ -166,6 +171,7 @@ type MountedZoneChunk = {
   animatedTiles: Array<{ tile: Phaser.Tilemaps.Tile; frames: number[]; duration: number; firstgid: number }>;
   canalPoints: Array<{ x: number; y: number }>;
   fountainPoints: Array<{ x: number; y: number; depth: number }>;
+  lampGlows: Array<{ outer: Phaser.GameObjects.Arc; inner: Phaser.GameObjects.Arc }>;
 };
 
 async function loadBuildingsManifest(): Promise<BuildingsManifest> {
@@ -227,7 +233,27 @@ export class TownScene extends Phaser.Scene {
   private onMinimapUpdate?: (snap: MinimapSnapshot) => void;
   private onAdminStateChange?: (state: AdminInspectorState) => void;
   private onHotbarWheel?: (delta: -1 | 1) => void;
+  private onOpenStore?: (target: { storeKind: StoreId; tileX: number; tileY: number }) => void;
+  private onOpenShop?: () => void;
   private onReady?: () => void;
+
+  private atmosphere: AtmosphereState = computeAtmosphere("spring", 10, "sunny");
+  private liveWorldAtmos: { season: Season; minuteOfDay: number; weather: string } = {
+    season: "spring",
+    minuteOfDay: 10,
+    weather: "sunny",
+  };
+  private atmosPreview: { season: Season; minuteOfDay: number; weather: string } | null = null;
+  private seasonTintRect?: Phaser.GameObjects.Rectangle;
+  private ambientTintRect?: Phaser.GameObjects.Rectangle;
+  private weatherParticles: Array<{
+    obj: Phaser.GameObjects.Rectangle | Phaser.GameObjects.Arc;
+    vx: number;
+    vy: number;
+    life: number;
+    maxLife: number;
+  }> = [];
+  private weatherSpawnCooldownMs = 0;
 
   private activeZone = "";
   private activeMapData: Record<string, unknown> | null = null;
@@ -288,6 +314,8 @@ export class TownScene extends Phaser.Scene {
     this.onMinimapUpdate = data.onMinimapUpdate;
     this.onAdminStateChange = data.onAdminStateChange;
     this.onHotbarWheel = data.onHotbarWheel;
+    this.onOpenStore = data.onOpenStore;
+    this.onOpenShop = data.onOpenShop;
     this.onReady = data.onReady;
     this.activeZone = "";
     this.activeMapData = null;
@@ -395,7 +423,9 @@ export class TownScene extends Phaser.Scene {
       }
       if (pointer.rightButtonDown()) {
         this.clickMoveTarget = null;
-        this.triggerPrimaryAction();
+        if (!this.tryOpenNearbyInteractable()) {
+          this.triggerPrimaryAction();
+        }
         return;
       }
       if (pointer.leftButtonDown()) {
@@ -453,8 +483,13 @@ export class TownScene extends Phaser.Scene {
         overlay: (on: boolean) => this.setAdminOverlay(on),
         center: (x: number, y: number) => this.cameras.main.centerOn(x, y),
         report: () => this.auditCurrentZone(),
+        atmosphere: (season: Season, minuteOfDay: number, weather = "sunny") =>
+          this.setAtmospherePreview(season, minuteOfDay, weather),
+        clearAtmosphere: () => this.clearAtmospherePreview(),
       };
     }
+
+    this.initAtmosphereOverlays();
 
     this.room.onMessage(ServerMessages.ack, (ack: Ack) => {
       if (!this.scene.isActive(TownScene.KEY)) return;
@@ -521,6 +556,11 @@ export class TownScene extends Phaser.Scene {
     }
     this.groundMarkers.clear();
     this.clearFarmVisuals();
+    this.clearWeatherParticles();
+    this.seasonTintRect?.destroy();
+    this.seasonTintRect = undefined;
+    this.ambientTintRect?.destroy();
+    this.ambientTintRect = undefined;
     this.clearMap();
   }
 
@@ -594,6 +634,172 @@ export class TownScene extends Phaser.Scene {
     } catch {
       // Non-fatal: next poll or action ack will refresh tiles
     }
+  }
+
+  public setWorldAtmosphere(season: Season, minuteOfDay: number, weather: string) {
+    this.liveWorldAtmos = { season, minuteOfDay, weather };
+    if (!this.atmosPreview) {
+      this.applyAtmosphere(computeAtmosphere(season, minuteOfDay, weather));
+    }
+  }
+
+  public setAtmospherePreview(season: Season, minuteOfDay: number, weather = "sunny") {
+    this.atmosPreview = { season, minuteOfDay, weather };
+    this.applyAtmosphere(computeAtmosphere(season, minuteOfDay, weather));
+  }
+
+  public clearAtmospherePreview() {
+    this.atmosPreview = null;
+    const { season, minuteOfDay, weather } = this.liveWorldAtmos;
+    this.applyAtmosphere(computeAtmosphere(season, minuteOfDay, weather));
+  }
+
+  private initAtmosphereOverlays() {
+    const w = this.scale.width;
+    const h = this.scale.height;
+    this.seasonTintRect = this.add
+      .rectangle(w / 2, h / 2, w * 2, h * 2, this.atmosphere.seasonTintColor, this.atmosphere.seasonTintAlpha)
+      .setScrollFactor(0)
+      .setDepth(1900);
+    this.ambientTintRect = this.add
+      .rectangle(w / 2, h / 2, w * 2, h * 2, this.atmosphere.ambientColor, this.atmosphere.ambientAlpha)
+      .setScrollFactor(0)
+      .setDepth(1901);
+
+    this.scale.on("resize", (gameSize: Phaser.Structs.Size) => {
+      this.seasonTintRect?.setPosition(gameSize.width / 2, gameSize.height / 2).setSize(gameSize.width * 2, gameSize.height * 2);
+      this.ambientTintRect?.setPosition(gameSize.width / 2, gameSize.height / 2).setSize(gameSize.width * 2, gameSize.height * 2);
+    });
+    this.applyAtmosphere(this.atmosphere);
+  }
+
+  private applyAtmosphere(next: AtmosphereState) {
+    const modeChanged = next.particleMode !== this.atmosphere.particleMode;
+    this.atmosphere = next;
+    this.seasonTintRect?.setFillStyle(next.seasonTintColor, next.seasonTintAlpha);
+    this.ambientTintRect?.setFillStyle(next.ambientColor, next.ambientAlpha);
+    for (const chunk of this.mountedChunks.values()) {
+      for (const glow of chunk.lampGlows) {
+        glow.outer.setAlpha(next.lampGlowAlpha * 0.24);
+        glow.inner.setAlpha(next.lampGlowAlpha * 0.55);
+      }
+    }
+    if (modeChanged) this.clearWeatherParticles();
+  }
+
+  private clearWeatherParticles() {
+    for (const p of this.weatherParticles) p.obj.destroy();
+    this.weatherParticles = [];
+  }
+
+  private updateAtmosphereParticles(delta: number) {
+    const mode = this.atmosphere.particleMode;
+    const dt = delta / 1000;
+    const w = this.scale.width;
+    const h = this.scale.height;
+
+    for (let i = this.weatherParticles.length - 1; i >= 0; i--) {
+      const p = this.weatherParticles[i]!;
+      p.life += delta;
+      p.obj.x += p.vx * dt;
+      p.obj.y += p.vy * dt;
+      if (p.life >= p.maxLife || p.obj.y > h + 24 || p.obj.x < -32 || p.obj.x > w + 32) {
+        p.obj.destroy();
+        this.weatherParticles.splice(i, 1);
+      }
+    }
+
+    if (mode === "none") return;
+    const maxCount = mode === "storm" ? 64 : mode === "rain" ? 42 : mode === "snow" ? 36 : 14;
+    const intervalMs = mode === "storm" ? 28 : mode === "rain" ? 45 : mode === "snow" ? 90 : 320;
+    this.weatherSpawnCooldownMs -= delta;
+    if (this.weatherSpawnCooldownMs > 0 || this.weatherParticles.length >= maxCount) return;
+    this.weatherSpawnCooldownMs = intervalMs;
+
+    const x = Math.random() * (w + 80) - 40;
+    if (mode === "rain" || mode === "storm") {
+      const streak = this.add
+        .rectangle(x, -12, mode === "storm" ? 2 : 1.5, mode === "storm" ? 16 : 12, 0xcbe4ff, mode === "storm" ? 0.55 : 0.4)
+        .setScrollFactor(0)
+        .setDepth(1902)
+        .setRotation(0.22);
+      this.weatherParticles.push({
+        obj: streak,
+        vx: mode === "storm" ? -160 : -90,
+        vy: mode === "storm" ? 640 : 480,
+        life: 0,
+        maxLife: 1600,
+      });
+    } else if (mode === "snow") {
+      const flake = this.add
+        .circle(x, -8, 1.5 + Math.random() * 1.5, 0xf2f8ff, 0.78)
+        .setScrollFactor(0)
+        .setDepth(1902);
+      this.weatherParticles.push({
+        obj: flake,
+        vx: -18 + Math.random() * 36,
+        vy: 52 + Math.random() * 36,
+        life: 0,
+        maxLife: 6500,
+      });
+    } else if (mode === "petals" || mode === "leaves") {
+      const color = mode === "petals" ? (Math.random() < 0.5 ? 0xffd7e6 : 0xfff4f8) : (Math.random() < 0.5 ? 0xe8943c : 0xd4622b);
+      const leaf = this.add
+        .rectangle(x, -10, 4, 3, color, 0.75)
+        .setScrollFactor(0)
+        .setDepth(1902)
+        .setRotation(Math.random() * Math.PI);
+      this.weatherParticles.push({
+        obj: leaf,
+        vx: -24 - Math.random() * 24,
+        vy: 30 + Math.random() * 24,
+        life: 0,
+        maxLife: 8000,
+      });
+    }
+  }
+
+  private tryOpenNearbyInteractable(): boolean {
+    const activeTag = document.activeElement?.tagName;
+    if (activeTag === "INPUT" || activeTag === "TEXTAREA") return false;
+    const playersMap = (this.room?.state as { players?: Map<string, RemotePlayerState> } | undefined)?.players;
+    const me = playersMap?.get(this.room.sessionId);
+    if (!me || !this.activeMapData) return false;
+
+    const layers = Array.isArray(this.activeMapData.layers) ? (this.activeMapData.layers as TiledLayer[]) : [];
+    const zonesLayer = layers.find((l) => l.name === "Zones" && l.type === "objectgroup");
+    if (!zonesLayer?.objects) return false;
+
+    const meTile = { tileX: Math.floor(me.x / 32), tileY: Math.floor(me.y / 32) };
+    const front = frontTileOf(me.x, me.y, normalizeFacing(me.facing));
+
+    for (const obj of zonesLayer.objects) {
+      if (obj.visible === false) continue;
+      const ox = obj.x ?? 0;
+      const oy = obj.y ?? 0;
+      const ow = obj.width ?? 32;
+      const oh = obj.height ?? 32;
+
+      if (obj.type === "store" && obj.name && (STORE_IDS as readonly string[]).includes(obj.name)) {
+        for (const t of [front, meTile]) {
+          const px = t.tileX * 32 + 16;
+          const py = t.tileY * 32 + 16;
+          if (px >= ox && px < ox + ow && py >= oy && py < oy + oh) {
+            this.onOpenStore?.({ storeKind: obj.name as StoreId, tileX: t.tileX, tileY: t.tileY });
+            return true;
+          }
+        }
+      }
+
+      if (this.activeZone === "town-plaza" && obj.type === "lot" && obj.name === "seed") {
+        // Trigger Mint's Seed Shop when interacting anywhere within 40px of the seed shop lot
+        if (me.x >= ox - 40 && me.x <= ox + ow + 40 && me.y >= oy - 24 && me.y <= oy + oh + 48) {
+          this.onOpenShop?.();
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   private triggerPrimaryAction() {
@@ -894,6 +1100,7 @@ export class TownScene extends Phaser.Scene {
     oy: number,
     out: Phaser.GameObjects.GameObject[],
     fountains: Array<{ x: number; y: number; depth: number }>,
+    lampGlows: Array<{ outer: Phaser.GameObjects.Arc; inner: Phaser.GameObjects.Arc }>,
   ) {
     const layers = Array.isArray(mapData.layers) ? (mapData.layers as TiledLayer[]) : [];
 
@@ -928,6 +1135,19 @@ export class TownScene extends Phaser.Scene {
       out.push(img);
       if (obj.name === "fountain") {
         fountains.push({ x: footX, y: footY - 68, depth: depth + 0.2 });
+      }
+      if (obj.name === "streetlamp") {
+        const lampY = footY - 46;
+        const outer = this.add
+          .circle(footX, lampY, 44, 0xffc66b, this.atmosphere.lampGlowAlpha * 0.28)
+          .setBlendMode(Phaser.BlendModes.ADD)
+          .setDepth(1901.4);
+        const inner = this.add
+          .circle(footX, lampY, 16, 0xfff0b3, this.atmosphere.lampGlowAlpha * 0.62)
+          .setBlendMode(Phaser.BlendModes.ADD)
+          .setDepth(1901.5);
+        out.push(outer, inner);
+        lampGlows.push({ outer, inner });
       }
     }
   }
@@ -966,6 +1186,7 @@ export class TownScene extends Phaser.Scene {
       const animatedTiles: MountedZoneChunk["animatedTiles"] = [];
       const canalPoints: MountedZoneChunk["canalPoints"] = [];
       const fountainPoints: MountedZoneChunk["fountainPoints"] = [];
+      const lampGlows: MountedZoneChunk["lampGlows"] = [];
 
       if (tileset) {
         const animMap = cachedGroundMeta?.animations;
@@ -998,7 +1219,7 @@ export class TownScene extends Phaser.Scene {
       }
 
       this.populateGroundDecals(zone, map, ox, oy, worldObjects);
-      this.populateZoneObjects(zone, mapData, manifest, ox, oy, worldObjects, fountainPoints);
+      this.populateZoneObjects(zone, mapData, manifest, ox, oy, worldObjects, fountainPoints, lampGlows);
 
       if (cachedGroundMeta && !minimapUrlCache.has(zone)) {
         minimapUrlCache.set(zone, renderZoneMinimapDataUrl(mapData, cachedGroundMeta));
@@ -1015,6 +1236,7 @@ export class TownScene extends Phaser.Scene {
         animatedTiles,
         canalPoints,
         fountainPoints,
+        lampGlows,
       };
       this.mountedChunks.set(zone, chunk);
       return chunk;
@@ -1375,6 +1597,7 @@ export class TownScene extends Phaser.Scene {
     this.updateAnimatedTiles(delta);
     this.updateCanalFlow(delta);
     this.updateFountains(delta);
+    this.updateAtmosphereParticles(delta);
 
     if (!this.room?.state) return;
 
@@ -1392,7 +1615,11 @@ export class TownScene extends Phaser.Scene {
     const playersMap = (this.room.state as { players?: Map<string, RemotePlayerState> }).players;
     if (!playersMap || typeof playersMap.forEach !== "function") return;
 
-    if (this.wasd && (Phaser.Input.Keyboard.JustDown(this.wasd.SPACE) || Phaser.Input.Keyboard.JustDown(this.wasd.F))) {
+    if (this.wasd && Phaser.Input.Keyboard.JustDown(this.wasd.F)) {
+      if (!this.tryOpenNearbyInteractable()) {
+        this.triggerPrimaryAction();
+      }
+    } else if (this.wasd && Phaser.Input.Keyboard.JustDown(this.wasd.SPACE)) {
       this.triggerPrimaryAction();
     }
 

@@ -1,9 +1,14 @@
 import { h } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import type { StoreId } from "../../shared/inventory.js";
+import type { Season } from "../../shared/items.js";
 import { formatZoneLabel, type AdminInspectorState } from "../scenes/town-scene.js";
 import type { MinimapSnapshot } from "../game/minimap-builder.js";
 import type { OnboardingState } from "../game/onboarding-model.js";
+import { computeAtmosphere, type ShopCatalogSnapshot } from "../game/economy-model.js";
 import { MintIntroOverlay, StarterChecklistWidget } from "./onboarding-overlay.js";
+import { ShopModal } from "./shop-modal.js";
+import { StorageModal } from "./storage-modal.js";
 import {
   describeItem,
   type CharacterHudSnapshot,
@@ -19,6 +24,23 @@ export type OnboardingAction =
   | { kind: "dismiss-checklist" }
   | { kind: "replay-intro" };
 
+export type EconomyAction =
+  | { kind: "open-shop" }
+  | { kind: "close-shop" }
+  | { kind: "buy-seed"; itemId: string; qty: number }
+  | { kind: "sell-crop"; slot: number; itemId: string; qty: number }
+  | { kind: "close-store" }
+  | { kind: "deposit"; storeKind: StoreId; tileX: number; tileY: number; slot: number; itemId: string; qty: number }
+  | { kind: "withdraw"; storeKind: StoreId; tileX: number; tileY: number; id: number; qty: number };
+
+export type AdminAction =
+  | { kind: "zone"; zone: string }
+  | { kind: "zoom"; zoom: number }
+  | { kind: "overlay"; show: boolean }
+  | { kind: "atmosphere"; season: Season; minuteOfDay: number; weather: string }
+  | { kind: "atmosphere-reset" }
+  | { kind: "exit" };
+
 type TownHudProps = {
   name: string;
   zone: string;
@@ -30,7 +52,13 @@ type TownHudProps = {
   adminState?: AdminInspectorState | null;
   onboarding?: OnboardingState | null;
   onOnboardingAction?: (action: OnboardingAction) => void;
-  onAdminAction?: (action: { kind: "zone"; zone: string } | { kind: "zoom"; zoom: number } | { kind: "overlay"; show: boolean } | { kind: "exit" }) => void;
+  shopOpen?: boolean;
+  shopCatalog?: ShopCatalogSnapshot | null;
+  activeStore?: { storeKind: StoreId; tileX: number; tileY: number } | null;
+  economyBusy?: boolean;
+  economyFeedback?: { tone: "ok" | "err"; text: string } | null;
+  onEconomyAction?: (action: EconomyAction) => void;
+  onAdminAction?: (action: AdminAction) => void;
   worldReady?: boolean;
   onSelectSlot: (slot: number) => void;
   onLogout: () => void;
@@ -82,6 +110,12 @@ export function TownHud({
   adminState = null,
   onboarding = null,
   onOnboardingAction,
+  shopOpen = false,
+  shopCatalog = null,
+  activeStore = null,
+  economyBusy = false,
+  economyFeedback = null,
+  onEconomyAction,
   onAdminAction,
   worldReady = true,
   onSelectSlot,
@@ -97,6 +131,14 @@ export function TownHud({
       const tag = document.activeElement?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
       if (e.key === "Escape") {
+        if (shopOpen) {
+          onEconomyAction?.({ kind: "close-shop" });
+          return;
+        }
+        if (activeStore) {
+          onEconomyAction?.({ kind: "close-store" });
+          return;
+        }
         if (mapOpen) {
           setMapOpen(false);
         } else {
@@ -104,12 +146,19 @@ export function TownHud({
         }
         return;
       }
+      if (e.key === "b" || e.key === "B") {
+        if (activeStore) onEconomyAction?.({ kind: "close-store" });
+        setMenuOpen(false);
+        setMapOpen(false);
+        onEconomyAction?.({ kind: shopOpen ? "close-shop" : "open-shop" });
+        return;
+      }
       if (e.key === "m" || e.key === "M") {
         setMenuOpen(false);
         setMapOpen((prev) => !prev);
         return;
       }
-      if (menuOpen || mapOpen) return;
+      if (menuOpen || mapOpen || shopOpen || activeStore) return;
       if (e.key >= "1" && e.key <= "9") {
         onSelectSlot(Number(e.key) - 1);
       } else if (e.key === "0") {
@@ -118,7 +167,7 @@ export function TownHud({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onSelectSlot, menuOpen, mapOpen]);
+  }, [onSelectSlot, onEconomyAction, menuOpen, mapOpen, shopOpen, activeStore]);
 
   const bySlot = new Map((character?.backpack ?? []).map((b) => [b.slot, b]));
   const selectedItem = bySlot.get(selectedSlot);
@@ -135,6 +184,8 @@ export function TownHud({
   const yearLabel = world ? `ปีที่ ${world.year}` : "ปีที่ 1";
   const todayWeatherCode = world?.weather?.[0]?.weather ?? "sunny";
   const weatherMeta = WEATHER_META[todayWeatherCode] ?? WEATHER_META.sunny;
+  const seasonKey = (world?.season === "summer" || world?.season === "autumn" || world?.season === "winter" ? world.season : "spring") as Season;
+  const atmos = computeAtmosphere(seasonKey, world?.minuteOfDay ?? 10, todayWeatherCode);
   const zoneLabel = formatZoneLabel(zone);
   const cashFormatted = (character?.cash ?? 0).toLocaleString("th-TH");
 
@@ -200,6 +251,21 @@ export function TownHud({
             h("span", { className: "town-zone-plaque__pin", "aria-hidden": true }),
             h("span", { className: "town-zone-plaque__zone" }, zoneLabel),
             h("span", { className: "town-zone-plaque__key" }, "M"),
+          ),
+          h(
+            "button",
+            {
+              type: "button",
+              className: "wood-plaque town-zone-plaque",
+              onClick: () => {
+                setMenuOpen(false);
+                setMapOpen(false);
+                onEconomyAction?.({ kind: shopOpen ? "close-shop" : "open-shop" });
+              },
+              title: "ร้านเมล็ดพันธุ์ของมิ้นท์และตลาดผลผลิต (B)",
+            },
+            h("span", { className: "town-zone-plaque__zone" }, "ร้านมิ้นท์"),
+            h("span", { className: "town-zone-plaque__key" }, "B"),
           ),
         ),
         showMinimap && minimap?.imageUrl
@@ -293,6 +359,64 @@ export function TownHud({
                 "ปิด (F9)",
               ),
             ),
+            h(
+              "div",
+              { className: "town-admin-bar__row" },
+              h(
+                "button",
+                {
+                  type: "button",
+                  className: "town-admin-btn",
+                  onClick: () => onAdminAction?.({ kind: "atmosphere", season: "spring", minuteOfDay: 10, weather: "sunny" }),
+                },
+                "ใบไม้ผลิ·กลางวัน",
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  className: "town-admin-btn",
+                  onClick: () => onAdminAction?.({ kind: "atmosphere", season: "autumn", minuteOfDay: 18, weather: "sunny" }),
+                },
+                "ใบไม้ร่วง·ยามเย็น",
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  className: "town-admin-btn",
+                  onClick: () => onAdminAction?.({ kind: "atmosphere", season: "spring", minuteOfDay: 24, weather: "sunny" }),
+                },
+                "กลางคืน+ไฟถนน",
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  className: "town-admin-btn",
+                  onClick: () => onAdminAction?.({ kind: "atmosphere", season: "summer", minuteOfDay: 12, weather: "rain" }),
+                },
+                "ฝนตก",
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  className: "town-admin-btn",
+                  onClick: () => onAdminAction?.({ kind: "atmosphere", season: "winter", minuteOfDay: 12, weather: "snow" }),
+                },
+                "หนาว+หิมะ",
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  className: "town-admin-btn",
+                  onClick: () => onAdminAction?.({ kind: "atmosphere-reset" }),
+                },
+                "เวลาจริง",
+              ),
+            ),
           )
         : null,
 
@@ -312,7 +436,7 @@ export function TownHud({
           h(
             "div",
             { className: "town-info-box__row town-info-box__clock" },
-            h("span", { className: "town-info-box__time" }, yearLabel),
+            h("span", { className: "town-info-box__time" }, `${yearLabel} · ${atmos.clockText}`),
             h(
               "span",
               { className: "town-info-box__weather" },
@@ -521,7 +645,8 @@ export function TownHud({
                 h("li", { key: "move" }, "WASD / ลูกศร / คลิกพื้น — เดิน (Shift ค้างเพื่อวิ่งเร็ว)"),
                 h("li", { key: "hotbar" }, "1–9, 0 / ลูกกลิ้งเมาส์ — เลือกช่อง Hotbar"),
                 h("li", { key: "use" }, "Space / คลิกซ้ายใกล้ตัว — ใช้เครื่องมือ / หว่านเมล็ด"),
-                h("li", { key: "interact" }, "คลิกขวา / F — เก็บเกี่ยว / เก็บของ / โต้ตอบ"),
+                h("li", { key: "interact" }, "คลิกขวา / F — เก็บเกี่ยว / เปิดที่เก็บ / โต้ตอบ"),
+                h("li", { key: "shop" }, "B — เปิดร้านเมล็ดพันธุ์ของมิ้นท์ & ตลาดผลผลิต"),
                 h("li", { key: "map" }, "M — เปิดแผนที่หมู่บ้าน"),
                 h("li", { key: "esc" }, "Esc — เปิด/ปิดเมนูนี้"),
               ]),
@@ -615,6 +740,53 @@ export function TownHud({
             ),
           ),
         )
+      : null,
+
+    // Mint Seed Shop & Market Modal (B or F at Mint's shop)
+    shopOpen
+      ? h(ShopModal, {
+          coins: character?.cash ?? 0,
+          bag: character?.backpack ?? [],
+          catalog: shopCatalog,
+          busy: economyBusy,
+          feedback: economyFeedback,
+          onBuySeed: (itemId, qty) => onEconomyAction?.({ kind: "buy-seed", itemId, qty }),
+          onSellCrop: (slot, itemId, qty) => onEconomyAction?.({ kind: "sell-crop", slot, itemId, qty }),
+          onClose: () => onEconomyAction?.({ kind: "close-shop" }),
+        })
+      : null,
+
+    // Farm Storage Modal (F / Right-Click at Shipping Bin, Silo, Barn, Fridge)
+    activeStore
+      ? h(StorageModal, {
+          storeKind: activeStore.storeKind,
+          tileX: activeStore.tileX,
+          tileY: activeStore.tileY,
+          bag: character?.backpack ?? [],
+          store: character?.stores?.[activeStore.storeKind] ?? { limit: null, items: [] },
+          busy: economyBusy,
+          feedback: economyFeedback,
+          onDeposit: (slot, itemId, qty) =>
+            onEconomyAction?.({
+              kind: "deposit",
+              storeKind: activeStore.storeKind,
+              tileX: activeStore.tileX,
+              tileY: activeStore.tileY,
+              slot,
+              itemId,
+              qty,
+            }),
+          onWithdraw: (id, qty) =>
+            onEconomyAction?.({
+              kind: "withdraw",
+              storeKind: activeStore.storeKind,
+              tileX: activeStore.tileX,
+              tileY: activeStore.tileY,
+              id,
+              qty,
+            }),
+          onClose: () => onEconomyAction?.({ kind: "close-store" }),
+        })
       : null,
   );
 }

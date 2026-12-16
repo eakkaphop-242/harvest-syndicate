@@ -40,4 +40,21 @@ describe("world exterior sprites catalog", () => {
     expect(PROP_SPRITES["tree-0"]).toBeDefined();
     expect(PROP_SPRITES.fountain).toBeDefined();
   });
+
+  it("maps every outdoor Props object across all 6 world zones to PROP_SPRITES (zero unmappedProps)", () => {
+    const zones = ["town-plaza", "town-civic", "farm-lane-1", "town-docks", "beach", "mountain"];
+    const missing: string[] = [];
+    for (const z of zones) {
+      const map = JSON.parse(readFileSync(resolve(PUBLIC_DIR, `game/maps/${z}.tmj`), "utf8")) as {
+        layers: Array<{ name: string; type: string; objects?: Array<{ name?: string; visible?: boolean }> }>;
+      };
+      const props = map.layers.find((l) => l.name === "Props" && l.type === "objectgroup")?.objects ?? [];
+      for (const o of props) {
+        if (o.visible !== false && o.name && !PROP_SPRITES[o.name]) {
+          missing.push(`${z}:${o.name}`);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
 });

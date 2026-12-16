@@ -1,22 +1,45 @@
 import { h } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import type { BagItem } from "../game/game-hud-model.js";
+import { describeItemTh } from "../game/economy-model.js";
 import type { NpcDialogueView } from "../game/town-npcs.js";
+import type { ActiveQuestItem } from "./journal-modal.js";
 import "./onboarding-overlay.css";
 
 export interface NpcDialogueModalProps {
   dialogue: NpcDialogueView;
+  activeQuest: ActiveQuestItem | null;
+  questCompletedText: string | null;
+  bag: readonly BagItem[];
+  busy: boolean;
+  onDeliverQuest: (questId: number) => void;
   onOpenShop: () => void;
   onClose: () => void;
 }
 
-export function NpcDialogueModal({ dialogue, onOpenShop, onClose }: NpcDialogueModalProps) {
+export function NpcDialogueModal({
+  dialogue,
+  activeQuest,
+  questCompletedText,
+  bag,
+  busy,
+  onDeliverQuest,
+  onOpenShop,
+  onClose,
+}: NpcDialogueModalProps) {
   const [idx, setIdx] = useState(0);
-  const isLast = idx >= dialogue.lines.length - 1;
-  const line = dialogue.lines[idx] ?? "";
+
+  const lines = questCompletedText
+    ? [questCompletedText]
+    : activeQuest
+      ? [activeQuest.storyAsk]
+      : dialogue.lines;
+  const isLast = idx >= lines.length - 1;
+  const line = lines[idx] ?? "";
 
   useEffect(() => {
     setIdx(0);
-  }, [dialogue.npcId]);
+  }, [dialogue.npcId, activeQuest?.id, questCompletedText]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -34,6 +57,14 @@ export function NpcDialogueModal({ dialogue, onOpenShop, onClose }: NpcDialogueM
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [isLast, onClose]);
+
+  const haveQty = activeQuest
+    ? bag
+        .filter((b) => b.itemId === activeQuest.wantItemId && b.freshness !== "rotten")
+        .reduce((sum, b) => sum + b.qty, 0)
+    : 0;
+  const canDeliver = Boolean(activeQuest && !questCompletedText && haveQty >= activeQuest.wantQty && !busy);
+  const wantName = activeQuest ? describeItemTh(activeQuest.wantItemId).nameTh : "";
 
   return h(
     "div",
@@ -62,6 +93,13 @@ export function NpcDialogueModal({ dialogue, onOpenShop, onClose }: NpcDialogueM
           "div",
           { className: "mint-intro-copy" },
           h("p", { className: "mint-intro-text" }, line),
+          activeQuest && !questCompletedText
+            ? h(
+                "p",
+                { className: "mint-intro-tip" },
+                `คำขอ: ${wantName} ${haveQty}/${activeQuest.wantQty} ชิ้น · รางวัล +${activeQuest.rewardGold} G และความสนิท +${activeQuest.rewardAffinity}`,
+              )
+            : null,
         ),
       ),
       h(
@@ -70,19 +108,31 @@ export function NpcDialogueModal({ dialogue, onOpenShop, onClose }: NpcDialogueM
         h(
           "div",
           { className: "mint-intro-dots", "aria-hidden": true },
-          dialogue.lines.map((_, i) =>
+          lines.map((_, i) =>
             h("span", { key: i, className: `mint-intro-dot${i === idx ? " is-active" : ""}` }),
           ),
         ),
         h(
           "div",
           { className: "mint-intro-actions" },
-          dialogue.canOpenShop
+          activeQuest && !questCompletedText
             ? h(
                 "button",
                 {
                   type: "button",
                   className: "mint-intro-btn mint-intro-btn--primary",
+                  disabled: !canDeliver,
+                  onClick: () => onDeliverQuest(activeQuest.id),
+                },
+                canDeliver ? `ส่ง${wantName} (${activeQuest.wantQty} ชิ้น)` : `ยังมีไม่ครบ (${haveQty}/${activeQuest.wantQty})`,
+              )
+            : null,
+          dialogue.canOpenShop
+            ? h(
+                "button",
+                {
+                  type: "button",
+                  className: `mint-intro-btn${activeQuest && !questCompletedText ? "" : " mint-intro-btn--primary"}`,
                   onClick: () => {
                     onClose();
                     onOpenShop();
@@ -95,7 +145,7 @@ export function NpcDialogueModal({ dialogue, onOpenShop, onClose }: NpcDialogueM
             "button",
             {
               type: "button",
-              className: `mint-intro-btn${dialogue.canOpenShop ? "" : " mint-intro-btn--primary"}`,
+              className: `mint-intro-btn${dialogue.canOpenShop || (activeQuest && !questCompletedText) ? "" : " mint-intro-btn--primary"}`,
               onClick: () => {
                 if (isLast) onClose();
                 else setIdx((i) => i + 1);

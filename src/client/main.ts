@@ -3,6 +3,7 @@ import { Client } from "@colyseus/sdk";
 import { render, h } from "preact";
 import type { StoreId } from "../shared/inventory.js";
 import type { Season } from "../shared/items.js";
+import type { FarmingSkillView } from "../shared/skills.js";
 import { AccountCode, type Ack, type CharacterAppearance, type CharacterCreateInput } from "../shared/protocol.js";
 import {
   formatAckToast,
@@ -18,6 +19,7 @@ import {
 } from "./game/crime-farm-model.js";
 import type { ShopCatalogSnapshot } from "./game/economy-model.js";
 import { buildNpcDialogue, type NpcDialogueView, type TownNpcId } from "./game/town-npcs.js";
+import type { ActiveQuestItem, QuestsSnapshot } from "./ui/journal-modal.js";
 import type { MarketSummarySnapshot } from "./ui/mailbox-modal.js";
 import type { EconomyAction, TownHudToast } from "./ui/town-hud.js";
 import {
@@ -66,6 +68,11 @@ let hudBackpackOpen = false;
 let hudMailboxOpen = false;
 let hudMarketSummary: MarketSummarySnapshot | null = null;
 let hudNpcDialogue: NpcDialogueView | null = null;
+let hudNpcActiveQuest: ActiveQuestItem | null = null;
+let hudNpcQuestCompletedText: string | null = null;
+let hudJournalOpen = false;
+let hudFarmingSkill: FarmingSkillView | null = null;
+let hudQuestsSnapshot: QuestsSnapshot | null = null;
 let hudFrontFarmTile: FarmTileView | null = null;
 let hudTheftCast: TheftCastState | null = null;
 let pendingStealRequest: { targetKind: "crop" | "shippingBin"; tileX: number; tileY: number } | null = null;
@@ -99,6 +106,11 @@ function renderConnectedHud(name: string, appearance: CharacterAppearance) {
     mailboxOpen: hudMailboxOpen,
     marketSummary: hudMarketSummary,
     npcDialogue: hudNpcDialogue,
+    npcActiveQuest: hudNpcActiveQuest,
+    npcQuestCompletedText: hudNpcQuestCompletedText,
+    journalOpen: hudJournalOpen,
+    farmingSkill: hudFarmingSkill,
+    questsSnapshot: hudQuestsSnapshot,
     frontFarmTile: hudFrontFarmTile,
     theftCast: hudTheftCast,
     raidAlert: hudRaidAlert,
@@ -182,6 +194,26 @@ async function fetchMarketSummary(name: string, appearance: CharacterAppearance)
   }
 }
 
+async function fetchSkillsAndQuests(name: string, appearance: CharacterAppearance) {
+  try {
+    const [skillsRes, questsRes] = await Promise.all([
+      fetch("/api/skills", { credentials: "same-origin" }),
+      fetch("/api/quests", { credentials: "same-origin" }),
+    ]);
+    if (skillsRes.ok) {
+      const s = (await skillsRes.json()) as { ok?: boolean; farming?: FarmingSkillView };
+      if (s.ok && s.farming) hudFarmingSkill = s.farming;
+    }
+    if (questsRes.ok) {
+      const q = (await questsRes.json()) as QuestsSnapshot & { ok?: boolean };
+      if (q.ok) hudQuestsSnapshot = { activeQuests: q.activeQuests, affinities: q.affinities };
+    }
+    renderConnectedHud(name, appearance);
+  } catch {
+    // Non-fatal
+  }
+}
+
 function economyErrorText(code?: string): string {
   switch (code) {
     case "ledger.insufficient_funds": return "เงินไม่พอสำหรับรายการนี้";
@@ -242,7 +274,52 @@ async function handleEconomyAction(action: EconomyAction, name: string, appearan
   }
   if (action.kind === "close-npc") {
     hudNpcDialogue = null;
+    hudNpcActiveQuest = null;
+    hudNpcQuestCompletedText = null;
     renderConnectedHud(name, appearance);
+    return;
+  }
+  if (action.kind === "open-journal") {
+    hudShopOpen = false;
+    hudActiveStore = null;
+    hudBackpackOpen = false;
+    hudMailboxOpen = false;
+    hudNpcDialogue = null;
+    hudJournalOpen = true;
+    renderConnectedHud(name, appearance);
+    await Promise.all([fetchSkillsAndQuests(name, appearance), refreshHudSnapshots(name, appearance)]);
+    return;
+  }
+  if (action.kind === "close-journal") {
+    hudJournalOpen = false;
+    renderConnectedHud(name, appearance);
+    return;
+  }
+  if (action.kind === "deliver-quest") {
+    hudEconomyBusy = true;
+    renderConnectedHud(name, appearance);
+    try {
+      const res = await fetch("/api/quests/deliver", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ questId: action.questId }),
+      });
+      const body = (await res.json()) as { ok?: boolean; code?: string; storyDone?: string; rewardGold?: number };
+      if (!res.ok || !body.ok) {
+        showHudToast({ text: economyErrorText(body.code), isError: true }, name, appearance);
+      } else {
+        hudNpcActiveQuest = null;
+        hudNpcQuestCompletedText = body.storyDone ?? "ขอบคุณมากเลยนะ!";
+        showHudToast({ text: `ส่งคำขอสำเร็จ! รับ +${body.rewardGold ?? 0} G`, isError: false }, name, appearance);
+        await Promise.all([refreshHudSnapshots(name, appearance), fetchSkillsAndQuests(name, appearance)]);
+      }
+    } catch {
+      showHudToast({ text: "ส่งคำขอไม่สำเร็จ ลองใหม่อีกครั้ง", isError: true }, name, appearance);
+    } finally {
+      hudEconomyBusy = false;
+      renderConnectedHud(name, appearance);
+    }
     return;
   }
   if (action.kind === "dismiss-raid") {
@@ -719,6 +796,7 @@ async function connectToTown(name: string, appearance: CharacterAppearance) {
     });
     void refreshHudSnapshots(name, appearance);
     void fetchMarketSummary(name, appearance);
+    void fetchSkillsAndQuests(name, appearance);
   } catch (error) {
     activeRoom = undefined;
     returnToLoginScene();
@@ -829,6 +907,7 @@ function enterTownScene(
       if (activeRoom === room && currentState.kind === "connected") {
         void refreshHudSnapshots(name, appearance);
     void fetchMarketSummary(name, appearance);
+    void fetchSkillsAndQuests(name, appearance);
       }
     },
     onMinimapUpdate: (snap: MinimapSnapshot) => {
@@ -857,6 +936,7 @@ function enterTownScene(
         renderConnectedHud(name, appearance);
         void refreshHudSnapshots(name, appearance);
     void fetchMarketSummary(name, appearance);
+    void fetchSkillsAndQuests(name, appearance);
       }
     },
     onOpenShop: () => {
@@ -875,8 +955,28 @@ function enterTownScene(
         hudActiveStore = null;
         hudBackpackOpen = false;
         hudMailboxOpen = false;
+        hudJournalOpen = false;
+        hudNpcActiveQuest = null;
+        hudNpcQuestCompletedText = null;
         hudNpcDialogue = buildNpcDialogue(npcId, { playerName: name, season, todayWeather, tomorrowWeather });
         renderConnectedHud(name, appearance);
+        // Server-authoritative F10 quest card talk roll (persisted immediately if offered)
+        void fetch("/api/quests/talk", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ npcId }),
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((body: { ok?: boolean; kind?: string; quest?: ActiveQuestItem } | null) => {
+            if (activeRoom !== room || currentState.kind !== "connected" || !hudNpcDialogue || hudNpcDialogue.npcId !== npcId) return;
+            if (body?.ok && (body.kind === "offered" || body.kind === "active") && body.quest) {
+              hudNpcActiveQuest = body.quest;
+              renderConnectedHud(name, appearance);
+              void fetchSkillsAndQuests(name, appearance);
+            }
+          })
+          .catch(() => {});
       }
     },
     onFrontTileChange: (tile: FarmTileView | null) => {
@@ -956,6 +1056,7 @@ function enterTownScene(
       if (ack.ok && ack.name !== "movement.move") {
         void refreshHudSnapshots(name, appearance);
     void fetchMarketSummary(name, appearance);
+    void fetchSkillsAndQuests(name, appearance);
       }
     },
   });

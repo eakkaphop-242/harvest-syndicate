@@ -1,5 +1,6 @@
 import { h, type ComponentChildren } from "preact";
 import type { StoreId } from "../../shared/inventory.js";
+import type { FarmingSkillView } from "../../shared/skills.js";
 import type { CharacterAppearance, CharacterCreateInput } from "../../shared/protocol.js";
 import { CharacterCreator } from "./character-creator.js";
 import { CharacterBaseWipPreview } from "./character-base-wip-preview.js";
@@ -8,6 +9,7 @@ import type { CharacterHudSnapshot, FarmTileView, WorldClockSnapshot } from "../
 import type { RaidAlertState, TheftCastState } from "../game/crime-farm-model.js";
 import type { ShopCatalogSnapshot } from "../game/economy-model.js";
 import type { NpcDialogueView } from "../game/town-npcs.js";
+import type { ActiveQuestItem, QuestsSnapshot } from "./journal-modal.js";
 import type { MarketSummarySnapshot } from "./mailbox-modal.js";
 import type { MinimapSnapshot } from "../game/minimap-builder.js";
 import type { OnboardingState } from "../game/onboarding-model.js";
@@ -39,6 +41,11 @@ export type LoginState =
       mailboxOpen?: boolean;
       marketSummary?: MarketSummarySnapshot | null;
       npcDialogue?: NpcDialogueView | null;
+      npcActiveQuest?: ActiveQuestItem | null;
+      npcQuestCompletedText?: string | null;
+      journalOpen?: boolean;
+      farmingSkill?: FarmingSkillView | null;
+      questsSnapshot?: QuestsSnapshot | null;
       frontFarmTile?: FarmTileView | null;
       theftCast?: TheftCastState | null;
       raidAlert?: RaidAlertState | null;
@@ -203,6 +210,11 @@ export function LoginScreen({
       mailboxOpen: state.mailboxOpen ?? false,
       marketSummary: state.marketSummary ?? null,
       npcDialogue: state.npcDialogue ?? null,
+      npcActiveQuest: state.npcActiveQuest ?? null,
+      npcQuestCompletedText: state.npcQuestCompletedText ?? null,
+      journalOpen: state.journalOpen ?? false,
+      farmingSkill: state.farmingSkill ?? null,
+      questsSnapshot: state.questsSnapshot ?? null,
       frontFarmTile: state.frontFarmTile ?? null,
       theftCast: state.theftCast ?? null,
       raidAlert: state.raidAlert ?? null,

@@ -86,16 +86,3 @@ export function rollFishingCatch(ctx: FishingContext, rng: () => number = Math.r
   }
   return tier.at(-1) ?? null;
 }
-
-const FISH_SHOP_PRICE_BY_RARITY: Record<FishRarity, number> = {
-  common: 35,
-  uncommon: 75,
-  rare: 180,
-};
-
-/** ราคาขายปลาสดตรงที่ร้านมิ้นท์ (แยกจาก Shipping Bin C1 เพื่อไม่กระทบฐานราคาที่ยังไม่ล็อก) */
-export function fishShopSellPrice(itemId: string): number | null {
-  const fish = FISH_ROSTER.find((f) => f.itemId === itemId);
-  if (!fish) return null;
-  return FISH_SHOP_PRICE_BY_RARITY[fish.rarity];
-}

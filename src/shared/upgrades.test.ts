@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fishShopSellPrice } from "./fishing.js";
+import { baseSellPrice } from "./items.js";
 import {
   buildLandLevelsView,
   cropEatStamina,
@@ -50,7 +50,7 @@ describe("shared upgrades (tools & B6 land expansion)", () => {
     expect(cropEatStamina("crop.spring.fast", 1)).toBe(12);
     expect(cropEatStamina("crop.spring.fast", 5)).toBe(24);
     expect(cropEatStamina("seed.spring.fast", 1)).toBeNull();
-    expect(fishShopSellPrice("fish.silver-barb")).toBe(35);
-    expect(fishShopSellPrice("fish.grouper")).toBe(180);
+    expect(baseSellPrice("fish.silver-barb")).toBe(3);
+    expect(baseSellPrice("fish.grouper")).toBe(12);
   });
 });

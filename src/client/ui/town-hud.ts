@@ -7,6 +7,7 @@ import type { ChatMessage } from "../../shared/protocol.js";
 import { formatZoneLabel, type AdminInspectorState } from "../scenes/town-scene.js";
 import type { MinimapSnapshot } from "../game/minimap-builder.js";
 import type { OnboardingState } from "../game/onboarding-model.js";
+import { audioEngine, type AudioSettings } from "../game/audio-engine.js";
 import { computeAtmosphere, type ShopCatalogSnapshot } from "../game/economy-model.js";
 import { buildCropInspector, type RaidAlertState, type TheftCastState } from "../game/crime-farm-model.js";
 import type { NpcDialogueView } from "../game/town-npcs.js";
@@ -183,6 +184,7 @@ export function TownHud({
   onLogout,
 }: TownHudProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [audioSettings, setAudioSettings] = useState<AudioSettings>(() => audioEngine.getSettings());
   const [mapOpen, setMapOpen] = useState(false);
   const [showControlsHint, setShowControlsHint] = useState(true);
   const [showMinimap, setShowMinimap] = useState(true);
@@ -771,6 +773,59 @@ export function TownHud({
                 onChange: (e: Event) => setShowControlsHint((e.target as HTMLInputElement).checked),
               }),
               h("span", null, "แสดงแถบแนะนำปุ่มควบคุมเหนือ Hotbar"),
+            ),
+            h(
+              "div",
+              { className: "town-modal__audio" },
+              h("p", { className: "town-modal__section-title" }, "เสียงและดนตรีประกอบ"),
+              h(
+                "label",
+                { className: "town-modal__toggle" },
+                h("input", {
+                  type: "checkbox",
+                  checked: audioSettings.muted,
+                  onChange: (e: Event) => {
+                    const next = audioEngine.updateSettings({ muted: (e.target as HTMLInputElement).checked });
+                    setAudioSettings(next);
+                  },
+                }),
+                h("span", null, "ปิดเสียงทั้งหมด (Mute)"),
+              ),
+              h(
+                "label",
+                { className: "town-modal__slider-row" },
+                h("span", null, `เสียงเอฟเฟกต์ (${Math.round(audioSettings.sfxVolume * 100)}%)`),
+                h("input", {
+                  type: "range",
+                  min: 0,
+                  max: 100,
+                  value: Math.round(audioSettings.sfxVolume * 100),
+                  disabled: audioSettings.muted,
+                  onInput: (e: Event) => {
+                    const val = Number((e.target as HTMLInputElement).value) / 100;
+                    const next = audioEngine.updateSettings({ sfxVolume: val });
+                    setAudioSettings(next);
+                    audioEngine.playSfx("click");
+                  },
+                }),
+              ),
+              h(
+                "label",
+                { className: "town-modal__slider-row" },
+                h("span", null, `เสียงดนตรีคลอ (${Math.round(audioSettings.bgmVolume * 100)}%)`),
+                h("input", {
+                  type: "range",
+                  min: 0,
+                  max: 100,
+                  value: Math.round(audioSettings.bgmVolume * 100),
+                  disabled: audioSettings.muted,
+                  onInput: (e: Event) => {
+                    const val = Number((e.target as HTMLInputElement).value) / 100;
+                    const next = audioEngine.updateSettings({ bgmVolume: val });
+                    setAudioSettings(next);
+                  },
+                }),
+              ),
             ),
             h(
               "div",

@@ -1,6 +1,7 @@
 import { h } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { FishingCatch } from "../../shared/protocol.js";
+import { audioEngine } from "../game/audio-engine.js";
 import { ItemIcon } from "./item-icon.js";
 import "./fishing-minigame.css";
 
@@ -55,6 +56,7 @@ export function FishingMinigame({
   // Sync server catch result or error
   useEffect(() => {
     if (catchResult && phase === "submitting") {
+      audioEngine.playSfx("fishCatch");
       setPhase("caught");
     }
   }, [catchResult, phase]);
@@ -69,7 +71,10 @@ export function FishingMinigame({
   useEffect(() => {
     if (phase !== "waiting") return;
     const waitMs = 1100 + Math.floor(Math.random() * 1200);
-    const t = window.setTimeout(() => setPhase("bite"), waitMs);
+    const t = window.setTimeout(() => {
+      audioEngine.playSfx("fishBite");
+      setPhase("bite");
+    }, waitMs);
     return () => window.clearTimeout(t);
   }, [phase]);
 

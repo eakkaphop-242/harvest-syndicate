@@ -6,6 +6,7 @@ import type { Season } from "../shared/items.js";
 import type { FarmingSkillView, SkillSummaryView } from "../shared/skills.js";
 import { AccountCode, type Ack, type CharacterAppearance, type CharacterCreateInput, type ChatMessage, type FishingCatch } from "../shared/protocol.js";
 import type { OnlinePlayerView } from "./ui/town-chat.js";
+import { audioEngine } from "./game/audio-engine.js";
 import {
   formatAckToast,
   type CharacterHudSnapshot,
@@ -289,6 +290,7 @@ async function handleEconomyAction(action: EconomyAction, name: string, appearan
           tone: "ok",
           text: `อัปเกรดเครื่องมือสำเร็จ! (-${(body.price ?? 0).toLocaleString("en-US")} G)`,
         };
+        audioEngine.playSfx("coin");
         await Promise.all([fetchUpgrades(name, appearance), refreshHudSnapshots(name, appearance)]);
       }
     } catch {
@@ -317,6 +319,7 @@ async function handleEconomyAction(action: EconomyAction, name: string, appearan
           tone: "ok",
           text: `ปลดล็อกที่ดินขั้น ${body.level ?? ""} แล้ว! รั้วและต้นไม้ถูกรื้อออกเรียบร้อย (-${(body.price ?? 0).toLocaleString("en-US")} G)`,
         };
+        audioEngine.playSfx("coin");
         await Promise.all([fetchUpgrades(name, appearance), refreshHudSnapshots(name, appearance)]);
         const town = game.scene.getScene(TownScene.KEY) as TownScene | undefined;
         void town?.refreshLandLevels();
@@ -439,6 +442,7 @@ async function handleEconomyAction(action: EconomyAction, name: string, appearan
       } else {
         hudNpcActiveQuest = null;
         hudNpcQuestCompletedText = body.storyDone ?? "ขอบคุณมากเลยนะ!";
+        audioEngine.playSfx("coin");
         showHudToast({ text: `ส่งคำขอสำเร็จ! รับ +${body.rewardGold ?? 0} G`, isError: false }, name, appearance);
         await Promise.all([refreshHudSnapshots(name, appearance), fetchSkillsAndQuests(name, appearance)]);
       }
@@ -922,6 +926,7 @@ function setupWorldHud(room: Awaited<ReturnType<typeof client.joinOrCreate>>) {
   room.onMessage("chat.message", (p: unknown) => {
     if (typeof p === "object" && p && "id" in p && "text" in p && "sessionId" in p) {
       const msg = p as ChatMessage;
+      audioEngine.playSfx("chat");
       hudChatMessages = [...hudChatMessages.slice(-39), msg];
       const town = game.scene.getScene(TownScene.KEY) as TownScene | undefined;
       town?.showSpeechBubble(msg.sessionId, msg.text);
@@ -1066,6 +1071,11 @@ document.addEventListener("visibilitychange", () => {
 window.addEventListener("focus", () => {
   resumeCanvasRendering();
 });
+const unlockAudioOnce = () => {
+  audioEngine.unlock();
+};
+window.addEventListener("pointerdown", unlockAudioOnce, { once: true });
+window.addEventListener("keydown", unlockAudioOnce, { once: true });
 
 game.events.once(Phaser.Core.Events.READY, () => {
   const canvas = game.canvas;
@@ -1277,6 +1287,22 @@ function enterTownScene(
       }
       const toast = formatAckToast(ack);
       if (toast) showHudToast(toast, name, appearance);
+      if (ack.ok) {
+        if (ack.name === "farm.till") audioEngine.playSfx("till");
+        else if (ack.name === "farm.water") audioEngine.playSfx("water");
+        else if (ack.name === "farm.plant" || ack.name === "farm.fertilize") audioEngine.playSfx("plant");
+        else if (ack.name === "farm.harvest" || ack.name === "inventory.pickup") audioEngine.playSfx("harvest");
+        else if (ack.name === "foraging.clear") {
+          const held = hudCharacter?.backpack.find((b) => b.slot === selectedHotbarSlot)?.itemId ?? "";
+          if (held.startsWith("tool.pickaxe.")) audioEngine.playSfx("mine");
+          else if (held.startsWith("tool.scythe.")) audioEngine.playSfx("scythe");
+          else audioEngine.playSfx("chop");
+          const town = game.scene.getScene(TownScene.KEY) as TownScene | undefined;
+          void town?.refreshWildNodes();
+        }
+      } else if (ack.name !== "movement.move") {
+        audioEngine.playSfx("error");
+      }
       if (ack.ok && ack.name !== "movement.move") {
         void refreshHudSnapshots(name, appearance);
     void fetchMarketSummary(name, appearance);

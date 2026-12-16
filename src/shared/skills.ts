@@ -62,7 +62,7 @@ export function farmingSkillFromXp(rawXp: number): FarmingSkillView {
   };
 }
 
-export const SKILL_IDS = ["farming", "fishing", "stealth", "defense"] as const;
+export const SKILL_IDS = ["farming", "fishing", "foraging", "mining", "stealth", "defense"] as const;
 export type SkillId = (typeof SKILL_IDS)[number];
 
 export interface SkillSummaryView {
@@ -79,6 +79,8 @@ export interface SkillSummaryView {
 export const SKILL_META: Record<SkillId, { nameTh: string; hintTh: string }> = {
   farming: { nameTh: "ทำฟาร์ม", hintTh: "พรวน/รดน้ำ +2 · หว่าน +4 · เก็บเกี่ยว +12 EXP" },
   fishing: { nameTh: "ตกปลา", hintTh: "ตกปลาสำเร็จ +15 EXP (ปลาระดับสูงได้เพิ่ม)" },
+  foraging: { nameTh: "ของป่า & ตัดไม้", hintTh: "ตัดไม้ด้วยขวาน +10 · เกี่ยวหญ้าด้วยเคียว +5 EXP" },
+  mining: { nameTh: "ขุดแร่ & ทุบหิน", hintTh: "ทุบหินด้วยอีเต้อ +12 EXP" },
   stealth: { nameTh: "ลอบเร้น", hintTh: "เริ่มร่ายขโมย +10 EXP" },
   defense: { nameTh: "ป้องกันตัว", hintTh: "หวดไล่ผู้บุกรุก +12 EXP" },
 };

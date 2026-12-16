@@ -2,9 +2,11 @@ import Phaser from "phaser";
 import type { Room } from "@colyseus/sdk";
 import { BALANCE } from "../../shared/balance-config.js";
 import { CROPS } from "../../shared/crops.js";
+import { WILD_NODES } from "../../shared/foraging.js";
 import { STORE_IDS, type StoreId } from "../../shared/inventory.js";
 import type { Season } from "../../shared/items.js";
 import { ServerMessages, type Ack, type CharacterAppearance } from "../../shared/protocol.js";
+import { audioEngine } from "../game/audio-engine.js";
 import { computeAtmosphere, type AtmosphereState } from "../game/economy-model.js";
 import { formatPlotOwnerLabel } from "../game/crime-farm-model.js";
 import { TOWN_NPCS, type TownNpcDef, type TownNpcId } from "../game/town-npcs.js";
@@ -257,6 +259,9 @@ export class TownScene extends Phaser.Scene {
   private landLevelsByPlot = new Map<string, number>();
   private landLevelsFetched = false;
   private lockedLandOverlays = new Map<string, Phaser.GameObjects.GameObject[]>();
+  private clearedWildNodeIds = new Set<string>();
+  private wildNodesFetched = false;
+  private wildNodeSprites = new Map<string, Phaser.GameObjects.Image>();
 
   private atmosphere: AtmosphereState = computeAtmosphere("spring", 10, "sunny");
   private liveWorldAtmos: { season: Season; minuteOfDay: number; weather: string } = {
@@ -416,6 +421,9 @@ export class TownScene extends Phaser.Scene {
         frameWidth: 32,
         frameHeight: 32,
       });
+    }
+    if (!this.textures.exists("nature-tree-stump")) {
+      this.load.image("nature-tree-stump", "/game/sprites/nature/tree-stump.png");
     }
     if (!this.textures.exists("town:bridge-cozy")) {
       this.load.image("town:bridge-cozy", "/game/sprites/town/bridge-cozy.png");
@@ -659,6 +667,11 @@ export class TownScene extends Phaser.Scene {
     }
     this.lockedLandOverlays.clear();
     this.landLevelsFetched = false;
+    for (const img of this.wildNodeSprites.values()) {
+      img.destroy();
+    }
+    this.wildNodeSprites.clear();
+    this.wildNodesFetched = false;
     this.clearFarmVisuals();
     this.clearWeatherParticles();
     this.seasonTintRect?.destroy();
@@ -1952,7 +1965,53 @@ export class TownScene extends Phaser.Scene {
       void this.refreshLandLevels();
     }
     this.syncLockedLandZones();
+    if (!this.wildNodesFetched && this.mountedChunks.size > 0) {
+      this.wildNodesFetched = true;
+      void this.refreshWildNodes();
+    }
+    this.syncWildNodes();
     this.updateSpeechBubbles();
+  }
+
+  public async refreshWildNodes(): Promise<void> {
+    try {
+      const res = await fetch("/api/foraging/nodes", { credentials: "same-origin" });
+      if (!res.ok) return;
+      const body = (await res.json()) as { clearedIds?: string[] };
+      this.clearedWildNodeIds = new Set(body.clearedIds ?? []);
+      this.syncWildNodes();
+    } catch {
+      // Non-fatal
+    }
+  }
+
+  private syncWildNodes() {
+    const seen = new Set<string>();
+    for (const node of WILD_NODES) {
+      if (this.clearedWildNodeIds.has(node.id)) continue;
+      const chunk = this.mountedChunks.get(node.zone);
+      if (!chunk) continue;
+      seen.add(node.id);
+      if (this.wildNodeSprites.has(node.id)) continue;
+
+      const wx = chunk.ox + node.tx * 32 + 16;
+      const wy = chunk.oy + node.ty * 32 + 22;
+      let img: Phaser.GameObjects.Image | null = null;
+      if (node.kind === "stump" && this.textures.exists("nature-tree-stump")) {
+        img = this.add.image(wx, wy, "nature-tree-stump").setOrigin(0.5, 0.78).setDepth(wy);
+      } else if (node.kind === "rock" && this.textures.exists("nat:stone-small")) {
+        img = this.add.image(wx, wy, "nat:stone-small", 0).setOrigin(0.5, 0.78).setDepth(wy);
+      } else if (node.kind === "weeds" && this.textures.exists("nature-weeds")) {
+        img = this.add.image(wx, wy, "nature-weeds", 0).setOrigin(0.5, 0.78).setDepth(wy);
+      }
+      if (img) this.wildNodeSprites.set(node.id, img);
+    }
+    for (const [id, img] of this.wildNodeSprites) {
+      if (!seen.has(id)) {
+        img.destroy();
+        this.wildNodeSprites.delete(id);
+      }
+    }
   }
 
   public showSpeechBubble(sessionId: string, text: string): void {

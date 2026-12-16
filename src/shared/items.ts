@@ -51,3 +51,11 @@ export type ToolTier = "wood";
 export const toolItemId = (kind: ToolKind, tier: ToolTier = "wood") => `tool.${kind}.${tier}`;
 /** "เครื่องมือไม้ครบชุด" ของชุดเริ่มต้น (มติ #64 · docs/game-design/16 ข้อ 5: จอบ/บัวรดน้ำ/ขวาน/อีเต้อ/เคียว) */
 export const WOOD_TOOL_SET: readonly ToolKind[] = ["hoe", "wateringCan", "axe", "pickaxe", "scythe"];
+
+/** ทรัพยากรธรรมชาติจากการเคลียร์พื้นที่/ของป่า: `res.wood`, `res.stone`, `res.fiber` */
+export type ResourceKind = "wood" | "stone" | "fiber";
+export const resourceItemId = (r: ResourceKind) => `res.${r}`;
+export function parseResourceItem(itemId: string): ResourceKind | null {
+  const [kind, r] = itemId.split(".");
+  return kind === "res" && (r === "wood" || r === "stone" || r === "fiber") && itemId.split(".").length === 2 ? r : null;
+}

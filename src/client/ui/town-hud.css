@@ -763,3 +763,27 @@
   object-fit: contain;
   pointer-events: none;
 }
+
+.town-modal__audio {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgb(245 229 196 / 65%);
+  border: 1px solid #c99e63;
+}
+
+.town-modal__slider-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  color: #4a2a10;
+}
+
+.town-modal__slider-row input[type="range"] {
+  width: 140px;
+  accent-color: #8a5628;
+}

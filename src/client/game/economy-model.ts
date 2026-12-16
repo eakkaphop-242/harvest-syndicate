@@ -2,7 +2,7 @@ import { BALANCE } from "../../shared/balance-config.js";
 import { CROPS } from "../../shared/crops.js";
 import { FISH_ROSTER } from "../../shared/fishing.js";
 import type { StoreId } from "../../shared/inventory.js";
-import { parseCropItem, parseFertilizerItem, parseFishItem, type Season } from "../../shared/items.js";
+import { parseCropItem, parseFertilizerItem, parseFishItem, parseResourceItem, type Season } from "../../shared/items.js";
 
 export interface StoreMeta {
   id: StoreId;
@@ -139,6 +139,11 @@ export function describeItemTh(itemId: string): { nameTh: string; kind: "seed" |
   const fish = parseFishItem(itemId);
   if (fish) {
     return { nameTh: FISH_BY_ID.get(itemId)?.name ?? itemId, kind: "fish" };
+  }
+  const res = parseResourceItem(itemId);
+  if (res) {
+    const names = { wood: "ไม้", stone: "หิน", fiber: "เส้นใยพืช" } as const;
+    return { nameTh: names[res], kind: "other" };
   }
   if (itemId.startsWith("tool.")) {
     const [, toolKind = "", tier = "wood"] = itemId.split(".");

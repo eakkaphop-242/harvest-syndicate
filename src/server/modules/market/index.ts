@@ -10,6 +10,7 @@ import { calendar } from "../world/clock.js";
 import { billingJob, siloValue } from "./billing.js";
 import { shippingBinJob } from "./shipping-bin.js";
 import { buySeed, getShopCatalog, sellCrop } from "./shop.js";
+import { getPlayerMarketSummary, payBillNow } from "./summary.js";
 
 const seasonAt = (t: number) => calendar(t, runtime().world.epoch).season;
 
@@ -22,6 +23,10 @@ const SellCropBody = z.object({
   slot: z.number().int().min(0),
   itemId: z.string().min(1),
   qty: z.number().int().min(1).max(999),
+});
+
+const PayBillBody = z.object({
+  billId: z.number().int().positive(),
 });
 
 function bearerOf(req: Request): string | null {
@@ -95,6 +100,29 @@ export const marketModule: GameModule = {
           { playerId: me.playerId, ...parsed.data },
           Date.now(),
         );
+        res.json({ ok: true, ...result });
+      } catch (err) {
+        if (err instanceof GameError) {
+          return res.status(400).json({ ok: false, code: err.code });
+        }
+        throw err;
+      }
+    });
+
+    r.get("/market/summary", async (req, res) => {
+      const me = await requirePlayer(req);
+      if (!me.ok) return res.status(me.status).json({ ok: false, code: me.code });
+      const summary = await getPlayerMarketSummary(runtime().db, me.playerId, Date.now());
+      res.json({ ok: true, ...summary });
+    });
+
+    r.post("/market/pay-bill", async (req, res) => {
+      const me = await requirePlayer(req);
+      if (!me.ok) return res.status(me.status).json({ ok: false, code: me.code });
+      const parsed = PayBillBody.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ ok: false, code: "invalid_payload" });
+      try {
+        const result = await payBillNow(runtime().db, { playerId: me.playerId, billId: parsed.data.billId }, Date.now());
         res.json({ ok: true, ...result });
       } catch (err) {
         if (err instanceof GameError) {

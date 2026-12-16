@@ -6,6 +6,8 @@ import { CharacterBaseWipPreview } from "./character-base-wip-preview.js";
 import { TownHud, type AdminAction, type EconomyAction, type OnboardingAction, type TownHudToast } from "./town-hud.js";
 import type { CharacterHudSnapshot, WorldClockSnapshot } from "../game/game-hud-model.js";
 import type { ShopCatalogSnapshot } from "../game/economy-model.js";
+import type { NpcDialogueView } from "../game/town-npcs.js";
+import type { MarketSummarySnapshot } from "./mailbox-modal.js";
 import type { MinimapSnapshot } from "../game/minimap-builder.js";
 import type { OnboardingState } from "../game/onboarding-model.js";
 import type { AdminInspectorState } from "../scenes/town-scene.js";
@@ -32,6 +34,10 @@ export type LoginState =
       shopOpen?: boolean;
       shopCatalog?: ShopCatalogSnapshot | null;
       activeStore?: { storeKind: StoreId; tileX: number; tileY: number } | null;
+      backpackOpen?: boolean;
+      mailboxOpen?: boolean;
+      marketSummary?: MarketSummarySnapshot | null;
+      npcDialogue?: NpcDialogueView | null;
       economyBusy?: boolean;
       economyFeedback?: { tone: "ok" | "err"; text: string } | null;
       worldReady?: boolean;
@@ -189,6 +195,10 @@ export function LoginScreen({
       shopOpen: state.shopOpen ?? false,
       shopCatalog: state.shopCatalog ?? null,
       activeStore: state.activeStore ?? null,
+      backpackOpen: state.backpackOpen ?? false,
+      mailboxOpen: state.mailboxOpen ?? false,
+      marketSummary: state.marketSummary ?? null,
+      npcDialogue: state.npcDialogue ?? null,
       economyBusy: state.economyBusy ?? false,
       economyFeedback: state.economyFeedback ?? null,
       onEconomyAction,

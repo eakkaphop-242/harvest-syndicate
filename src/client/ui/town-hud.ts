@@ -6,7 +6,11 @@ import { formatZoneLabel, type AdminInspectorState } from "../scenes/town-scene.
 import type { MinimapSnapshot } from "../game/minimap-builder.js";
 import type { OnboardingState } from "../game/onboarding-model.js";
 import { computeAtmosphere, type ShopCatalogSnapshot } from "../game/economy-model.js";
+import type { NpcDialogueView } from "../game/town-npcs.js";
 import { MintIntroOverlay, StarterChecklistWidget } from "./onboarding-overlay.js";
+import { BackpackModal } from "./backpack-modal.js";
+import { MailboxModal, type MarketSummarySnapshot } from "./mailbox-modal.js";
+import { NpcDialogueModal } from "./npc-dialogue-modal.js";
 import { ShopModal } from "./shop-modal.js";
 import { StorageModal } from "./storage-modal.js";
 import {
@@ -31,7 +35,14 @@ export type EconomyAction =
   | { kind: "sell-crop"; slot: number; itemId: string; qty: number }
   | { kind: "close-store" }
   | { kind: "deposit"; storeKind: StoreId; tileX: number; tileY: number; slot: number; itemId: string; qty: number }
-  | { kind: "withdraw"; storeKind: StoreId; tileX: number; tileY: number; id: number; qty: number };
+  | { kind: "withdraw"; storeKind: StoreId; tileX: number; tileY: number; id: number; qty: number }
+  | { kind: "open-backpack" }
+  | { kind: "close-backpack" }
+  | { kind: "make-compost"; bags: number }
+  | { kind: "open-mailbox" }
+  | { kind: "close-mailbox" }
+  | { kind: "pay-bill"; billId: number }
+  | { kind: "close-npc" };
 
 export type AdminAction =
   | { kind: "zone"; zone: string }
@@ -55,6 +66,10 @@ type TownHudProps = {
   shopOpen?: boolean;
   shopCatalog?: ShopCatalogSnapshot | null;
   activeStore?: { storeKind: StoreId; tileX: number; tileY: number } | null;
+  backpackOpen?: boolean;
+  mailboxOpen?: boolean;
+  marketSummary?: MarketSummarySnapshot | null;
+  npcDialogue?: NpcDialogueView | null;
   economyBusy?: boolean;
   economyFeedback?: { tone: "ok" | "err"; text: string } | null;
   onEconomyAction?: (action: EconomyAction) => void;
@@ -113,6 +128,10 @@ export function TownHud({
   shopOpen = false,
   shopCatalog = null,
   activeStore = null,
+  backpackOpen = false,
+  mailboxOpen = false,
+  marketSummary = null,
+  npcDialogue = null,
   economyBusy = false,
   economyFeedback = null,
   onEconomyAction,
@@ -131,8 +150,20 @@ export function TownHud({
       const tag = document.activeElement?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
       if (e.key === "Escape") {
+        if (npcDialogue) {
+          onEconomyAction?.({ kind: "close-npc" });
+          return;
+        }
         if (shopOpen) {
           onEconomyAction?.({ kind: "close-shop" });
+          return;
+        }
+        if (backpackOpen) {
+          onEconomyAction?.({ kind: "close-backpack" });
+          return;
+        }
+        if (mailboxOpen) {
+          onEconomyAction?.({ kind: "close-mailbox" });
           return;
         }
         if (activeStore) {
@@ -146,11 +177,16 @@ export function TownHud({
         }
         return;
       }
-      if (e.key === "b" || e.key === "B") {
-        if (activeStore) onEconomyAction?.({ kind: "close-store" });
+      if (e.key === "i" || e.key === "I") {
         setMenuOpen(false);
         setMapOpen(false);
-        onEconomyAction?.({ kind: shopOpen ? "close-shop" : "open-shop" });
+        onEconomyAction?.({ kind: backpackOpen ? "close-backpack" : "open-backpack" });
+        return;
+      }
+      if (e.key === "l" || e.key === "L") {
+        setMenuOpen(false);
+        setMapOpen(false);
+        onEconomyAction?.({ kind: mailboxOpen ? "close-mailbox" : "open-mailbox" });
         return;
       }
       if (e.key === "m" || e.key === "M") {
@@ -158,7 +194,7 @@ export function TownHud({
         setMapOpen((prev) => !prev);
         return;
       }
-      if (menuOpen || mapOpen || shopOpen || activeStore) return;
+      if (menuOpen || mapOpen || shopOpen || activeStore || backpackOpen || mailboxOpen || npcDialogue) return;
       if (e.key >= "1" && e.key <= "9") {
         onSelectSlot(Number(e.key) - 1);
       } else if (e.key === "0") {
@@ -167,7 +203,7 @@ export function TownHud({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onSelectSlot, onEconomyAction, menuOpen, mapOpen, shopOpen, activeStore]);
+  }, [onSelectSlot, onEconomyAction, menuOpen, mapOpen, shopOpen, activeStore, backpackOpen, mailboxOpen, npcDialogue]);
 
   const bySlot = new Map((character?.backpack ?? []).map((b) => [b.slot, b]));
   const selectedItem = bySlot.get(selectedSlot);
@@ -260,12 +296,31 @@ export function TownHud({
               onClick: () => {
                 setMenuOpen(false);
                 setMapOpen(false);
-                onEconomyAction?.({ kind: shopOpen ? "close-shop" : "open-shop" });
+                onEconomyAction?.({ kind: backpackOpen ? "close-backpack" : "open-backpack" });
               },
-              title: "ร้านเมล็ดพันธุ์ของมิ้นท์และตลาดผลผลิต (B)",
+              title: "กระเป๋า & ทำปุ๋ยหมัก (I)",
             },
-            h("span", { className: "town-zone-plaque__zone" }, "ร้านมิ้นท์"),
-            h("span", { className: "town-zone-plaque__key" }, "B"),
+            h("span", { className: "town-zone-plaque__zone" }, "กระเป๋า"),
+            h("span", { className: "town-zone-plaque__key" }, "I"),
+          ),
+          h(
+            "button",
+            {
+              type: "button",
+              className: "wood-plaque town-zone-plaque",
+              onClick: () => {
+                setMenuOpen(false);
+                setMapOpen(false);
+                onEconomyAction?.({ kind: mailboxOpen ? "close-mailbox" : "open-mailbox" });
+              },
+              title: "ตู้จดหมาย บิล และสรุปเหตุการณ์ (L)",
+            },
+            h(
+              "span",
+              { className: "town-zone-plaque__zone" },
+              (marketSummary?.unpaidBills.length ?? 0) > 0 ? `จดหมาย (${marketSummary!.unpaidBills.length})` : "จดหมาย",
+            ),
+            h("span", { className: "town-zone-plaque__key" }, "L"),
           ),
         ),
         showMinimap && minimap?.imageUrl
@@ -645,8 +700,9 @@ export function TownHud({
                 h("li", { key: "move" }, "WASD / ลูกศร / คลิกพื้น — เดิน (Shift ค้างเพื่อวิ่งเร็ว)"),
                 h("li", { key: "hotbar" }, "1–9, 0 / ลูกกลิ้งเมาส์ — เลือกช่อง Hotbar"),
                 h("li", { key: "use" }, "Space / คลิกซ้ายใกล้ตัว — ใช้เครื่องมือ / หว่านเมล็ด"),
-                h("li", { key: "interact" }, "คลิกขวา / F — เก็บเกี่ยว / เปิดที่เก็บ / โต้ตอบ"),
-                h("li", { key: "shop" }, "B — เปิดร้านเมล็ดพันธุ์ของมิ้นท์ & ตลาดผลผลิต"),
+                h("li", { key: "interact" }, "คลิกขวา / F — เก็บเกี่ยว / เปิดที่เก็บ / คุย NPC & เข้าร้านค้า"),
+                h("li", { key: "bag" }, "I — เปิดกระเป๋าเต็ม & ทำปุ๋ยหมัก (Compost)"),
+                h("li", { key: "mail" }, "L — เปิดตู้จดหมาย บิล และสรุปตอนไม่อยู่"),
                 h("li", { key: "map" }, "M — เปิดแผนที่หมู่บ้าน"),
                 h("li", { key: "esc" }, "Esc — เปิด/ปิดเมนูนี้"),
               ]),
@@ -786,6 +842,43 @@ export function TownHud({
               qty,
             }),
           onClose: () => onEconomyAction?.({ kind: "close-store" }),
+        })
+      : null,
+
+    // Backpack & Compost Modal (I)
+    backpackOpen
+      ? h(BackpackModal, {
+          bag: character?.backpack ?? [],
+          selectedSlot,
+          busy: economyBusy,
+          feedback: economyFeedback,
+          onSelectHotbarSlot: (slot) => {
+            onSelectSlot(slot);
+            onEconomyAction?.({ kind: "close-backpack" });
+          },
+          onMakeCompost: (bags) => onEconomyAction?.({ kind: "make-compost", bags }),
+          onClose: () => onEconomyAction?.({ kind: "close-backpack" }),
+        })
+      : null,
+
+    // Mailbox, Bills & Absence Summary Modal (L)
+    mailboxOpen
+      ? h(MailboxModal, {
+          coins: character?.cash ?? 0,
+          summary: marketSummary,
+          busy: economyBusy,
+          feedback: economyFeedback,
+          onPayBill: (billId) => onEconomyAction?.({ kind: "pay-bill", billId }),
+          onClose: () => onEconomyAction?.({ kind: "close-mailbox" }),
+        })
+      : null,
+
+    // Live Town NPC Dialogue (F / Right-Click near Mint or Mochi)
+    npcDialogue
+      ? h(NpcDialogueModal, {
+          dialogue: npcDialogue,
+          onOpenShop: () => onEconomyAction?.({ kind: "open-shop" }),
+          onClose: () => onEconomyAction?.({ kind: "close-npc" }),
         })
       : null,
   );

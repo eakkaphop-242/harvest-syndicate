@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="128" viewBox="0 0 512 128" shape-rendering="crispEdges">
+  <defs>
+    <g id="boat" stroke-linejoin="round">
+      <path d="M32 27 41 36 46 49 46 74 41 87 32 97 23 87 18 74 18 49 23 36Z" fill="#57341f" stroke="#38271d" stroke-width="2"/>
+      <path d="M32 31 39 39 43 50 43 73 38 84 32 91 26 84 21 73 21 50 25 39Z" fill="#a96c39" stroke="#744528" stroke-width="2"/>
+      <path d="M32 34 37 40 40 51 40 72 36 81 32 86 28 81 24 72 24 51 27 40Z" fill="#c18a4d"/>
+      <path d="M32 35 32 85" fill="none" stroke="#744528" stroke-width="2"/>
+      <path d="M27 42 37 42M25 49 39 49M24 57 40 57M24 65 40 65M25 73 39 73M28 80 36 80" fill="none" stroke="#e0b16d" stroke-width="2"/>
+      <path d="M25 46 28 44M36 54 39 52M25 61 28 59M36 69 39 67M28 76 31 74" fill="none" stroke="#8c542d" stroke-width="2"/>
+      <path d="M27 44 37 44M26 52 38 52M26 60 38 60M26 68 38 68M27 76 37 76" fill="none" stroke="#d7a15e" stroke-width="1"/>
+      <path d="M29 47 35 47M27 55 37 55M27 63 37 63M29 72 35 72" fill="none" stroke="#bd8043" stroke-width="1"/>
+      <path d="M29 50 35 50M28 58 36 58M28 66 36 66M30 74 34 74" fill="none" stroke="#936038" stroke-width="1"/>
+      <path d="M26 41 29 39M35 41 38 39M23 52 25 51M39 59 41 58M23 70 25 71M39 77 41 78" fill="none" stroke="#e8ba73" stroke-width="1"/>
+      <path d="M30 39 32 37 34 39M29 83 32 85 35 83" fill="none" stroke="#a76b3b" stroke-width="1"/>
+      <path d="M27 48 28 48M36 62 37 62M29 78 30 78" fill="none" stroke="#f1d08c" stroke-width="1"/>
+      <path d="M34 46 35 46M27 64 28 64M34 75 35 75" fill="none" stroke="#7b4b2d" stroke-width="1"/>
+      <path d="M25 54 26 54M38 66 39 66M29 70 30 70" fill="none" stroke="#c99050" stroke-width="1"/>
+      <path d="M31 43 32 43M31 55 32 55M31 67 32 67M31 77 32 77" fill="none" stroke="#ddb375" stroke-width="1"/>
+      <path d="M22 60 24 61M40 60 42 61M23 78 25 79M39 78 41 79" fill="none" stroke="#84512f" stroke-width="1"/>
+      <path d="M26 83 28 85M36 83 38 85M27 37 29 35M35 37 37 35" fill="none" stroke="#e4b974" stroke-width="1"/>
+      <path d="M25 58 26 57M38 72 39 71M30 81 31 80" fill="none" stroke="#aa6a39" stroke-width="1"/>
+      <path d="M28 61 29 61M35 57 36 57M29 69 30 69M34 73 35 73" fill="none" stroke="#f5d894" stroke-width="1"/>
+      <path d="M24 75 25 76M39 49 40 50M27 85 28 86" fill="none" stroke="#8a572f" stroke-width="1"/>
+      <path d="M33 48 34 48M27 72 28 72M35 80 36 80" fill="none" stroke="#c2864a" stroke-width="1"/>
+      <path d="M30 52 31 52M33 64 34 64M30 76 31 76" fill="none" stroke="#e0ae69" stroke-width="1"/>
+      <path d="M22 51 42 51 40 56 24 56ZM22 69 42 69 40 74 24 74Z" fill="#d49a56" stroke="#744528" stroke-width="2"/>
+      <path d="M24 53 40 53M24 71 40 71" fill="none" stroke="#f0c77e" stroke-width="1"/>
+      <path d="M18 57 12 53 11 55 18 61M46 57 52 53 53 55 46 61" fill="#c18a4d" stroke="#744528" stroke-width="2"/>
+      <path d="M17 59 12 55M47 59 52 55" fill="none" stroke="#e0b16d" stroke-width="1"/>
+      <path d="M29 34 32 30 35 34 32 37Z" fill="#f0c77e"/>
+      <path d="M29 88 32 91 35 88" fill="none" stroke="#57341f" stroke-width="2"/>
+      <path d="M20 50 22 47M42 77 40 81M27 38 29 36" fill="none" stroke="#f0c77e" stroke-width="1"/>
+    </g>
+  </defs>
+  <g transform="translate(0 0)"><use href="#boat"/></g>
+  <g transform="translate(64 0)"><g transform="rotate(45 32 64)"><use href="#boat"/></g></g>
+  <g transform="translate(128 0)"><g transform="rotate(90 32 64)"><use href="#boat"/></g></g>
+  <g transform="translate(192 0)"><g transform="rotate(135 32 64)"><use href="#boat"/></g></g>
+  <g transform="translate(256 0)"><g transform="rotate(180 32 64)"><use href="#boat"/></g></g>
+  <g transform="translate(320 0)"><g transform="rotate(225 32 64)"><use href="#boat"/></g></g>
+  <g transform="translate(384 0)"><g transform="rotate(270 32 64)"><use href="#boat"/></g></g>
+  <g transform="translate(448 0)"><g transform="rotate(315 32 64)"><use href="#boat"/></g></g>
+</svg>

@@ -173,7 +173,7 @@ type MountedZoneChunk = {
   animatedTiles: Array<{ tile: Phaser.Tilemaps.Tile; frames: number[]; duration: number; firstgid: number }>;
   canalPoints: Array<{ x: number; y: number }>;
   fountainPoints: Array<{ x: number; y: number; depth: number }>;
-  lampGlows: Array<{ outer: Phaser.GameObjects.Arc; inner: Phaser.GameObjects.Arc }>;
+  lampGlows: Array<{ sprite?: Phaser.GameObjects.Image; outer: Phaser.GameObjects.Arc; inner: Phaser.GameObjects.Arc }>;
 };
 
 async function loadBuildingsManifest(): Promise<BuildingsManifest> {
@@ -392,6 +392,9 @@ export class TownScene extends Phaser.Scene {
         frameWidth: 32,
         frameHeight: 32,
       });
+    }
+    if (!this.textures.exists("town:bridge-cozy")) {
+      this.load.image("town:bridge-cozy", "/game/sprites/town/bridge-cozy.png");
     }
     for (const spec of allWorldSpritesheets()) {
       if (!this.textures.exists(spec.key)) {
@@ -710,10 +713,17 @@ export class TownScene extends Phaser.Scene {
     this.atmosphere = next;
     this.seasonTintRect?.setFillStyle(next.seasonTintColor, next.seasonTintAlpha);
     this.ambientTintRect?.setFillStyle(next.ambientColor, next.ambientAlpha);
+    const lampFrame =
+      this.liveWorldAtmos.season === "winter" || this.atmosPreview?.season === "winter"
+        ? 2
+        : next.lampGlowAlpha >= 0.2
+          ? 1
+          : 0;
     for (const chunk of this.mountedChunks.values()) {
       for (const glow of chunk.lampGlows) {
-        glow.outer.setAlpha(next.lampGlowAlpha * 0.24);
-        glow.inner.setAlpha(next.lampGlowAlpha * 0.55);
+        glow.sprite?.setFrame(lampFrame);
+        glow.outer.setAlpha(next.lampGlowAlpha * 0.16);
+        glow.inner.setAlpha(next.lampGlowAlpha * 0.28);
       }
     }
     if (modeChanged) this.clearWeatherParticles();
@@ -1233,6 +1243,12 @@ export class TownScene extends Phaser.Scene {
       const canalPoints: MountedZoneChunk["canalPoints"] = [];
       const fountainPoints: MountedZoneChunk["fountainPoints"] = [];
       const lampGlows: MountedZoneChunk["lampGlows"] = [];
+      const lampFrame =
+        this.liveWorldAtmos.season === "winter" || this.atmosPreview?.season === "winter"
+          ? 2
+          : this.atmosphere.lampGlowAlpha >= 0.2
+            ? 1
+            : 0;
 
       if (tileset) {
         const animMap = cachedGroundMeta?.animations;
@@ -1242,10 +1258,43 @@ export class TownScene extends Phaser.Scene {
           if (layer) {
             layer.setDepth(LAYER_DEPTHS[layerData.name] ?? 5);
             layers.push(layer);
-            if (animMap && animMap.size > 0) {
-              layer.forEachTile((tile) => {
-                if (!tile || tile.index < tileset.firstgid) return;
-                const localId = tile.index - tileset.firstgid;
+            layer.forEachTile((tile) => {
+              if (!tile || tile.index < tileset.firstgid) return;
+              const localId = tile.index - tileset.firstgid;
+              // Replace legacy stubby streetlamp tiles (376=lamp-top, 377=lamp-base) with #277 tall Victorian lantern
+              if (localId === 376) {
+                tile.setVisible(false);
+                return;
+              }
+              if (localId === 377) {
+                tile.setVisible(false);
+                if (this.textures.exists("town:streetlamp")) {
+                  const footX = ox + tile.x * 32 + 16;
+                  const footY = oy + (tile.y + 1) * 32;
+                  const depth = worldYDepth(10, footY);
+                  const sprite = this.add
+                    .image(footX, footY, "town:streetlamp", lampFrame)
+                    .setOrigin(0.5, 1)
+                    .setDepth(depth);
+                  const lampY = footY - 72;
+                  const outer = this.add
+                    .circle(footX, lampY, 36, 0xffc66b, this.atmosphere.lampGlowAlpha * 0.16)
+                    .setBlendMode(Phaser.BlendModes.ADD)
+                    .setDepth(1901.4);
+                  const inner = this.add
+                    .circle(footX, lampY, 12, 0xffe49a, this.atmosphere.lampGlowAlpha * 0.28)
+                    .setBlendMode(Phaser.BlendModes.ADD)
+                    .setDepth(1901.5);
+                  worldObjects.push(sprite, outer, inner);
+                  lampGlows.push({ sprite, outer, inner });
+                }
+                return;
+              }
+              // Hide legacy flat gray bridge tiles in town-plaza so #279 curved cozy wooden bridge shines cleanly
+              if (zone === "town-plaza" && layerData.name === "Bridge" && tile.x >= 28 && tile.x <= 42 && tile.y >= 18 && tile.y <= 20) {
+                tile.setVisible(false);
+              }
+              if (animMap && animMap.size > 0) {
                 const anim = animMap.get(localId);
                 if (anim) {
                   animatedTiles.push({
@@ -1258,10 +1307,19 @@ export class TownScene extends Phaser.Scene {
                     canalPoints.push({ x: ox + tile.pixelX + 16, y: oy + tile.pixelY + 8 });
                   }
                 }
-              });
-            }
+              }
+            });
           }
         }
+      }
+
+      // Mount #279 curved cozy wooden arched bridge over town-plaza's canal span (x=28..42, y=18..20)
+      if (zone === "town-plaza" && this.textures.exists("town:bridge-cozy")) {
+        const bridgeImg = this.add
+          .image(ox + 35.5 * 32, oy + 19.6 * 32, "town:bridge-cozy")
+          .setOrigin(0.5, 0.5)
+          .setDepth(19.5);
+        worldObjects.push(bridgeImg);
       }
 
       this.populateGroundDecals(zone, map, ox, oy, worldObjects);

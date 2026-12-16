@@ -76,6 +76,14 @@
     3
    ],
    "room": "interior-home-mint-t1"
+  },
+  "npc-home-may": {
+   "sprite": "npc-home-single",
+   "size": [
+    5,
+    3
+   ],
+   "room": "interior-home-may-t1"
   }
  },
  "lots": {

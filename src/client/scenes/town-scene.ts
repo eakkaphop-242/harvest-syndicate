@@ -41,6 +41,7 @@ import {
   type GroundTilesetMeta,
   type MinimapSnapshot,
 } from "../game/minimap-builder.js";
+import { rowboatFrameForFacing } from "./town-scene-data.js";
 import {
   isOutdoorWorldZone,
   parseWorldLayout,
@@ -2352,12 +2353,15 @@ export class TownScene extends Phaser.Scene {
         seen.add(id);
         const pos = this.toScenePos(boat.zone, boat.x, boat.y);
         const depth = worldYDepth((boat.level ?? 0) >= 1 ? 30 : 10, pos.wy) - 0.05;
+        const texture = this.textures.get("prop-rowboat");
+        const requestedFrame = rowboatFrameForFacing(boat.facing ?? "down");
+        const frame = requestedFrame < texture.frameTotal - 1 ? requestedFrame : 0;
         let sprite = this.boatSprites.get(id);
         if (!sprite) {
-          sprite = this.add.image(pos.wx, pos.wy, "prop-rowboat", 0).setOrigin(0.5, 0.82);
+          sprite = this.add.image(pos.wx, pos.wy, "prop-rowboat", frame).setOrigin(0.5, 0.82);
           this.boatSprites.set(id, sprite);
         }
-        sprite.setPosition(pos.wx, pos.wy).setDepth(depth);
+        sprite.setFrame(frame).setPosition(pos.wx, pos.wy).setDepth(depth);
       });
     }
     for (const [id, sprite] of this.boatSprites) {

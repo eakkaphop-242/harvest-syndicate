@@ -1,7 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Client } from "@colyseus/core";
+import { eq } from "drizzle-orm";
 import { BoatState } from "../../shared/state.js";
 import { parseTiledMap } from "../../shared/tilemap.js";
+import { createMemoryDb } from "../db/memory-db.js";
+import { inventoryItems, players } from "../db/schema/index.js";
+import type { Database } from "../db/types.js";
 import { createMovement } from "../modules/movement/service.js";
 
 const mocks = vi.hoisted(() => ({ movement: undefined as unknown, forget: vi.fn(), fishingCancel: vi.fn() }));
@@ -22,6 +26,12 @@ vi.mock("../modules/fishing/index.js", () => ({
 
 import { TownRoom } from "./TownRoom.js";
 
+let db: Database;
+let close: () => Promise<void>;
+
+beforeAll(async () => ({ db, close } = await createMemoryDb()), 30_000);
+afterAll(() => close());
+
 const P = { speedTilesPerSec: 4, hitbox: { w: 20, h: 12 } };
 const map = parseTiledMap("lifecycle", {
   width: 8,
@@ -40,7 +50,7 @@ const map = parseTiledMap("lifecycle", {
   ],
 });
 
-function createRoomFixture() {
+function createRoomFixture(playerId = 7) {
   const movement = createMovement(new Map([[map.id, map]]), P, { zone: map.id, spawn: "start" });
   mocks.movement = movement;
   const reconnect = { promise: undefined as Promise<unknown> | undefined, resolve: (() => {}) as () => void, reject: (() => {}) as () => void };
@@ -51,7 +61,7 @@ function createRoomFixture() {
     kicked: new Set(),
     allowReconnection: () => reconnect.promise,
   });
-  const client = { sessionId: "session-a", auth: { playerId: 7 }, leave: vi.fn(), send: vi.fn() } as unknown as Client;
+  const client = { sessionId: "session-a", auth: { playerId }, leave: vi.fn(), send: vi.fn() } as unknown as Client;
   const startReconnect = () => {
     reconnect.promise = new Promise((resolve, reject) => {
       reconnect.resolve = () => resolve(true);
@@ -109,5 +119,33 @@ describe("TownRoom boat connection lifecycle", () => {
     expect(movement.locate(client.sessionId)).toBeNull();
     expect(mocks.forget).toHaveBeenCalledOnce();
     expect(mocks.fishingCancel).toHaveBeenCalledTimes(2);
+  });
+
+  it("preserves backpack items through a boat reset and disconnect cleanup", async () => {
+    const [storedPlayer] = await db.insert(players).values({ name: "boat-lifecycle" }).returning();
+    await db.insert(inventoryItems).values({
+      playerId: storedPlayer!.id,
+      container: "backpack",
+      slot: 0,
+      itemId: "fish.silver-barb",
+      qty: 1,
+      star: 1,
+    });
+    const { room, client, movement, reconnect, startReconnect } = createRoomFixture(storedPlayer!.id);
+    room.onJoin(client);
+    const player = room.state.players.get(client.sessionId)!;
+    expect(movement.enterBoat(client.sessionId)).toBe(true);
+    room.state.boats.set(client.sessionId, new BoatState());
+
+    expect(movement.resetBoatsToDock()).toBe(1);
+    expect(player.boating).toBe(false);
+    expect({ zone: player.zone, x: player.x, y: player.y }).toEqual({ zone: map.id, x: 128, y: 192 });
+    startReconnect();
+    room.onDrop(client);
+    reconnect.reject();
+    room.onLeave(client);
+
+    const [item] = await db.select().from(inventoryItems).where(eq(inventoryItems.playerId, storedPlayer!.id));
+    expect(item).toMatchObject({ container: "backpack", itemId: "fish.silver-barb", qty: 1 });
   });
 });

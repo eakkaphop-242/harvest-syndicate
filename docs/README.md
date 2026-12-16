@@ -62,7 +62,7 @@ harvest-syndicate/
 ├── LICENSE                         # เงื่อนไข: งานอาสา ไม่แสวงหากำไร ไม่ใช่โอเพนซอร์ส — คนนอกต้องขออนุญาตก่อนใช้
 ├── CONTRIBUTORS.md                 # เครดิตผู้ร่วมพัฒนา (เพิ่มตอน Merge PR)
 ├── README.md
-├── .agents/skills/                 # Workspace Skills (domain-structure-analyzer, domain-lock-impact, spec-and-feature-sync, balance-and-exploit-check, feature-proposal, reference-research, crop-art)
+├── .agents/skills/                 # Workspace Skills (domain-structure-analyzer, domain-lock-impact, spec-and-feature-sync, balance-and-exploit-check, feature-proposal, reference-research, crop-art, art-issue-brief, pixel-sprite-qa, map-level-qa)
 ├── docs/                           # ดูสารบัญที่ docs/README.md
 │   ├── README.md                   # สารบัญเอกสารทั้งหมด (หาไฟล์จากเลขได้ที่นี่)
 │   ├── core/                       # ภาพรวม & การตัดสินใจ: 00 Feature Map, 01 Open Questions, 13 Dependency Matrix, 14 Decision Record, 20 Design Review, 21 Build Matrix, 28 สถานะโปรเจกต์ & ประกาศมติ

@@ -2,7 +2,8 @@
 
 **โปรเจกต์:** Harvest Syndicate (2D Cozy Farming Sim RPG)  
 **สถานะ:** รอปรับปรุงรายละเอียดองค์ประกอบฉาก (Polish & Environment Pass)  
-**อ้างอิง:** [World Scale Bible](23-world-scale-bible.md) · [แผนที่เมือง](../game-design/29-town-map.md) · World Review Issues `#282`–`#287`
+**อ้างอิง:** [World Scale Bible](23-world-scale-bible.md) · [แผนที่เมือง](../game-design/29-town-map.md) · World Review Issues `#282`–`#287`  
+**รีวิวรอบถัดไป:** ใช้ skill [`map-level-qa`](../../.agents/skills/map-level-qa/SKILL.md) (เกณฑ์ 5 ข้อ + รูปแบบคำตอบเดียวกับรายงานนี้)
 
 ---
 

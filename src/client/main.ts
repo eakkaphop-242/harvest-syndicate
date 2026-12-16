@@ -13,6 +13,7 @@ import {
   type RoomRecovery,
 } from "./account.js";
 import { LoginScene } from "./scenes/login-scene.js";
+import { TownScene } from "./scenes/town-scene.js";
 import { LoginScreen, type LoginState } from "./ui/login-screen.js";
 import { WorldHud } from "./ui/world-hud.js";
 import "./styles/theme.css";
@@ -25,6 +26,22 @@ const client = new Client(`${wsProto}://${host}`);
 let activeRoom: Awaited<ReturnType<typeof client.joinOrCreate>> | undefined;
 let currentState: LoginState = { kind: "checking" };
 const authChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("hs_auth") : undefined;
+let game: Phaser.Game | undefined;
+let townSceneActive = false;
+
+function showTown(room: Awaited<ReturnType<typeof client.joinOrCreate>>) {
+  if (!game) throw new Error("Phaser game is not initialized");
+  game.scene.stop("LoginScene");
+  game.scene.start("TownScene", { state: room.state, sessionId: room.sessionId });
+  townSceneActive = true;
+}
+
+function hideTown() {
+  if (!game || !townSceneActive) return;
+  game.scene.stop("TownScene");
+  game.scene.start("LoginScene");
+  townSceneActive = false;
+}
 
 function consumeLoginNotice() {
   const url = new URL(location.href);
@@ -59,6 +76,10 @@ function renderScreen(state: LoginState) {
   currentState = state;
   const uiRoot = document.getElementById("ui");
   if (!uiRoot) throw new Error("Missing #ui element");
+  if (state.kind === "connected") {
+    render(null, uiRoot);
+    return;
+  }
   render(
     h(LoginScreen, {
       state,
@@ -96,6 +117,7 @@ async function loadSession(notice?: string) {
     renderScreen({ kind: "session-error", error: "เชื่อมต่อบริการบัญชีไม่ได้ ตรวจสอบเซิร์ฟเวอร์แล้วลองอีกครั้ง", notice });
   }
 }
+hideTown();
 
 function beginGoogleLogin() {
   renderScreen({ kind: "checking" });
@@ -121,6 +143,8 @@ async function beginLogout() {
   const previous = currentState;
   const room = activeRoom;
   activeRoom = undefined;
+  hudCleanup?.();
+  hudCleanup = undefined;
   renderScreen({ kind: "checking", label: "กำลังออกจากระบบ..." });
   if (room) {
     try {
@@ -197,7 +221,13 @@ function setupWorldHud(room: Awaited<ReturnType<typeof client.joinOrCreate>>) {
   let atDock = false;
   let fishingZone = "";
 
-  const renderHud = () => render(h(WorldHud, { boating, atDock, fishingZone, notice: hudNotice }), root);
+  const renderHud = () => render(h(WorldHud, {
+    boating,
+    atDock,
+    fishingZone,
+    notice: hudNotice,
+    onLogout: () => void beginLogout(),
+  }), root);
   const sendEnvelope = (name: string, data: unknown = {}) => {
     room.send(name, { reqId: reqId++, data });
   };
@@ -270,12 +300,14 @@ async function connectToTown(name: string, appearance: CharacterAppearance) {
   try {
     const room = await client.joinOrCreate("town");
     activeRoom = room;
+    showTown(room);
     setupWorldHud(room);
     room.onLeave((code) => {
       if (activeRoom !== room) return;
       activeRoom = undefined;
       hudCleanup?.();
       hudCleanup = undefined;
+      hideTown();
       console.warn("Town room connection ended.", { code });
       applyRoomRecovery(classifyRoomLeave(code), name, appearance);
     });
@@ -284,6 +316,7 @@ async function connectToTown(name: string, appearance: CharacterAppearance) {
       activeRoom = undefined;
       hudCleanup?.();
       hudCleanup = undefined;
+      hideTown();
       console.error("Town room error.", { code, message });
       applyRoomRecovery(classifyRoomError({ code, message }), name, appearance);
     });
@@ -295,14 +328,14 @@ async function connectToTown(name: string, appearance: CharacterAppearance) {
   }
 }
 
-new Phaser.Game({
+game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: "game",
   width: 960,
   height: 540,
   scale: { mode: Phaser.Scale.RESIZE },
   pixelArt: true,
-  scene: LoginScene,
+  scene: [LoginScene, TownScene],
 });
 
 authChannel?.addEventListener("message", (event) => {
@@ -310,6 +343,9 @@ authChannel?.addEventListener("message", (event) => {
     const room = activeRoom;
     activeRoom = undefined;
     if (room) void room.leave();
+    hudCleanup?.();
+    hudCleanup = undefined;
+    hideTown();
     renderScreen({ kind: "signed-out", info: "ออกจากระบบแล้วจากแท็บอื่น" });
   }
 });

@@ -10,7 +10,23 @@ import { connectWorld, placeAll, type BuildingsFile, type WorldFile } from "../.
 export function loadMaps(dir = path.resolve("public/game/maps"), opts: { includeDev?: boolean } = {}): Map<string, GameMap> {
   const maps = new Map<string, GameMap>();
   for (const f of readdirSync(dir).filter((x) => x.endsWith(".tmj")).sort()) {
-    const m = parseTiledMap(f.replace(/\.tmj$/, ""), JSON.parse(readFileSync(path.join(dir, f), "utf8")));
+    const source = JSON.parse(readFileSync(path.join(dir, f), "utf8")) as {
+      tilesets?: Array<{ firstgid: number; source?: string; tiles?: Array<{ id: number; properties?: Array<{ name: string; value: unknown }> }> }>;
+      [key: string]: unknown;
+    };
+    const boatableGids = new Set<number>();
+    for (const ref of source.tilesets ?? []) {
+      const tileset = ref.source
+        ? JSON.parse(readFileSync(path.resolve(dir, ref.source), "utf8")) as { tiles?: Array<{ id: number; properties?: Array<{ name: string; value: unknown }> }> }
+        : ref;
+      for (const tile of tileset.tiles ?? []) {
+        const name = tile.properties?.find((p) => p.name === "name")?.value;
+        if (typeof name === "string" && (name === "sea" || name.startsWith("sea@") || name.startsWith("shallow/sea-"))) {
+          boatableGids.add(ref.firstgid + tile.id);
+        }
+      }
+    }
+    const m = parseTiledMap(f.replace(/\.tmj$/, ""), source, { boatableGids });
     if (m.properties.devOnly && !opts.includeDev) continue;
     maps.set(m.id, m);
   }

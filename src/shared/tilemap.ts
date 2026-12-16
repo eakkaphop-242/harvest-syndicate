@@ -45,7 +45,7 @@ export interface GameMap {
   solid: Uint8Array;
   /** สี่เหลี่ยมทึบจาก object layer */
   solidRects: Rect[];
-  /** ช่องน้ำพายเรือได้ (เลเยอร์ `Water` หรือ `Boatable`) */
+  /** ช่องน้ำพายเรือได้ (`Water`/`Boatable` layers และ water tile GIDs จาก tileset) */
   water: Uint8Array;
   /** การชนของชั้น 1 (`Collision@1`) — null = แมปชั้นเดียว */
   upper: { solid: Uint8Array; solidRects: Rect[] } | null;
@@ -73,7 +73,7 @@ function flatten(layers: TiledLayer[]): TiledLayer[] {
   return layers.flatMap((l) => (l.type === "group" ? flatten(l.layers ?? []) : [l]));
 }
 
-export function parseTiledMap(id: string, json: unknown): GameMap {
+export function parseTiledMap(id: string, json: unknown, opts: { boatableGids?: ReadonlySet<number> } = {}): GameMap {
   const m = json as TiledMap;
   if (!m || !Array.isArray(m.layers) || !(m.width > 0) || !(m.height > 0)) throw new Error(`map ${id}: ไม่ใช่ไฟล์ Tiled .tmj`);
   if (m.infinite) throw new Error(`map ${id}: ไม่รองรับแมป infinite`);
@@ -101,6 +101,14 @@ export function parseTiledMap(id: string, json: unknown): GameMap {
   for (const l of layers.filter((x) => x.type === "tilelayer" && (x.name === "Water" || x.name === "Boatable"))) {
     if (!Array.isArray(l.data)) throw new Error(`map ${id}: ${l.name} ต้องเก็บแบบ CSV/array`);
     l.data.forEach((gid, i) => { if (gid !== 0) water[i] = 1; });
+  }
+  if (opts.boatableGids?.size) {
+    for (const l of layers.filter((x) => x.type === "tilelayer" && x.name === "Ground")) {
+      if (!Array.isArray(l.data)) throw new Error(`map ${id}: Ground ต้องเก็บแบบ CSV/array`);
+      l.data.forEach((gid, i) => {
+        if (opts.boatableGids!.has((gid >>> 0) & 0x1fffffff)) water[i] = 1;
+      });
+    }
   }
   /** property `level` ของ object — ผิดค่า หรือใช้ชั้น 1 โดยไม่มี Collision@1 = error ตอนโหลด */
   const levelOf = (o: TiledObject, v: unknown): Level | undefined => {

@@ -38,7 +38,7 @@
 > 2. **MVP (เปิดให้เพื่อนเล่น):** Demo + **คำขอ/เควส NPC รายวันแบบสุ่มรายคน** (`F10` — เสนอแล้วใน `Q14`) + **ปศุสัตว์ไก่/วัว + หมาเฝ้าแปลง** (`H1`–`H3`, `D2`)
 > 3. **หลัง MVP:** ระบบที่ต้องใช้คนเยอะ (ตลาดผู้เล่น/แผง/ส่งออก, ประมูล, การเมือง, แก๊ง), Endgame, ธนาคาร/หวย/หุ้น, ตกปลา/ป่า, ทำอาหาร/แปรรูปเต็มระบบ ฯลฯ
 
-> **#212 implementation (2026-12-16):** เรือพาย/zone/boat collision, boat traversal ข้ามแมป, I1 server pool/catch, telemetry และ reset charter cycle พร้อม core; client TownScene แสดงแมป Tiled และตำแหน่งเรือที่ sync จาก server พร้อม HUD; ผู้เล่น 2 คนมีเรือคนละลำและ BoatState แยกกัน; BoatFacing 8 ทิศพร้อมสำหรับ art #260; tile ชื่อ sea ใน Ground ใช้เป็นผิวน้ำพายเรือได้; ปลาเก็บ Shipping Bin ได้แต่ C1 ยังไม่ขายเพราะฐานราคาไม่ล็อก; art เรือจริง 8 ทิศ, in-game character sprite sync, fishing minigame/อุปกรณ์/คุณภาพ ยังค้างตาม gate ของงานแยก.
+> **#212 implementation (2026-12-16):** เรือพาย/zone/boat collision, boat traversal ข้ามแมป, I1 server pool/catch, telemetry และ reset charter cycle พร้อม core; client TownScene แสดงแมป Tiled และตำแหน่งเรือที่ sync จาก server พร้อม HUD; ผู้เล่น 2 คนมีเรือคนละลำและ BoatState แยกกัน; BoatFacing 8 ทิศและ sprite เรือ 8 ทิศอยู่ใน PR #258 รอ UX/ผู้ตรวจอนุมัติ; tile ชื่อ sea ใน Ground ใช้เป็นผิวน้ำพายเรือได้; ปลาเก็บ Shipping Bin ได้แต่ C1 ยังไม่ขายเพราะฐานราคาไม่ล็อก; in-game character sprite sync และ fishing minigame/อุปกรณ์/คุณภาพยังค้างตาม gate ของงานแยก.
 
 **ต้องเคาะก่อนผ่าน Milestone 0 (เรียงตามความสำคัญ · 🧪 = ต้องใช้ตั้งแต่ Demo · 👥 = ต้องใช้ก่อนเปิด MVP · ⏭️ = หลัง MVP ไม่บล็อก):**
 

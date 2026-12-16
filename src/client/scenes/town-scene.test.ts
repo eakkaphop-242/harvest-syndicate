@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { tileLayerMatrix } from "./town-scene-data.js";
+import type { BoatFacing } from "../../shared/state.js";
+import { boatFrameIndex, tileLayerMatrix } from "./town-scene-data.js";
 
 describe("TownScene tile layer conversion", () => {
   it("preserves tile gids and converts empty cells for Phaser", () => {
@@ -7,6 +8,24 @@ describe("TownScene tile layer conversion", () => {
       [-1, 1],
       [2, 3],
     ]);
+  });
+
+  describe("TownScene boat direction frames", () => {
+    it("maps the eight server boat facings to their spritesheet frames", () => {
+      const facings: BoatFacing[] = [
+        "up",
+        "up-right",
+        "right",
+        "down-right",
+        "down",
+        "down-left",
+        "left",
+        "up-left",
+      ];
+      expect(facings.map(boatFrameIndex)).toEqual([
+        0, 1, 2, 3, 4, 5, 6, 7,
+      ]);
+    });
   });
 
   it("rejects malformed layer data instead of rendering a partial map", () => {

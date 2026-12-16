@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import type { TownState } from "../../shared/state.js";
-import { tileLayerMatrix } from "./town-scene-data.js";
+import { boatFrameIndex, tileLayerMatrix } from "./town-scene-data.js";
 
 const MAPS = [
   "beach",
@@ -97,10 +97,10 @@ export class TownScene extends Phaser.Scene {
       visibleBoats.add(id);
       let sprite = this.boats.get(id);
       if (!sprite) {
-        sprite = this.add.image(boat.x, boat.y, "town-rowboat", 0).setOrigin(0.5, 0.82);
+        sprite = this.add.image(boat.x, boat.y, "town-rowboat", boatFrameIndex(boat.facing)).setOrigin(0.5, 0.82);
         this.boats.set(id, sprite);
       }
-      sprite.setPosition(boat.x, boat.y).setDepth(10_000 + boat.y);
+      sprite.setFrame(boatFrameIndex(boat.facing)).setPosition(boat.x, boat.y).setDepth(10_000 + boat.y);
     }
     for (const [id, sprite] of this.boats) {
       if (!visibleBoats.has(id)) {

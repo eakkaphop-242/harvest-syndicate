@@ -37,7 +37,7 @@ export function TownChat({ messages, onlinePlayers, disabled = false, onSend }: 
     if (logRef.current) {
       logRef.current.scrollTop = logRef.current.scrollHeight;
     }
-  }, [messages.length]);
+  }, [messages.length, open]);
 
   // Press Enter anywhere (when no modal/input is focused) to open & focus chat
   useEffect(() => {
@@ -65,8 +65,9 @@ export function TownChat({ messages, onlinePlayers, disabled = false, onSend }: 
     }
     onSend(clean);
     setDraft("");
-    inputRef.current?.blur();
-    setOpen(false);
+    // Keep input open and focused so the player can keep chatting continuously;
+    // press Esc or empty Enter to close and return to movement.
+    requestAnimationFrame(() => inputRef.current?.focus());
   };
 
   const recent = messages.slice(-8);
@@ -81,33 +82,36 @@ export function TownChat({ messages, onlinePlayers, disabled = false, onSend }: 
         "button",
         {
           type: "button",
-          class: `town-chat__pill${rosterOpen ? " is-active" : ""}`,
+          class: `town-chat__tab${rosterOpen ? " is-active" : ""}`,
           onClick: () => setRosterOpen((v) => !v),
         },
-        `👥 ออนไลน์ ${onlinePlayers.length}`,
+        h("span", { class: "town-chat__dot", "aria-hidden": true }),
+        h("span", null, `ชาวบ้าน (${onlinePlayers.length})`),
       ),
       h(
         "button",
         {
           type: "button",
-          class: `town-chat__pill${open ? " is-active" : ""}`,
+          class: `town-chat__tab${open ? " is-active" : ""}`,
           onClick: () => {
             setOpen((v) => {
               const next = !v;
               if (next) requestAnimationFrame(() => inputRef.current?.focus());
+              else inputRef.current?.blur();
               return next;
             });
           },
         },
-        open ? "ซ่อนแชท" : "💬 แชท [Enter]",
+        h("span", null, open ? "พับแชท" : "แชท"),
+        h("kbd", { class: "town-chat__kbd" }, "Enter"),
       ),
     ),
 
     rosterOpen
       ? h(
           "div",
-          { class: "town-chat__roster", role: "region", "aria-label": "รายชื่อชาวบ้านออนไลน์" },
-          h("div", { class: "town-chat__roster-head" }, `ชาวบ้านในหมู่บ้านตอนนี้ (${onlinePlayers.length})`),
+          { class: "town-chat__panel town-chat__roster", role: "region", "aria-label": "รายชื่อชาวบ้านออนไลน์" },
+          h("div", { class: "town-chat__panel-head" }, `ชาวบ้านออนไลน์ตอนนี้ (${onlinePlayers.length})`),
           onlinePlayers.length === 0
             ? h("div", { class: "town-chat__empty" }, "ยังไม่มีชาวบ้านออนไลน์")
             : h(
@@ -117,7 +121,7 @@ export function TownChat({ messages, onlinePlayers, disabled = false, onSend }: 
                   h(
                     "li",
                     { key: p.sessionId, class: "town-chat__roster-item" },
-                    h("span", { class: "town-chat__roster-dot", "aria-hidden": true }),
+                    h("span", { class: "town-chat__dot", "aria-hidden": true }),
                     h("strong", null, p.isSelf ? `${p.name} (คุณ)` : p.name),
                     h("span", { class: "town-chat__roster-zone" }, ZONE_TH[p.zone] ?? p.zone),
                   ),
@@ -129,43 +133,47 @@ export function TownChat({ messages, onlinePlayers, disabled = false, onSend }: 
     recent.length > 0 || open
       ? h(
           "div",
-          { class: "town-chat__log", ref: logRef, "aria-live": "polite" },
-          recent.length === 0
-            ? h("div", { class: "town-chat__empty" }, "พิมพ์ข้อความเพื่อทักทายชาวบ้าน (ข้อความจะขึ้นบอลลูนบนหัวด้วย)")
-            : recent.map((m) =>
-                h(
-                  "div",
-                  { key: m.id, class: "town-chat__line" },
-                  h("span", { class: "town-chat__zone" }, ZONE_TH[m.zone] ?? m.zone),
-                  h("strong", { class: "town-chat__sender" }, `${m.name}:`),
-                  h("span", { class: "town-chat__text" }, m.text),
+          { class: "town-chat__panel town-chat__log-wrap" },
+          h(
+            "div",
+            { class: "town-chat__log", ref: logRef, "aria-live": "polite" },
+            recent.length === 0
+              ? h("div", { class: "town-chat__empty" }, "พิมพ์ทักทายชาวบ้านได้เลย (กด Esc เพื่อปิดช่องพิมพ์)")
+              : recent.map((m) =>
+                  h(
+                    "div",
+                    { key: m.id, class: "town-chat__line" },
+                    h("span", { class: "town-chat__zone" }, ZONE_TH[m.zone] ?? m.zone),
+                    h("strong", { class: "town-chat__sender" }, `${m.name}:`),
+                    h("span", { class: "town-chat__text" }, m.text),
+                  ),
                 ),
-              ),
-        )
-      : null,
-
-    open
-      ? h(
-          "form",
-          { class: "town-chat__form", onSubmit: submit },
-          h("input", {
-            ref: inputRef,
-            type: "text",
-            maxLength: 160,
-            class: "town-chat__input",
-            placeholder: "พิมพ์คุยกับเพื่อนในหมู่บ้าน... (Enter ส่ง · Esc ปิด)",
-            value: draft,
-            onInput: (e: Event) => setDraft((e.target as HTMLInputElement).value),
-            onKeyDown: (e: KeyboardEvent) => {
-              e.stopPropagation();
-              if (e.key === "Escape") {
-                e.preventDefault();
-                inputRef.current?.blur();
-                setOpen(false);
-              }
-            },
-          }),
-          h("button", { type: "submit", class: "town-chat__send" }, "ส่ง"),
+          ),
+          open
+            ? h(
+                "form",
+                { class: "town-chat__form", onSubmit: submit },
+                h("input", {
+                  ref: inputRef,
+                  type: "text",
+                  maxLength: 160,
+                  class: "town-chat__input",
+                  placeholder: "พิมพ์ข้อความ... (Enter ส่ง · Esc ปิด)",
+                  value: draft,
+                  onInput: (e: Event) => setDraft((e.target as HTMLInputElement).value),
+                  onKeyDown: (e: KeyboardEvent) => {
+                    e.stopPropagation();
+                    if (e.key === "Escape") {
+                      e.preventDefault();
+                      inputRef.current?.blur();
+                      setOpen(false);
+                    }
+                  },
+                  onKeyUp: (e: KeyboardEvent) => e.stopPropagation(),
+                }),
+                h("button", { type: "submit", class: "town-chat__send" }, "ส่ง"),
+              )
+            : null,
         )
       : null,
   );

@@ -322,7 +322,7 @@ export class TownScene extends Phaser.Scene {
   private reqSeq = 0;
 
   private avatars = new Map<string, PlayerAvatar>();
-  private speechBubbles = new Map<string, { label: Phaser.GameObjects.Text; expiresAt: number }>();
+  private speechBubbles = new Map<string, { container: Phaser.GameObjects.Container; expiresAt: number }>();
   private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
   private wasd?: {
     W: Phaser.Input.Keyboard.Key;
@@ -647,7 +647,7 @@ export class TownScene extends Phaser.Scene {
     }
     this.npcActors.clear();
     for (const b of this.speechBubbles.values()) {
-      b.label.destroy();
+      b.container.destroy();
     }
     this.speechBubbles.clear();
     for (const sign of this.plotSignLabels.values()) {
@@ -1958,26 +1958,57 @@ export class TownScene extends Phaser.Scene {
   public showSpeechBubble(sessionId: string, text: string): void {
     const existing = this.speechBubbles.get(sessionId);
     if (existing) {
-      existing.label.destroy();
+      existing.container.destroy();
       this.speechBubbles.delete(sessionId);
     }
     const avatar = this.avatars.get(sessionId);
     if (!avatar || !avatar.sprite.visible) return;
     const clipped = text.length > 48 ? `${text.slice(0, 47)}…` : text;
+
     const label = this.add
-      .text(avatar.sprite.x, avatar.sprite.y - 54, clipped, {
+      .text(0, 0, clipped, {
         fontFamily: '"Itim", "Noto Sans Thai", system-ui, sans-serif',
-        fontSize: "11px",
+        fontSize: "10px",
         color: "#3a2310",
-        backgroundColor: "rgba(255, 248, 230, 0.94)",
-        padding: { x: 7, y: 3 },
-        wordWrap: { width: 150 },
+        wordWrap: { width: 136 },
         align: "center",
         resolution: 2,
       })
-      .setOrigin(0.5, 1)
-      .setDepth(avatar.sprite.y + 60);
-    this.speechBubbles.set(sessionId, { label, expiresAt: Date.now() + 5_500 });
+      .setOrigin(0.5, 1);
+
+    const padX = 7;
+    const padY = 4;
+    const bw = Math.max(26, Math.ceil(label.width) + padX * 2);
+    const bh = Math.max(16, Math.ceil(label.height) + padY * 2);
+    const left = -Math.floor(bw / 2);
+    const top = -bh - 5; // 5px room for pixel pointer tail
+    label.setPosition(0, top + bh - padY);
+
+    const bg = this.add.graphics();
+    // Stepped pixel-art outline (#4a2c15) + warm parchment fill (#fff8e6) + highlight
+    bg.fillStyle(0x4a2c15, 1);
+    bg.fillRect(left + 1, top - 1, bw - 2, bh + 2);
+    bg.fillRect(left - 1, top + 1, bw + 2, bh - 2);
+    bg.fillStyle(0xfff8e6, 1);
+    bg.fillRect(left, top + 1, bw, bh - 2);
+    bg.fillRect(left + 1, top, bw - 2, bh);
+    bg.fillStyle(0xe8d2a8, 1);
+    bg.fillRect(left + 1, top + bh - 2, bw - 2, 2);
+    // Downward pixel tail
+    bg.fillStyle(0x4a2c15, 1);
+    bg.fillRect(-4, top + bh, 8, 2);
+    bg.fillRect(-3, top + bh + 2, 6, 2);
+    bg.fillRect(-1, top + bh + 4, 2, 2);
+    bg.fillStyle(0xfff8e6, 1);
+    bg.fillRect(-3, top + bh - 1, 6, 2);
+    bg.fillRect(-2, top + bh + 1, 4, 2);
+    bg.fillRect(-1, top + bh + 3, 2, 1);
+
+    // Float well above the player's name tag (name tag sits around sprite.y - 48)
+    const container = this.add
+      .container(avatar.sprite.x, avatar.sprite.y - 78, [bg, label])
+      .setDepth(avatar.sprite.y + 80);
+    this.speechBubbles.set(sessionId, { container, expiresAt: Date.now() + 5_500 });
   }
 
   private updateSpeechBubbles() {
@@ -1985,10 +2016,10 @@ export class TownScene extends Phaser.Scene {
     for (const [sid, entry] of this.speechBubbles) {
       const avatar = this.avatars.get(sid);
       if (now >= entry.expiresAt || !avatar || !avatar.sprite.visible) {
-        entry.label.destroy();
+        entry.container.destroy();
         this.speechBubbles.delete(sid);
       } else {
-        entry.label.setPosition(avatar.sprite.x, avatar.sprite.y - 54).setDepth(avatar.sprite.y + 60);
+        entry.container.setPosition(avatar.sprite.x, avatar.sprite.y - 78).setDepth(avatar.sprite.y + 80);
       }
     }
   }

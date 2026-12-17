@@ -12,7 +12,7 @@
   - **Client:** TypeScript + Vite + **Phaser 3** (`pixelArt: true`, Tiled `.tmj`) + **Preact / HTML+CSS UI Overlay** (รองรับภาษาไทยคมชัด)
   - **Server & DB:** Node.js/TS + **Express/Fastify + Colyseus** (ฝังใน HTTP Server เดียวกัน, Authoritative `20 Hz` Room Sync, **No Menu-Pause**, เก็บ World Clock & Real-Time State ใน RAM — **ตัด Redis ออก**) + **PostgreSQL 16+ ก้อนเดียว** (ACID Economy Transactions + Weekly Meta Telemetry)
 - **Art Standard (`docs/05-art-controls-ui-spec.md`, `docs/tech/12-tech-stack-and-art-pipeline.md`):**
-  - 2D 3/4 Top-Down Pixel Art (32px Hi-bit — Tileset `32x32 px`, ตัวละคร `32x64 px` ใน Modular Canvas `64x64 px`, สัตว์ `16x16`–`64x64 px`)
+  - 2D 3/4 Top-Down Pixel Art (**64px Hi-bit — มติเจ้าของงาน 2026-12-17 แทน 32px**: Tileset `64x64 px`; ขนาดตัวละคร/ต้นไม้/อาคาร/สัตว์ให้คูณ 2 จากเลข 32px เดิมในเอกสารสเปก — ตัวเลขสุดท้ายเคาะตอนได้ภาพจริง · asset เดิมที่ยังเป็น 32px ต้องทำใหม่ ห้ามขยายด้วยมือแล้วอ้างว่าเสร็จ)
   - ไฟล์ใน `art/` และ `public/game/` เก็บใน git ปกติ (LFS ติด billing — มติ 2026-12-11) · ภาพนิ่งผัก/ไอคอนทำจาก Gemini ผ่าน `pnpm pixelize` ได้ ([`docs/references/22`](docs/references/22-ai-art-prompt-guide.md))
   - **ห้ามทำภาพ/อาร์ตขึ้นเองด้วย SVG, CSS, canvas, primitive shapes, emoji หรือ placeholder วาดมือ** เมื่อผู้ใช้ต้องการภาพประกอบ, sprite, character preview หรือ art asset ที่ควรเป็นงานภาพจริง; ให้บอกผู้ใช้ตรง ๆ ว่าต้องการไฟล์/ภาพส่วนไหน พร้อมสเปกที่จำเป็น แล้วรอให้ผู้ใช้สร้างหรือส่งภาพมา
   - ทำได้เฉพาะการเตรียม/ประมวลผล asset ที่ผู้ใช้ส่งมา ตาม pipeline ของ repo (เช่น crop, pixelize, cleanup, slice, arrange) โดยรักษาต้นฉบับและระบุสถานะ WIP; ห้ามอ้างว่าการจัดวางหรือการทำ placeholder เป็น art ที่เสร็จแล้ว

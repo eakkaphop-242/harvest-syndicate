@@ -44,7 +44,7 @@
 - **Mood & Lighting:** กลางวันสีสดใสอบอุ่น → กลางคืน/ฝน/ตลาดมืด Tint น้ำเงินเข้ม + **Point Light** (เสาไฟ, ตะเกียง, ไฟฉายตำรวจ)
 
 ### 3.2 มาตรฐานขนาด Sprite & งบ Animation
-- **Tileset พื้นฐาน:** `32x32 px` (32px Hi-bit — มติเจ้าของงาน 2026-12-10, เดิม 16px)
+- **Tileset พื้นฐาน:** `64x64 px` (**64px Hi-bit — มติเจ้าของงาน 2026-12-17**, เดิม 32px ← 16px; ขนาดอื่นในหัวข้อนี้ที่ยังเขียนเป็น 32px ให้คูณ 2 จนกว่าจะอัปเดตเป็นรายไฟล์)
 - **ตัวละครผู้เล่น & NPC (`E2` Modular Paper-Doll):** Canvas **`64x64 px`** (ตัวละคร `32x64`) ทุก Layer (`Base`, `Pants`, `Shirt`, `Hair`, `Hat`, `Tool`, `Shoulder Pet`)
 - **Animation ขั้นต่ำต่อ 1 ทิศ (4 ทิศหลัก — ดูรายละเอียด Action ทั้งหมดใน [`16-character-actions-and-crafting.md`](../game-design/16-character-actions-and-crafting.md)):**
   - `Idle` (2 เฟรม), `Walk` (4 เฟรม), `Sneak` (4 เฟรม), `Swing_Tool` (3 เฟรม), `Water_Pour` (2–3 เฟรม), `Channel_Interact` (2–3 เฟรม), `Fish_Cast/Reel`, `Carry` (4 เฟรม), `Hurt_Knockback` (1–2 เฟรม)

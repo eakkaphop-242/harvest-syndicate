@@ -43,7 +43,12 @@ import {
   type GroundTilesetMeta,
   type MinimapSnapshot,
 } from "../game/minimap-builder.js";
-import { rowboatFrameForFacing } from "./town-scene-data.js";
+import {
+  isNearClosedShopSign,
+  isShopClosedSignVisible,
+  rowboatFrameForFacing,
+  SHOP_CLOSED_SIGN_DEF,
+} from "./town-scene-data.js";
 import {
   isOutdoorWorldZone,
   parseWorldLayout,
@@ -352,6 +357,10 @@ export class TownScene extends Phaser.Scene {
       lastAnim: string;
     }
   >();
+  private closedSignSprite?: Phaser.GameObjects.Image;
+  private closedSignGlow?: Phaser.GameObjects.Ellipse;
+  private closedSignLabel?: Phaser.GameObjects.Text;
+  private closedSignMessageUntil = 0;
   private farmTiles = new Map<string, FarmTileView>();
   private farmVisuals = new Map<string, { soil: Phaser.GameObjects.Image; crop?: Phaser.GameObjects.Image }>();
   private targetCursors: Phaser.GameObjects.Rectangle[] = [];
@@ -728,6 +737,13 @@ export class TownScene extends Phaser.Scene {
     this.actionMotion = null;
     this.npcTalkPrompt?.destroy();
     this.npcTalkPrompt = undefined;
+    this.closedSignSprite?.destroy();
+    this.closedSignSprite = undefined;
+    this.closedSignGlow?.destroy();
+    this.closedSignGlow = undefined;
+    this.closedSignLabel?.destroy();
+    this.closedSignLabel = undefined;
+    this.closedSignMessageUntil = 0;
     for (const b of this.speechBubbles.values()) {
       b.container.destroy();
     }
@@ -1005,6 +1021,10 @@ export class TownScene extends Phaser.Scene {
       if (this.activeZone === "town-plaza" && obj.type === "lot" && obj.name === "seed") {
         // Trigger Mint's Seed Shop when interacting anywhere within 40px of the seed shop lot
         if (me.x >= ox - 40 && me.x <= ox + ow + 40 && me.y >= oy - 24 && me.y <= oy + oh + 48) {
+          if (isShopClosedSignVisible(this.atmosphere.phase)) {
+            this.closedSignMessageUntil = Date.now() + 3000;
+            return true;
+          }
           this.onOpenShop?.();
           return true;
         }
@@ -2081,6 +2101,7 @@ export class TownScene extends Phaser.Scene {
     this.updateFountains(delta);
     this.updateAtmosphereParticles(delta);
     this.updateTownNpcs(delta);
+    this.updateClosedShopSign();
 
     if (!this.room?.state) return;
 
@@ -2766,6 +2787,57 @@ export class TownScene extends Phaser.Scene {
         this.plotSignLabels.delete(key);
       }
     }
+  }
+
+  private updateClosedShopSign() {
+    const zoneVisible = this.inOutdoorWorld
+      ? this.mountedChunks.has(SHOP_CLOSED_SIGN_DEF.zone)
+      : this.activeZone === SHOP_CLOSED_SIGN_DEF.zone;
+    const visible = isShopClosedSignVisible(this.atmosphere.phase) && zoneVisible && this.textures.exists("town:closed-sign");
+    if (!visible) {
+      this.closedSignSprite?.setVisible(false);
+      this.closedSignGlow?.setVisible(false);
+      this.closedSignLabel?.setVisible(false);
+      return;
+    }
+
+    const pos = this.toScenePos(SHOP_CLOSED_SIGN_DEF.zone, SHOP_CLOSED_SIGN_DEF.x, SHOP_CLOSED_SIGN_DEF.y);
+    const depth = worldYDepth(10, pos.wy);
+
+    if (!this.closedSignGlow) {
+      this.closedSignGlow = this.add.ellipse(pos.wx, pos.wy - 4, 34, 16, 0xffd98e, 0.28).setOrigin(0.5);
+    }
+    this.closedSignGlow.setPosition(pos.wx, pos.wy - 4).setDepth(depth - 0.1).setVisible(true);
+
+    if (!this.closedSignSprite) {
+      this.closedSignSprite = this.add
+        .image(pos.wx, pos.wy, "town:closed-sign", 0)
+        .setOrigin(0.5, 0.92)
+        .setTint(0xfff5d8);
+    }
+    this.closedSignSprite.setPosition(pos.wx, pos.wy).setDepth(depth).setVisible(true);
+
+    const playersMap = (this.room?.state as { players?: Map<string, RemotePlayerState> } | undefined)?.players;
+    const me = playersMap?.get(this.room.sessionId);
+    const near = Boolean(me && isNearClosedShopSign(me.zone, me.x, me.y, this.atmosphere.phase));
+    const showLabel = near || Date.now() < this.closedSignMessageUntil;
+
+    if (!this.closedSignLabel) {
+      this.closedSignLabel = this.add
+        .text(pos.wx, pos.wy - 34, SHOP_CLOSED_SIGN_DEF.messageTh, {
+          fontFamily: '"Itim", "Noto Sans Thai", system-ui, sans-serif',
+          fontSize: "11px",
+          color: "#fff5c2",
+          backgroundColor: "rgba(42, 24, 12, 0.85)",
+          padding: { x: 6, y: 2 },
+          resolution: 2,
+        })
+        .setOrigin(0.5, 1);
+    }
+    this.closedSignLabel
+      .setPosition(pos.wx, pos.wy - 34)
+      .setDepth(depth + 20)
+      .setVisible(showLabel);
   }
 
   private updateTownNpcs(delta: number) {

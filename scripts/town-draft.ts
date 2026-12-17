@@ -144,13 +144,13 @@ function water(i: number, j: number): Water {
   }
   // ทะเลสาบกลางหมู่บ้าน
   if (i >= 100 && lake(i, j)) return "shallow";
-  // น้ำบนภูเขา & ลานราชการ (y < 42) — ใช้ shallow เพื่อตลิ่งหญ้าธรรมชาติ
-  if (j < 42) {
-    if (westStream(i, j)) return "shallow";
+  // น้ำบนภูเขา & ลานราชการ (y <= 43) — ใช้ shallow เพื่อตลิ่งหญ้าธรรมชาติ ไหลต่อเข้าคลองเมืองที่ y=44 แบบไร้รอยขาด
+  if (j <= 43) {
+    if (j < 42 && westStream(i, j)) return "shallow";
     if (i >= 70 && Math.abs(i - canalX(j)) <= 1.6) return "shallow";
     return null;
   }
-  // คลองเมืองไหลต่อเนื่องจากลานศาลากลางลงผ่านจัตุรัสกลางเมือง (ไม่ขาดเป็นแถบสี่เหลี่ยมน้ำตกที่ y=43..44)
+  // คลองเมืองผ่านจัตุรัสกลางเมือง (y = 44..79)
   return Math.abs(i - canalX(j)) <= 1.6 ? "canal" : null;
 }
 
@@ -244,11 +244,11 @@ const RADIAL_PLOTS: RadialSpec[] = [
     makeH(134, 74, 14, 9), makeH(124, 74, 10, 9),
     makeH(124, 83, 6, 9), makeH(130, 83, 6, 9), makeH(136, 83, 6, 9), makeH(142, 83, 6, 9),
   ], layout: { hx: 8, hy: 1, fx: 1, fy: 1, barn: [1, 6], silo: [9, 6], bin: [6, 6] } },
-  // 7 (8:00 WSW): บ้านขวาล่าง โรงนาขวาบน แปลงผักซ้ายบน
+  // 7 (8:00 WSW): บ้านขวากลาง โรงนาซ้ายบน แปลงผักซ้ายล่าง (ไม่ทับหลังคากัน)
   { n: 7, box: makeH(106, 56, 24, 18), lane: "N", levels: [
     makeH(116, 56, 14, 9), makeH(106, 56, 10, 9),
     makeH(106, 65, 6, 9), makeH(112, 65, 6, 9), makeH(118, 65, 6, 9), makeH(124, 65, 6, 9),
-  ], layout: { hx: 8, hy: 5, fx: 2, fy: 1, barn: [8, 0], silo: [1, 6], bin: [6, 5] } },
+  ], layout: { hx: 8, hy: 4, fx: 1, fy: 4, barn: [1, 0], silo: [9, 0], bin: [6, 2] } },
   // 8 (10:00 WNW): บ้านขวาล่าง โรงนาซ้ายล่าง แปลงผักซ้ายบน
   { n: 8, box: makeH(106, 34, 24, 18), lane: "S", levels: [
     makeH(116, 43, 14, 9), makeH(106, 43, 10, 9),
@@ -411,9 +411,14 @@ for (let y = Y0; y < Y1; y++) {
   for (let x = X0; x < X1; x++) {
     const cs = [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]] as Pt[];
     const wets = cs.map(([i, j]) => wet(i, j)), n = Math.floor(rnd(x, y, 1) * 1000);
-    const canal = y > 42 && y <= 84 && x >= 74 && x <= 85 && wets.some((v) => v === "canal");
+    const canal = y >= 43 && y <= 82 && x >= 74 && x <= 85 && wets.some((v) => v === "canal");
     const stone = !canal && wets.some(Boolean) && cs.some(([i, j]) => !wet(i, j) && built(i, j));
-    let g = cs.map(([i, j]) => (canal ? land(i, j) : terrain(i, j))) as Terrain[];
+    let g = cs.map(([i, j]) => {
+      if (canal) return land(i, j);
+      const w = wet(i, j);
+      if (w === "canal") return "shallow";
+      return terrain(i, j);
+    }) as Terrain[];
     if (stone) g = ["path", "path", "path", "path"];
     if (g.includes("path") && (g.includes("shallow") || g.includes("sea"))) {
       g = g.map((t) => (t === "path" || t === "sea" ? "sand" : t));
@@ -856,33 +861,40 @@ for (let n = 0; n < 1200; n++) {
   prop(n % 3 === 0 ? `palm-young-${n % 2}` : `palm-${n % 2}`, x, y, [0.5, 0.4]);
 }
 const trees: Pt[] = [];
-// ขั้นที่ 1: ป่าสนแน่นขอบฉาก + มุมขวาล่าง (เรียงซ้อนแน่นให้ได้มิติ ไม่เป็นช่องสีทึบตัดเฉียง)
-for (let n = 0; n < 36000; n++) {
+// ขั้นที่ 1: ป่าสนแน่นขอบฉาก + ดงไม้ทึบระหว่างโซน + เนินป่าสนผสมไม้ใบมุมขวาล่าง (แน่นมีมิติ ไม่กระจายแบบ Confetti)
+for (let n = 0; n < 42000; n++) {
   const x = rnd(n, 1, 61) * X1, y = 1.6 + rnd(n, 2, 61) * (H - 2.4);
   const edge = isEdgeWoodland(x, y);
   const grove = inGrove(x, y);
   if (!edge && grove.strength <= 0) continue;
-  const minSpacing = isSePineForest(x, y) ? 1.55 : edge ? 1.75 : grove.strength > 0.45 ? 1.8 : 2.35;
-  if (!clear(x, y, edge ? 1.15 : 1.4) || trees.some(([a, b]) => Math.hypot(a - x, (b - y) * 1.1) < minSpacing)) continue;
+  const minSpacing = isSePineForest(x, y) ? 1.42 : edge ? 1.55 : grove.strength > 0.4 ? 1.5 : 1.95;
+  if (!clear(x, y, edge ? 1.1 : 1.35) || trees.some(([a, b]) => Math.hypot(a - x, (b - y) * 1.05) < minSpacing)) continue;
   trees.push([x, y]);
-  const isPine = isSePineForest(x, y) || edge || grove.pine || (y < 14);
+  const isPine = isSePineForest(x, y)
+    ? n % 5 !== 0
+    : edge
+      ? n % 4 !== 0
+      : grove.pine
+        ? n % 3 !== 0
+        : false;
   const key = isPine
-    ? (n % 4 === 0 ? `pine-young-${n % 2}` : `pine-${n % 2}`)
+    ? (n % 5 === 0 ? `pine-young-${n % 2}` : `pine-${n % 2}`)
     : (n % 4 === 0 ? `tree-young-${n % 2}` : `tree-${n % 3}`);
   prop(key, x, y, [0.5, 0.4]);
 }
-// ขั้นที่ 2: พุ่มไม้ ดอกไม้ โขดหิน และตอไม้ประดับชายป่า & ทุ่งโล่งให้พื้นดินมีชีวิตชีวา
-for (let n = 0; n < 4800; n++) {
+// ขั้นที่ 2: พุ่มไม้ ดอกไม้ โขดหิน และตอไม้ประดับชายป่า + แนวหินป่าสนมุมขวาล่าง & ทุ่งโล่ง
+for (let n = 0; n < 6200; n++) {
   const x = rnd(n, 3, 67) * X1, y = 2 + rnd(n, 4, 67) * (H - 3);
-  const nearTree = trees.some(([a, b]) => Math.hypot(a - x, b - y) < 3.6);
+  const nearTree = trees.some(([a, b]) => Math.hypot(a - x, b - y) < 3.4);
   const grove = inGrove(x, y);
-  // วางพุ่มไม้/หินชิดขอบดงป่าเป็นหลัก ส่วนกลางทุ่งโล่งวางเฉพาะดอกไม้/พุ่มเล็กบางตา
-  if (!nearTree && grove.strength <= 0 && n % 5 !== 0) continue;
-  if (!clear(x, y, 0.9) || trees.some(([a, b]) => Math.hypot(a - x, b - y) < 1.55)) continue;
+  const inSe = isSePineForest(x, y);
+  if (!nearTree && grove.strength <= 0 && !inSe && n % 6 !== 0) continue;
+  if (!clear(x, y, 0.85) || trees.some(([a, b]) => Math.hypot(a - x, b - y) < 1.35)) continue;
   trees.push([x, y]);
-  const k = !nearTree && grove.strength <= 0
+  const k = !nearTree && grove.strength <= 0 && !inSe
     ? (n % 3 === 0 ? "flowers" : `tall-grass-${n % 3}`)
-    : n % 11 === 0 ? `stump-${n % 3}` : n % 9 === 0 ? "rock-1" : n % 7 === 0 ? "log-0" : n % 4 === 0 ? "flowers" : `bush-${n % 3}`;
+    : inSe && n % 6 === 0 ? "rock-0"
+    : n % 11 === 0 ? `stump-${n % 3}` : n % 8 === 0 ? "rock-1" : n % 7 === 0 ? "log-0" : n % 4 === 0 ? "flowers" : `bush-${n % 3}`;
   prop(k, x, y, k === "flowers" || k.startsWith("tall-grass") ? undefined : [0.7, 0.4]);
 }
 
@@ -1233,7 +1245,7 @@ async function render(ts: TileInfo[], pr: Record<string, Rgba>, variant: 0 | 1 |
     }
   }
   // ผักตัวอย่างทั้ง 8 แปลง (ไม่มีกล่องสี่เหลี่ยมมืดแล้ว)
-  const cropSlugs = ["cabbage", "strawberry", "pumpkin", "sweet-corn", "melon", "pineapple", "blueberry", "garlic"];
+  const cropSlugs = ["cabbage", "strawberry", "pumpkin", "sweet-corn", "crown-melon", "pineapple", "blueberry", "garlic"];
   for (const h of homes) {
     const cs = await readImage(`public/game/sprites/crops/${cropSlugs[h.n - 1]}-stages.png`).catch(() => null);
     if (!cs) continue;

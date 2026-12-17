@@ -184,15 +184,18 @@ describe("movement (แมป dev)", () => {
     expect(reached("town-plaza", 35, 18, 1)).toBe(true); // บนสะพานเหนือน้ำ
     expect(reached("town-plaza", 35, 18, 0)).toBe(false); // ในน้ำ
     for (const x of [31, 39]) expect(reached("town-plaza", x, 19, 0)).toBe(true); // ลอดใต้สะพานสองฝั่ง
-    expect(reached("town-docks", 21, 15, 0)).toBe(true); // ปลายท่าเรือ
-    expect(reached("town-docks", 15, 13, 0)).toBe(false); // ทะเลหน้าท่า
-    expect(reached("town-civic", 46, 13, 0)).toBe(true); // ฝั่งพิพิธภัณฑ์ ข้ามสะพานเรียบ
-    expect(reached("mountain", 24, 28, 0)).toBe(true); // ข้างน้ำพุร้อน (ขึ้นบันไดชั้นแรก)
-    expect(reached("mountain", 26, 14, 0)).toBe(true); // จุดชมวิว (บันไดชั้นสอง)
-    expect(reached("mountain", 20, 2, 0)).toBe(false); // เหนือหน้าผาชั้นบนสุด ขึ้นไม่ได้
-    expect(reached("mountain", 47, 38, 0)).toBe(true); // ฝั่งตะวันออกของต้นคลอง ข้ามสะพานตีนดอย
-    expect(reached("beach", 22, 14, 0)).toBe(true); // บนหาด
-    expect(reached("beach", 20, 25, 0)).toBe(false); // ในทะเล
+    expect(reached("town-docks", 13, 14, 0)).toBe(true); // ปลายท่าเรือฝั่งซ้าย
+    expect(reached("town-docks", 26, 14, 0)).toBe(true); // ปลายท่าเรือฝั่งขวา
+    expect(reached("town-docks", 21, 15, 0)).toBe(false); // ทะเลหน้าท่า
+    expect(reached("town-docks", 35, 3, 1)).toBe(true); // บนสะพานข้ามปากคลองท่าเรือ (ชั้น 1)
+    expect(reached("town-civic", 34, 34, 0)).toBe(true); // ฝั่งพิพิธภัณฑ์ ข้ามสะพานเรียบ
+    expect(reached("mountain", 24, 24, 0)).toBe(true); // ข้างน้ำพุร้อน (ขึ้นบันไดชั้นแรก)
+    expect(reached("mountain", 15, 11, 0)).toBe(true); // โซนปากเหมือง & รางรถแร่ (บันไดชั้นสอง)
+    expect(reached("mountain", 4, 4, 0)).toBe(false); // เหนือหน้าผาชั้นบนสุด ขึ้นไม่ได้
+    expect(reached("mountain", 51, 25, 0)).toBe(true); // ทางเดินภูเขาเชื่อมฝั่งตะวันออกเข้า town-civic
+    expect(reached("beach", 20, 42, 0)).toBe(true); // บนหาด
+    expect(reached("beach", 20, 54, 0)).toBe(false); // ในทะเล
+    expect(reached("farm-lane-1", 51, 58, 0)).toBe(true); // สะพานไม้กลางทะเลสาบ & ศาลากลางน้ำ
     const farm = maps.get("farm-lane-1")!;
     const homes = [...farm.lots.values()].filter((l) => /^home-\d+$/.test(l.name));
     expect(homes).toHaveLength(8);

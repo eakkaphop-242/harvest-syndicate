@@ -17,12 +17,12 @@ type RawTiledWorld = {
 
 // Known default dimensions (in px) so neighbor distance checks work even before a chunk .tmj is fetched
 const DEFAULT_ZONE_SIZES: Record<string, [number, number]> = {
-  mountain: [52 * 32, 44 * 32],
-  "town-civic": [52 * 32, 17 * 32],
-  "town-plaza": [52 * 32, 39 * 32],
-  "farm-lane-1": [116 * 32, 54 * 32],
-  "town-docks": [52 * 32, 24 * 32],
-  beach: [40 * 32, 28 * 32],
+  mountain: [56 * 32, 42 * 32],
+  "town-civic": [44 * 32, 42 * 32],
+  "town-plaza": [56 * 32, 38 * 32],
+  "farm-lane-1": [124 * 32, 100 * 32],
+  "town-docks": [56 * 32, 20 * 32],
+  beach: [44 * 32, 58 * 32],
 };
 
 export function parseWorldLayout(raw: RawTiledWorld): WorldLayout {

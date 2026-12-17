@@ -4,11 +4,11 @@
  "name": "ground",
  "tilewidth": 32,
  "tileheight": 32,
- "tilecount": 481,
+ "tilecount": 531,
  "columns": 16,
  "image": "ground.png",
  "imagewidth": 512,
- "imageheight": 992,
+ "imageheight": 1088,
  "margin": 0,
  "spacing": 0,
  "tiles": [
@@ -6251,6 +6251,506 @@
      "value": "grass-7"
     }
    ]
+  },
+  {
+   "id": 481,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "dirt/path-0001"
+    }
+   ]
+  },
+  {
+   "id": 482,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "dirt/path-0010"
+    }
+   ]
+  },
+  {
+   "id": 483,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "dirt/path-0011"
+    }
+   ]
+  },
+  {
+   "id": 484,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "dirt/path-0100"
+    }
+   ]
+  },
+  {
+   "id": 485,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "dirt/path-0101"
+    }
+   ]
+  },
+  {
+   "id": 486,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "dirt/path-0110"
+    }
+   ]
+  },
+  {
+   "id": 487,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "dirt/path-0111"
+    }
+   ]
+  },
+  {
+   "id": 488,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "dirt/path-1000"
+    }
+   ]
+  },
+  {
+   "id": 489,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "dirt/path-1001"
+    }
+   ]
+  },
+  {
+   "id": 490,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "dirt/path-1010"
+    }
+   ]
+  },
+  {
+   "id": 491,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "dirt/path-1011"
+    }
+   ]
+  },
+  {
+   "id": 492,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "dirt/path-1100"
+    }
+   ]
+  },
+  {
+   "id": 493,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "dirt/path-1101"
+    }
+   ]
+  },
+  {
+   "id": 494,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "dirt/path-1110"
+    }
+   ]
+  },
+  {
+   "id": 495,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "dirt/sand-0001"
+    }
+   ]
+  },
+  {
+   "id": 496,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "dirt/sand-0010"
+    }
+   ]
+  },
+  {
+   "id": 497,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "dirt/sand-0011"
+    }
+   ]
+  },
+  {
+   "id": 498,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "dirt/sand-0100"
+    }
+   ]
+  },
+  {
+   "id": 499,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "dirt/sand-0101"
+    }
+   ]
+  },
+  {
+   "id": 500,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "dirt/sand-0110"
+    }
+   ]
+  },
+  {
+   "id": 501,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "dirt/sand-0111"
+    }
+   ]
+  },
+  {
+   "id": 502,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "dirt/sand-1000"
+    }
+   ]
+  },
+  {
+   "id": 503,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "dirt/sand-1001"
+    }
+   ]
+  },
+  {
+   "id": 504,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "dirt/sand-1010"
+    }
+   ]
+  },
+  {
+   "id": 505,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "dirt/sand-1011"
+    }
+   ]
+  },
+  {
+   "id": 506,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "dirt/sand-1100"
+    }
+   ]
+  },
+  {
+   "id": 507,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "dirt/sand-1101"
+    }
+   ]
+  },
+  {
+   "id": 508,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "dirt/sand-1110"
+    }
+   ]
+  },
+  {
+   "id": 509,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "woodbridge-deck-n"
+    }
+   ]
+  },
+  {
+   "id": 510,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "woodbridge-deck-m"
+    }
+   ]
+  },
+  {
+   "id": 511,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "woodbridge-deck-s"
+    }
+   ]
+  },
+  {
+   "id": 512,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "woodbridge-pier"
+    }
+   ]
+  },
+  {
+   "id": 513,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "woodbridge-arch-l"
+    }
+   ]
+  },
+  {
+   "id": 514,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "woodbridge-arch-m"
+    }
+   ]
+  },
+  {
+   "id": 515,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "woodbridge-arch-r"
+    }
+   ]
+  },
+  {
+   "id": 516,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "canopy-0001"
+    }
+   ]
+  },
+  {
+   "id": 517,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "canopy-0010"
+    }
+   ]
+  },
+  {
+   "id": 518,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "canopy-0011"
+    }
+   ]
+  },
+  {
+   "id": 519,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "canopy-0100"
+    }
+   ]
+  },
+  {
+   "id": 520,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "canopy-0101"
+    }
+   ]
+  },
+  {
+   "id": 521,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "canopy-0110"
+    }
+   ]
+  },
+  {
+   "id": 522,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "canopy-0111"
+    }
+   ]
+  },
+  {
+   "id": 523,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "canopy-1000"
+    }
+   ]
+  },
+  {
+   "id": 524,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "canopy-1001"
+    }
+   ]
+  },
+  {
+   "id": 525,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "canopy-1010"
+    }
+   ]
+  },
+  {
+   "id": 526,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "canopy-1011"
+    }
+   ]
+  },
+  {
+   "id": 527,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "canopy-1100"
+    }
+   ]
+  },
+  {
+   "id": 528,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "canopy-1101"
+    }
+   ]
+  },
+  {
+   "id": 529,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "canopy-1110"
+    }
+   ]
+  },
+  {
+   "id": 530,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "canopy-1111"
+    }
+   ]
   }
  ],
  "wangsets": [
@@ -6261,37 +6761,37 @@
    "colors": [
     {
      "name": "grass",
-     "color": "#4c873b",
+     "color": "#57923a",
      "tile": 0,
      "probability": 1
     },
     {
      "name": "dirt",
-     "color": "#7c5634",
+     "color": "#9a7652",
      "tile": 3,
      "probability": 1
     },
     {
      "name": "path",
-     "color": "#8f8270",
+     "color": "#998b78",
      "tile": 6,
      "probability": 1
     },
     {
      "name": "sand",
-     "color": "#d6b77d",
+     "color": "#e0bf84",
      "tile": 9,
      "probability": 1
     },
     {
      "name": "shallow",
-     "color": "#47abc0",
+     "color": "#47a3d6",
      "tile": 14,
      "probability": 1
     },
     {
      "name": "sea",
-     "color": "#235a8c",
+     "color": "#2c7dbb",
      "tile": 18,
      "probability": 1
     }
@@ -7635,6 +8135,370 @@
       0,
       1
      ]
+    },
+    {
+     "tileid": 481,
+     "wangid": [
+      0,
+      3,
+      0,
+      3,
+      0,
+      2,
+      0,
+      3
+     ]
+    },
+    {
+     "tileid": 482,
+     "wangid": [
+      0,
+      3,
+      0,
+      2,
+      0,
+      3,
+      0,
+      3
+     ]
+    },
+    {
+     "tileid": 483,
+     "wangid": [
+      0,
+      3,
+      0,
+      2,
+      0,
+      2,
+      0,
+      3
+     ]
+    },
+    {
+     "tileid": 484,
+     "wangid": [
+      0,
+      2,
+      0,
+      3,
+      0,
+      3,
+      0,
+      3
+     ]
+    },
+    {
+     "tileid": 485,
+     "wangid": [
+      0,
+      2,
+      0,
+      3,
+      0,
+      2,
+      0,
+      3
+     ]
+    },
+    {
+     "tileid": 486,
+     "wangid": [
+      0,
+      2,
+      0,
+      2,
+      0,
+      3,
+      0,
+      3
+     ]
+    },
+    {
+     "tileid": 487,
+     "wangid": [
+      0,
+      2,
+      0,
+      2,
+      0,
+      2,
+      0,
+      3
+     ]
+    },
+    {
+     "tileid": 488,
+     "wangid": [
+      0,
+      3,
+      0,
+      3,
+      0,
+      3,
+      0,
+      2
+     ]
+    },
+    {
+     "tileid": 489,
+     "wangid": [
+      0,
+      3,
+      0,
+      3,
+      0,
+      2,
+      0,
+      2
+     ]
+    },
+    {
+     "tileid": 490,
+     "wangid": [
+      0,
+      3,
+      0,
+      2,
+      0,
+      3,
+      0,
+      2
+     ]
+    },
+    {
+     "tileid": 491,
+     "wangid": [
+      0,
+      3,
+      0,
+      2,
+      0,
+      2,
+      0,
+      2
+     ]
+    },
+    {
+     "tileid": 492,
+     "wangid": [
+      0,
+      2,
+      0,
+      3,
+      0,
+      3,
+      0,
+      2
+     ]
+    },
+    {
+     "tileid": 493,
+     "wangid": [
+      0,
+      2,
+      0,
+      3,
+      0,
+      2,
+      0,
+      2
+     ]
+    },
+    {
+     "tileid": 494,
+     "wangid": [
+      0,
+      2,
+      0,
+      2,
+      0,
+      3,
+      0,
+      2
+     ]
+    },
+    {
+     "tileid": 495,
+     "wangid": [
+      0,
+      4,
+      0,
+      4,
+      0,
+      2,
+      0,
+      4
+     ]
+    },
+    {
+     "tileid": 496,
+     "wangid": [
+      0,
+      4,
+      0,
+      2,
+      0,
+      4,
+      0,
+      4
+     ]
+    },
+    {
+     "tileid": 497,
+     "wangid": [
+      0,
+      4,
+      0,
+      2,
+      0,
+      2,
+      0,
+      4
+     ]
+    },
+    {
+     "tileid": 498,
+     "wangid": [
+      0,
+      2,
+      0,
+      4,
+      0,
+      4,
+      0,
+      4
+     ]
+    },
+    {
+     "tileid": 499,
+     "wangid": [
+      0,
+      2,
+      0,
+      4,
+      0,
+      2,
+      0,
+      4
+     ]
+    },
+    {
+     "tileid": 500,
+     "wangid": [
+      0,
+      2,
+      0,
+      2,
+      0,
+      4,
+      0,
+      4
+     ]
+    },
+    {
+     "tileid": 501,
+     "wangid": [
+      0,
+      2,
+      0,
+      2,
+      0,
+      2,
+      0,
+      4
+     ]
+    },
+    {
+     "tileid": 502,
+     "wangid": [
+      0,
+      4,
+      0,
+      4,
+      0,
+      4,
+      0,
+      2
+     ]
+    },
+    {
+     "tileid": 503,
+     "wangid": [
+      0,
+      4,
+      0,
+      4,
+      0,
+      2,
+      0,
+      2
+     ]
+    },
+    {
+     "tileid": 504,
+     "wangid": [
+      0,
+      4,
+      0,
+      2,
+      0,
+      4,
+      0,
+      2
+     ]
+    },
+    {
+     "tileid": 505,
+     "wangid": [
+      0,
+      4,
+      0,
+      2,
+      0,
+      2,
+      0,
+      2
+     ]
+    },
+    {
+     "tileid": 506,
+     "wangid": [
+      0,
+      2,
+      0,
+      4,
+      0,
+      4,
+      0,
+      2
+     ]
+    },
+    {
+     "tileid": 507,
+     "wangid": [
+      0,
+      2,
+      0,
+      4,
+      0,
+      2,
+      0,
+      2
+     ]
+    },
+    {
+     "tileid": 508,
+     "wangid": [
+      0,
+      2,
+      0,
+      2,
+      0,
+      4,
+      0,
+      2
+     ]
     }
    ]
   },
@@ -7645,7 +8509,7 @@
    "colors": [
     {
      "name": "canal",
-     "color": "#25626a",
+     "color": "#3d96c9",
      "tile": 285,
      "probability": 1
     }

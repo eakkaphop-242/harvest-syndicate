@@ -1679,11 +1679,12 @@ export class TownScene extends Phaser.Scene {
         }
       }
 
-      // Mount #279 curved cozy wooden arched bridge over town-plaza's canal span (x=28..42, y=18..20)
+      // Mount #279 curved cozy wooden arched bridge over town-plaza's canal span (x=30..41, y=18..20)
       if (zone === "town-plaza" && this.textures.exists("town:bridge-cozy")) {
         const bridgeImg = this.add
-          .image(ox + 35.5 * 32, oy + 19.6 * 32, "town:bridge-cozy")
+          .image(ox + 35.5 * 32, oy + 19.4 * 32, "town:bridge-cozy")
           .setOrigin(0.5, 0.5)
+          .setDisplaySize(352, 128)
           .setDepth(19.5);
         worldObjects.push(bridgeImg);
       }
@@ -2547,13 +2548,6 @@ export class TownScene extends Phaser.Scene {
 
   private syncLockedLandZones() {
     const seen = new Set<string>();
-    const hasTree = this.textures.exists("nat:tree-broadleaf");
-    const hasYoungTree = this.textures.exists("nat:tree-broadleaf-young");
-    const hasStump = this.textures.exists("nat:tree-stump");
-    const hasLog = this.textures.exists("nat:tree-log");
-    const hasBushLg = this.textures.exists("nat:bush-large");
-    const hasBushSm = this.textures.exists("nat:bush-small");
-    const hasStone = this.textures.exists("nat:stone-small");
     const hasFlowers = this.textures.exists("town:wildflowers");
     const hasGrass = this.textures.exists("nature-tall-grass");
     const hasWeeds = this.textures.exists("nature-weeds");
@@ -2584,47 +2578,8 @@ export class TownScene extends Phaser.Scene {
         const w = obj.width ?? 192;
         const h = obj.height ?? 288;
 
-        // 1. Subtle overgrown tint + rustic wooden fence perimeter
-        const gfx = this.add.graphics().setDepth(3.5);
-        gfx.fillStyle(0x28421b, 0.11);
-        gfx.fillRect(x + 2, y + 2, w - 4, h - 4);
-
-        const drawHorizontalFence = (fy: number) => {
-          // Two wooden rails
-          gfx.fillStyle(0x6b4423, 1);
-          gfx.fillRect(x, fy - 7, w, 3);
-          gfx.fillRect(x, fy - 2, w, 3);
-          gfx.fillStyle(0x9a6939, 1);
-          gfx.fillRect(x, fy - 7, w, 1);
-          gfx.fillRect(x, fy - 2, w, 1);
-          // Fence posts every 32px
-          for (let px = x; px <= x + w - 4; px += 32) {
-            gfx.fillStyle(0x4a2d15, 1);
-            gfx.fillRect(px, fy - 11, 6, 13);
-            gfx.fillStyle(0x8a5b2e, 1);
-            gfx.fillRect(px + 1, fy - 10, 4, 10);
-          }
-        };
-        const drawVerticalFence = (fx: number) => {
-          gfx.fillStyle(0x5b391d, 1);
-          gfx.fillRect(fx, y, 4, h);
-          gfx.fillStyle(0x8a5b2e, 1);
-          gfx.fillRect(fx + 1, y, 2, h);
-          for (let py = y; py <= y + h - 8; py += 32) {
-            gfx.fillStyle(0x4a2d15, 1);
-            gfx.fillRect(fx - 1, py, 6, 10);
-            gfx.fillStyle(0x9a6939, 1);
-            gfx.fillRect(fx, py + 1, 4, 7);
-          }
-        };
-
-        drawHorizontalFence(y + 10);
-        drawHorizontalFence(y + h - 2);
-        drawVerticalFence(x + 2);
-        drawVerticalFence(x + w - 6);
-        objs.push(gfx);
-
-        // 2. Organic plot-unique overgrown vegetation (avoiding grid-like repeats across the 8 farm plots)
+        // Light natural wild meadow vegetation on locked expansion tiers
+        // (avoids cluttering the map with 40 world lock badges, brown corner pegs, or duplicate trees)
         const plotNum = Number(plotId) || 1;
         const seedBase = plotNum * 313 + tierVal * 97;
         const rand = (n: number) => {
@@ -2632,7 +2587,6 @@ export class TownScene extends Phaser.Scene {
           return v - Math.floor(v);
         };
 
-        // Scatter tall grass, weeds, wildflowers & small stones with organic sub-tile jitter
         const cols = Math.max(2, Math.floor(w / 32) - 1);
         const rows = Math.max(2, Math.floor(h / 32) - 1);
         let idx = 1;
@@ -2641,75 +2595,15 @@ export class TownScene extends Phaser.Scene {
             const p = rand(idx++);
             const tx = x + c * 32 + 10 + rand(idx++) * 12;
             const ty = y + r * 32 + 10 + rand(idx++) * 12;
-            if (p < 0.22 && hasGrass) {
+            if (p < 0.16 && hasGrass) {
               objs.push(this.add.image(tx, ty, "nature-tall-grass", Math.floor(rand(idx++) * 3)).setDepth(4.1));
-            } else if (p < 0.37 && hasWeeds) {
+            } else if (p < 0.28 && hasWeeds) {
               objs.push(this.add.image(tx, ty, "nature-weeds", Math.floor(rand(idx++) * 3)).setDepth(4.1));
-            } else if (p < 0.43 && hasFlowers) {
+            } else if (p < 0.34 && hasFlowers) {
               objs.push(this.add.image(tx, ty, "town:wildflowers", 0).setDepth(4.1));
-            } else if (p < 0.49 && hasStone) {
-              objs.push(this.add.image(tx, ty, "nat:stone-small", 0).setDepth(worldYDepth(10, ty)));
             }
           }
         }
-
-        // Place varied low bushes, stumps & fallen logs
-        const bushCount = 2 + (rand(48) > 0.55 ? 1 : 0);
-        for (let b = 0; b < bushCount; b++) {
-          const bx = x + 28 + rand(50 + b * 5) * Math.max(24, w - 56);
-          const by = y + 36 + rand(51 + b * 5) * Math.max(24, h - 72);
-          const kindRoll = rand(52 + b * 5);
-          if (kindRoll < 0.35 && hasBushLg) {
-            objs.push(this.add.image(bx, by, "nat:bush-large", (plotNum + tierVal + b) % 2).setOrigin(0.5, 0.9).setDepth(worldYDepth(10, by)));
-          } else if (kindRoll < 0.72 && hasBushSm) {
-            objs.push(this.add.image(bx, by, "nat:bush-small", 0).setOrigin(0.5, 0.9).setDepth(worldYDepth(10, by)));
-          } else if (kindRoll < 0.88 && hasStump) {
-            objs.push(this.add.image(bx, by, "nat:tree-stump", 0).setOrigin(0.5, 0.9).setDepth(worldYDepth(10, by)));
-          } else if (hasLog) {
-            objs.push(this.add.image(bx, by, "nat:tree-log", 0).setOrigin(0.5, 0.9).setDepth(worldYDepth(10, by)));
-          }
-        }
-
-        // Place organic multi-height trees (mixing mature + young saplings, varied count & scatter per plot)
-        if (hasTree || hasYoungTree) {
-          const placedTrees: Array<[number, number]> = [];
-          const treeCount = w >= 224 ? (rand(77) > 0.35 ? 2 : 1) : (rand(78) > 0.25 ? 1 : 0);
-          for (let t = 0; t < treeCount; t++) {
-            let tx = x + 36 + rand(80 + t * 7) * Math.max(24, w - 72);
-            let ty = y + 62 + rand(81 + t * 7) * Math.max(24, h - 96);
-            // Push apart slightly if two trees spawn right on top of each other
-            if (placedTrees.some(([px, py]) => Math.hypot(px - tx, py - ty) < 52)) {
-              tx = x + 36 + rand(110 + t * 7) * Math.max(24, w - 72);
-              ty = y + 62 + rand(111 + t * 7) * Math.max(24, h - 96);
-            }
-            placedTrees.push([tx, ty]);
-            const useYoung = hasYoungTree && (rand(82 + t * 7) < 0.45 || !hasTree);
-            const texKey = useYoung ? "nat:tree-broadleaf-young" : "nat:tree-broadleaf";
-            const frame = Math.floor(rand(83 + t * 7) * 2);
-            objs.push(
-              this.add
-                .image(tx, ty, texKey, frame)
-                .setOrigin(0.5, 0.92)
-                .setDepth(worldYDepth(10, ty)),
-            );
-          }
-        }
-
-        // 3. Wooden lock sign with tier & price
-        const price = BALANCE.land.levels[tierVal - 1]?.price ?? 0;
-        const signText = `🔒 โซน ${tierVal} · ${price.toLocaleString("en-US")} G`;
-        const sign = this.add
-          .text(x + w / 2, y + h - 16, signText, {
-            fontFamily: '"Itim", "Noto Sans Thai", system-ui, sans-serif',
-            fontSize: "11px",
-            color: "#ffeec2",
-            backgroundColor: "rgba(48, 28, 12, 0.82)",
-            padding: { x: 6, y: 2 },
-            resolution: 2,
-          })
-          .setOrigin(0.5, 1)
-          .setDepth(worldYDepth(10, y + h) + 0.15);
-        objs.push(sign);
 
         this.lockedLandOverlays.set(key, objs);
       }

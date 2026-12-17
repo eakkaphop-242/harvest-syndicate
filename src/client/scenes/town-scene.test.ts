@@ -1,5 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { rowboatFrameForFacing, tileLayerMatrix } from "./town-scene-data.js";
+import {
+  isNearClosedShopSign,
+  isShopClosedSignVisible,
+  rowboatFrameForFacing,
+  SHOP_CLOSED_SIGN_DEF,
+  tileLayerMatrix,
+} from "./town-scene-data.js";
+
+describe("TownScene closed shop sign (#142)", () => {
+  it("shows the sign only during the night phase and detects nearby interaction", () => {
+    expect(isShopClosedSignVisible("day")).toBe(false);
+    expect(isShopClosedSignVisible("evening")).toBe(false);
+    expect(isShopClosedSignVisible("night")).toBe(true);
+
+    expect(isNearClosedShopSign("town-plaza", SHOP_CLOSED_SIGN_DEF.x + 12, SHOP_CLOSED_SIGN_DEF.y, "night")).toBe(true);
+    expect(isNearClosedShopSign("town-plaza", SHOP_CLOSED_SIGN_DEF.x + 12, SHOP_CLOSED_SIGN_DEF.y, "day")).toBe(false);
+    expect(isNearClosedShopSign("farm-lane-1", SHOP_CLOSED_SIGN_DEF.x, SHOP_CLOSED_SIGN_DEF.y, "night")).toBe(false);
+    expect(isNearClosedShopSign("town-plaza", SHOP_CLOSED_SIGN_DEF.x + 200, SHOP_CLOSED_SIGN_DEF.y, "night")).toBe(false);
+  });
+});
 
 describe("TownScene rowboat frames", () => {
   it("maps all eight server facings to their matching spritesheet frame", () => {

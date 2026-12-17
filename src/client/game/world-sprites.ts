@@ -76,6 +76,7 @@ export const PROP_SPRITES: Record<string, WorldSpriteSpec> = {
   "barrel-1": { key: "town:barrel", url: "/game/sprites/town/barrel.png", frameWidth: 32, frameHeight: 32, frame: 1 },
   bench: { key: "town:bench", url: "/game/sprites/town/bench.png", frameWidth: 64, frameHeight: 32, frame: 0 },
   board: { key: "town:notice-board", url: "/game/sprites/town/notice-board.png", frameWidth: 64, frameHeight: 96, frame: 0 },
+  "closed-sign": { key: "town:closed-sign", url: "/game/sprites/town/closed-sign.png", frameWidth: 32, frameHeight: 32, frame: 0 },
   crates: { key: "town:crates", url: "/game/sprites/town/crates.png", frameWidth: 64, frameHeight: 64, frame: 0 },
   "fence-h": { key: "town:fence", url: "/game/sprites/town/fence.png", frameWidth: 32, frameHeight: 32, frame: 0 },
   "fence-v": { key: "town:fence", url: "/game/sprites/town/fence.png", frameWidth: 32, frameHeight: 32, frame: 1 },

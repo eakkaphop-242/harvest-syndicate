@@ -6,6 +6,8 @@ export type WorldSpriteSpec = {
   readonly frame: number;
   /** True for ground-level props (flowers, hot-spring) that should render beneath walking players. */
   readonly flat?: boolean;
+  /** Art issue still pending — file not on disk yet, so skip preload and `pnpm try:interior` draws a placeholder box. Remove when the PNG lands. */
+  readonly pendingIssue?: number;
 };
 
 export type BuildingsManifest = {
@@ -136,6 +138,45 @@ export const PROP_SPRITES: Record<string, WorldSpriteSpec> = {
   "wall-tool-rack": { key: "furn:wall-tool-rack", url: "/game/sprites/furniture/wall-tool-rack.png", frameWidth: 32, frameHeight: 32, frame: 0 },
   window: { key: "furn:window", url: "/game/sprites/furniture/window.png", frameWidth: 64, frameHeight: 64, frame: 0 },
   "window-seedling-pot": { key: "furn:window-seedling-pot", url: "/game/sprites/furniture/window-seedling-pot.png", frameWidth: 32, frameHeight: 32, frame: 0 },
+
+  // Interior extras for all 6 NPC homes (#141/#313) — art swept from #315. Future sheets: add `pendingIssue` until the PNG lands, then remove it.
+  nightstand: { key: "furn:nightstand", url: "/game/sprites/furniture/nightstand.png", frameWidth: 32, frameHeight: 32, frame: 0 },
+  stool: { key: "furn:stool", url: "/game/sprites/furniture/stool.png", frameWidth: 32, frameHeight: 32, frame: 0 },
+  bookshelf: { key: "furn:bookshelf", url: "/game/sprites/furniture/bookshelf.png", frameWidth: 32, frameHeight: 64, frame: 0 },
+  "coat-rack": { key: "furn:coat-rack", url: "/game/sprites/furniture/coat-rack.png", frameWidth: 32, frameHeight: 64, frame: 0 },
+  doormat: { key: "furn:doormat", url: "/game/sprites/furniture/doormat.png", frameWidth: 32, frameHeight: 32, frame: 0, flat: true },
+  boots: { key: "furn:boots", url: "/game/sprites/furniture/boots.png", frameWidth: 32, frameHeight: 32, frame: 0 },
+  "wooden-chest": { key: "furn:wooden-chest", url: "/game/sprites/furniture/wooden-chest.png", frameWidth: 32, frameHeight: 32, frame: 0 },
+  "window-lace": { key: "furn:window-lace", url: "/game/sprites/furniture/window-lace.png", frameWidth: 64, frameHeight: 64, frame: 0 },
+  "window-draped": { key: "furn:window-draped", url: "/game/sprites/furniture/window-draped.png", frameWidth: 64, frameHeight: 64, frame: 0 },
+  "tea-table-set": { key: "furn:tea-table-set", url: "/game/sprites/furniture/tea-table-set.png", frameWidth: 64, frameHeight: 64, frame: 0 },
+  "pet-bowl": { key: "furn:pet-bowl", url: "/game/sprites/furniture/pet-bowl.png", frameWidth: 32, frameHeight: 32, frame: 0 },
+  "wall-lantern": { key: "furn:wall-lantern", url: "/game/sprites/furniture/wall-lantern.png", frameWidth: 32, frameHeight: 32, frame: 0 },
+  "wall-shelf": { key: "furn:wall-shelf", url: "/game/sprites/furniture/wall-shelf.png", frameWidth: 32, frameHeight: 32, frame: 0 },
+  "potted-plant": { key: "furn:potted-plant", url: "/game/sprites/furniture/potted-plant.png", frameWidth: 32, frameHeight: 64, frame: 0 },
+  "table-lamp": { key: "furn:table-lamp", url: "/game/sprites/furniture/table-lamp.png", frameWidth: 32, frameHeight: 32, frame: 0 },
+  "wood-stove": { key: "furn:wood-stove", url: "/game/sprites/furniture/wood-stove.png", frameWidth: 64, frameHeight: 96, frame: 0 },
+  "herb-bundle": { key: "furn:herb-bundle", url: "/game/sprites/furniture/herb-bundle.png", frameWidth: 32, frameHeight: 32, frame: 0 },
+  "stone-hearth": { key: "furn:stone-hearth", url: "/game/sprites/furniture/stone-hearth.png", frameWidth: 96, frameHeight: 96, frame: 0 },
+  "sewing-table-set": { key: "furn:sewing-table-set", url: "/game/sprites/furniture/sewing-table-set.png", frameWidth: 64, frameHeight: 32, frame: 0 },
+  "yarn-basket": { key: "furn:yarn-basket", url: "/game/sprites/furniture/yarn-basket.png", frameWidth: 32, frameHeight: 32, frame: 0 },
+  "window-ivy-lace": { key: "furn:window-ivy-lace", url: "/game/sprites/furniture/window-ivy-lace.png", frameWidth: 64, frameHeight: 64, frame: 0 },
+  "smith-workbench": { key: "furn:smith-workbench", url: "/game/sprites/furniture/smith-workbench.png", frameWidth: 64, frameHeight: 64, frame: 0 },
+  "woodwork-bench": { key: "furn:woodwork-bench", url: "/game/sprites/furniture/woodwork-bench.png", frameWidth: 64, frameHeight: 64, frame: 0 },
+  "quench-bucket": { key: "furn:quench-bucket", url: "/game/sprites/furniture/quench-bucket.png", frameWidth: 32, frameHeight: 32, frame: 0 },
+  "tool-crate": { key: "furn:tool-crate", url: "/game/sprites/furniture/tool-crate.png", frameWidth: 32, frameHeight: 32, frame: 0 },
+  "kitchen-hearth": { key: "furn:kitchen-hearth", url: "/game/sprites/furniture/kitchen-hearth.png", frameWidth: 96, frameHeight: 96, frame: 0 },
+  "baker-table": { key: "furn:baker-table", url: "/game/sprites/furniture/baker-table.png", frameWidth: 64, frameHeight: 64, frame: 0 },
+  "pot-rack": { key: "furn:pot-rack", url: "/game/sprites/furniture/pot-rack.png", frameWidth: 64, frameHeight: 32, frame: 0 },
+  "meal-table-set": { key: "furn:meal-table-set", url: "/game/sprites/furniture/meal-table-set.png", frameWidth: 64, frameHeight: 64, frame: 0 },
+  "hanging-garlic-chili": { key: "furn:hanging-garlic-chili", url: "/game/sprites/furniture/hanging-garlic-chili.png", frameWidth: 32, frameHeight: 32, frame: 0 },
+  "veg-basket": { key: "furn:veg-basket", url: "/game/sprites/furniture/veg-basket.png", frameWidth: 32, frameHeight: 32, frame: 0 },
+  armchair: { key: "furn:armchair", url: "/game/sprites/furniture/armchair.png", frameWidth: 32, frameHeight: 64, frame: 0 },
+  "low-tea-table": { key: "furn:low-tea-table", url: "/game/sprites/furniture/low-tea-table.png", frameWidth: 64, frameHeight: 32, frame: 0 },
+  "scroll-basket": { key: "furn:scroll-basket", url: "/game/sprites/furniture/scroll-basket.png", frameWidth: 32, frameHeight: 32, frame: 0 },
+  "entry-bench": { key: "furn:entry-bench", url: "/game/sprites/furniture/entry-bench.png", frameWidth: 64, frameHeight: 32, frame: 0 },
+  "console-cabinet": { key: "furn:console-cabinet", url: "/game/sprites/furniture/console-cabinet.png", frameWidth: 64, frameHeight: 32, frame: 0 },
+  "round-coffee-table-set": { key: "furn:round-coffee-table-set", url: "/game/sprites/furniture/round-coffee-table-set.png", frameWidth: 64, frameHeight: 64, frame: 0 },
 };
 
 /** Resolve a Tiled `Zones` lot (`type === "lot"`) to its building sprite spec, or null if empty lot. */
@@ -158,6 +199,7 @@ export function resolveLotBuilding(
 export function allWorldSpritesheets(): WorldSpriteSpec[] {
   const seen = new Map<string, WorldSpriteSpec>();
   for (const spec of [...Object.values(BUILDING_SPRITES), ...Object.values(PROP_SPRITES)]) {
+    if (spec.pendingIssue !== undefined) continue;
     if (!seen.has(spec.key)) seen.set(spec.key, spec);
   }
   return [...seen.values()];

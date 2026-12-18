@@ -24,6 +24,19 @@ describe("world exterior sprites catalog", () => {
     }
   });
 
+  it("pending art props are grid-aligned, excluded from preload, and their PNG is still missing", () => {
+    const pending = Object.entries(PROP_SPRITES).filter(([, spec]) => spec.pendingIssue !== undefined);
+    // ชุด #315 ภาพครบแล้ว จึงไม่มี pending ได้ — ถ้ามีของใหม่ที่ยังรอภาพ กติกาด้านล่างยังบังคับใช้เหมือนเดิม
+    const preloaded = new Set(allWorldSpritesheets().map((spec) => spec.key));
+    for (const [name, spec] of pending) {
+      expect(spec.frameWidth % 32, `${name} frameWidth`).toBe(0);
+      expect(spec.frameHeight % 32, `${name} frameHeight`).toBe(0);
+      expect(preloaded.has(spec.key), `${spec.key} must not preload before its PNG exists`).toBe(false);
+      const diskPath = resolve(PUBLIC_DIR, spec.url.replace(/^\//, ""));
+      expect(existsSync(diskPath), `${name}.png now exists — remove pendingIssue from world-sprites.ts`).toBe(false);
+    }
+  });
+
   it("resolves every non-null lot in buildings.json and farm-lane player houses", () => {
     const manifest = JSON.parse(readFileSync(BUILDINGS_JSON, "utf8")) as BuildingsManifest;
     for (const [zone, lots] of Object.entries(manifest.lots)) {

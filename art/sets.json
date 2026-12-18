@@ -1073,6 +1073,347 @@
           ]
         }
       ]
+    },
+    {
+      "slug": "furniture-home-313",
+      "th": "ของตกแต่งเพิ่มเติมบ้าน NPC 6 หลัง (จากภาพ #313)",
+      "issue": 315,
+      "dir": "furniture",
+      "sheets": [
+        {
+          "slug": "nightstand",
+          "th": "โต๊ะข้างเตียง",
+          "cell": "32x32",
+          "what": "a small warm wooden bedside table with one drawer and a round wooden knob, empty top ready for a lamp or book",
+          "variants": [
+            "warm oak wood, one drawer, empty top"
+          ]
+        },
+        {
+          "slug": "stool",
+          "th": "สตูลไม้",
+          "cell": "32x32",
+          "what": "a small round wooden stool with three or four short sturdy legs and no backrest",
+          "variants": [
+            "warm wood, round seat"
+          ]
+        },
+        {
+          "slug": "bookshelf",
+          "th": "ชั้นหนังสือไม้",
+          "cell": "32x64",
+          "what": "a tall narrow warm wooden bookcase with three shelves of colorful book spines and a small storage box on the bottom shelf, no readable text",
+          "variants": [
+            "three shelves, colorful books, small box"
+          ]
+        },
+        {
+          "slug": "coat-rack",
+          "th": "ราวแขวนเสื้อโค้ท",
+          "cell": "32x64",
+          "what": "a freestanding wooden coat rack stand with hooks holding a warm coat, a brimmed hat and a hanging scarf or apron",
+          "variants": [
+            "wood stand, coat, hat and scarf"
+          ]
+        },
+        {
+          "slug": "doormat",
+          "th": "พรมเช็ดเท้าหน้าประตู",
+          "cell": "32x32",
+          "what": "a small rectangular woven brown doormat with a simple pale border, lying flat on the floor seen slightly from above, no floor tile around it",
+          "variants": [
+            "woven brown mat, pale border"
+          ]
+        },
+        {
+          "slug": "boots",
+          "th": "รองเท้าบูทคู่",
+          "cell": "32x32",
+          "what": "a pair of dark brown leather boots standing side by side, one boot slightly turned, no person wearing them",
+          "variants": [
+            "dark brown leather, pair"
+          ]
+        },
+        {
+          "slug": "wooden-chest",
+          "th": "หีบไม้เก็บของ",
+          "cell": "32x32",
+          "what": "a small sturdy wooden storage chest with dark iron bands and a round metal lock, closed, front view",
+          "variants": [
+            "warm brown wood, dark iron bands"
+          ]
+        },
+        {
+          "slug": "window-lace",
+          "th": "หน้าต่างม่านลูกไม้",
+          "cell": "64x64",
+          "what": "an interior wooden wall window with four glass panes showing pale sky and soft green outside, a white lace valance curtain across the top and a warm wooden sill, mounted on no wall tile",
+          "variants": [
+            "wood frame, white lace valance"
+          ]
+        },
+        {
+          "slug": "window-draped",
+          "th": "หน้าต่างม่านผ้า",
+          "cell": "64x64",
+          "what": "an interior wooden wall window with four glass panes showing pale sky and soft green outside, cream fabric curtains tied back on both sides on a wooden rod, mounted on no wall tile",
+          "variants": [
+            "wood frame, cream tied-back curtains"
+          ]
+        },
+        {
+          "slug": "tea-table-set",
+          "th": "โต๊ะน้ำชาพร้อมชุดน้ำชา",
+          "cell": "64x64",
+          "what": "a warm wooden square dining table seen in 3/4 top-down view, set with a cream porcelain teapot, three small teacups and a small bowl of colorful fruit, no chairs, no text",
+          "variants": [
+            "square wooden table, teapot, three cups and fruit bowl"
+          ]
+        },
+        {
+          "slug": "pet-bowl",
+          "th": "ชามอาหารสัตว์เลี้ยง",
+          "cell": "32x32",
+          "what": "a small round ceramic pet food bowl with a pale blue rim, filled with brown dry pet food, seen slightly from above, no animal",
+          "variants": [
+            "pale blue rim, dry food"
+          ]
+        },
+        {
+          "slug": "wall-lantern",
+          "th": "โคมไฟติดผนัง",
+          "cell": "32x32",
+          "what": "a small black iron and warm wood wall-mounted lantern on a short bracket, glass panes glowing warm yellow inside, no wall tile behind",
+          "variants": [
+            "dark iron bracket, warm yellow glow"
+          ]
+        },
+        {
+          "slug": "wall-shelf",
+          "th": "ชั้นลอยติดผนัง",
+          "cell": "32x32",
+          "what": "a small warm wooden wall-mounted shelf on two brackets holding a few folded cloth rolls and a tiny box, no wall tile behind",
+          "variants": [
+            "wood shelf, folded rolls and tiny box"
+          ]
+        },
+        {
+          "slug": "potted-plant",
+          "th": "กระถางต้นไม้ใหญ่",
+          "cell": "32x64",
+          "what": "a leafy green houseplant with broad soft leaves growing upright in a terracotta pot, a few leaves arching outward, no flowers",
+          "variants": [
+            "terracotta pot, broad green leaves"
+          ]
+        },
+        {
+          "slug": "table-lamp",
+          "th": "โคมไฟตั้งโต๊ะ",
+          "cell": "32x32",
+          "what": "a small table lamp with a round wooden base and a cream pleated fabric shade, warm soft glow, no table beneath it",
+          "variants": [
+            "wood base, cream shade, warm glow"
+          ]
+        },
+        {
+          "slug": "wood-stove",
+          "th": "เตาไฟไม้ฟืน",
+          "cell": "64x96",
+          "what": "a black cast-iron wood-burning stove with a tall stovepipe chimney rising on its left side, a small warm orange fire glow behind the firebox door and short iron legs, no floor or wall behind",
+          "variants": [
+            "black cast iron, tall stovepipe, warm fire glow"
+          ]
+        },
+        {
+          "slug": "herb-bundle",
+          "th": "พวงสมุนไพรแห้ง",
+          "cell": "32x32",
+          "what": "a hanging bundle of dried green and golden herbs tied with twine, wall-mounted bunch with a small loop at the top, no wall tile behind",
+          "variants": [
+            "dried herbs, twine tie"
+          ]
+        },
+        {
+          "slug": "stone-hearth",
+          "th": "เตาผิงหินพร้อมหม้อต้ม",
+          "cell": "96x96",
+          "what": "a cozy cottage corner stone hearth seen in 3/4 top-down view, angled out from the upper-left corner into the room (facing front-right, not straight-on): a tall rough grey stone and brick chimney on the left, a wooden mantel shelf across it, a black cast-iron stove with a kettle sitting in the fireplace opening, the stove door and hearth opening facing toward the front-right, a small stack of cut firewood piled on the right side beside the stonework, warm ember glow, no room background",
+          "variants": [
+            "corner-angled grey stone and brick hearth facing front-right, wooden mantel, iron stove with kettle, firewood stacked on right"
+          ]
+        },
+        {
+          "slug": "sewing-table-set",
+          "th": "โต๊ะเย็บผ้าพร้อมอุปกรณ์",
+          "cell": "64x32",
+          "what": "a small warm wooden sewing and craft table set with folded rolls of colorful fabric, scissors, thread spools, a yellow measuring tape and a small sewing basket on top, no text",
+          "variants": [
+            "wood table, fabric rolls, scissors, thread spools, basket"
+          ]
+        },
+        {
+          "slug": "yarn-basket",
+          "th": "ตะกร้าไหมพรม",
+          "cell": "32x32",
+          "what": "a round woven wicker basket overflowing with colorful balls of yarn and two knitting needles sticking out, no text",
+          "variants": [
+            "woven wicker basket, colorful yarn balls"
+          ]
+        },
+        {
+          "slug": "window-ivy-lace",
+          "th": "หน้าต่างลายลูกไม้กับเถาวัลย์",
+          "cell": "64x64",
+          "what": "an interior wooden wall window with four glass panes showing pale sky and soft green outside, a white lace valance curtain across the top and small leafy green ivy vines trailing down from both top corners of the wooden curtain rod, warm wooden sill, mounted on no wall tile",
+          "variants": [
+            "wood frame, white lace valance, green ivy vines at top corners"
+          ]
+        },
+        {
+          "slug": "smith-workbench",
+          "th": "โต๊ะทำงานช่างเหล็ก",
+          "cell": "64x64",
+          "what": "a sturdy blacksmith workbench with a thick worn wooden and dark iron top, a hammer, tongs and a heavy metal vice on top, strong wooden legs and a lower shelf, no room background",
+          "variants": [
+            "sturdy bench, hammer, tongs, metal vice"
+          ]
+        },
+        {
+          "slug": "woodwork-bench",
+          "th": "โต๊ะทำงานช่างไม้",
+          "cell": "64x64",
+          "what": "a carpenter woodworking bench with a thick warm wooden top, a hand saw, wood plane, chisel, curled wood shavings, wood offcuts and a small wooden toolbox on top, no room background",
+          "variants": [
+            "wooden bench, hand saw, plane, shavings, toolbox"
+          ]
+        },
+        {
+          "slug": "quench-bucket",
+          "th": "ถังน้ำชุบเหล็ก",
+          "cell": "32x32",
+          "what": "a sturdy dark metal and wood quench bucket filled with pale blue water, a pair of iron tongs resting inside and a small water glint",
+          "variants": [
+            "metal and wood bucket, pale blue water, tongs"
+          ]
+        },
+        {
+          "slug": "tool-crate",
+          "th": "ลังเครื่องมือช่าง",
+          "cell": "32x32",
+          "what": "an open sturdy wooden tool crate holding a few iron bars, a hammer and metal tools sticking out, warm wood with dark iron corners",
+          "variants": [
+            "open wooden crate, iron bars and tools"
+          ]
+        },
+        {
+          "slug": "kitchen-hearth",
+          "th": "เตาดินเผาพร้อมหม้อแกง",
+          "cell": "96x96",
+          "what": "a large cozy cottage kitchen hearth built from warm stone and terracotta brick, an arched brick firebox with glowing fire below, a big dark cast-iron cauldron simmering on top with a wooden ladle, a few small logs nearby, no room background",
+          "variants": [
+            "stone and terracotta hearth, brick firebox, dark cauldron, fire glow"
+          ]
+        },
+        {
+          "slug": "baker-table",
+          "th": "โต๊ะนวดแป้ง",
+          "cell": "64x64",
+          "what": "a warm wooden kitchen prep and baking table with a rolling pin, a crusty loaf of bread, a cutting board with sliced bread, a small orange pumpkin, carrots, a bowl of eggs and a lower shelf of ceramic bowls",
+          "variants": [
+            "wooden table, rolling pin, bread, pumpkin, carrots, bowls"
+          ]
+        },
+        {
+          "slug": "pot-rack",
+          "th": "ราวแขวนหม้อกระทะ",
+          "cell": "64x32",
+          "what": "a wall-mounted warm wooden rail with hooks holding three hanging copper and iron cooking pots and a ladle, no wall tile behind",
+          "variants": [
+            "wooden rail, hanging copper pots and ladle"
+          ]
+        },
+        {
+          "slug": "meal-table-set",
+          "th": "โต๊ะอาหารพร้อมชุดจาน",
+          "cell": "64x64",
+          "what": "a warm wooden rectangular dining table seen in 3/4 top-down view, set with two white plates, spoons, cups and a small pitcher, neatly arranged, no chairs, no text",
+          "variants": [
+            "wooden table, plates, spoons, cups, small pitcher"
+          ]
+        },
+        {
+          "slug": "hanging-garlic-chili",
+          "th": "พวงกระเทียมพริกแห้ง",
+          "cell": "32x32",
+          "what": "a wall-hung bundle combining a braid of pale garlic bulbs and a string of dried red chilies tied with twine, no wall tile behind",
+          "variants": [
+            "garlic braid and dried red chilies, twine tie"
+          ]
+        },
+        {
+          "slug": "veg-basket",
+          "th": "ตะกร้าผักรวม",
+          "cell": "32x32",
+          "what": "a round woven wicker basket filled with fresh vegetables, orange carrots, leafy green vegetables and a red tomato, no text",
+          "variants": [
+            "woven basket, carrots, greens and tomato"
+          ]
+        },
+        {
+          "slug": "armchair",
+          "th": "เก้าอี้พักผ่อน",
+          "cell": "32x64",
+          "what": "a cozy upholstered armchair with soft cream-beige cushions, padded arms and short warm wooden legs, facing the camera in 3/4 top-down view",
+          "variants": [
+            "cream-beige upholstery, wooden legs"
+          ]
+        },
+        {
+          "slug": "low-tea-table",
+          "th": "โต๊ะน้ำชาเตี้ย",
+          "cell": "64x32",
+          "what": "a low warm wooden tea table set with a small white teapot, two tiny teacups and a little plate on top, no chairs",
+          "variants": [
+            "low wood table, white teapot and two cups"
+          ]
+        },
+        {
+          "slug": "scroll-basket",
+          "th": "ตะกร้าม้วนเอกสาร",
+          "cell": "32x32",
+          "what": "a woven wicker basket holding several rolled parchment paper scrolls standing upright, some tied with ribbon, no readable text",
+          "variants": [
+            "woven basket, rolled paper scrolls"
+          ]
+        },
+        {
+          "slug": "entry-bench",
+          "th": "ม้านั่งหน้าประตู",
+          "cell": "64x32",
+          "what": "a narrow warm wooden entry bench with a simple back rail and a pair of dark leather boots resting neatly underneath, no wall behind",
+          "variants": [
+            "wooden bench, dark boots underneath"
+          ]
+        },
+        {
+          "slug": "console-cabinet",
+          "th": "ตู้ลิ้นชักวางของ",
+          "cell": "64x32",
+          "what": "a low warm wooden console cabinet with drawers and small doors, a small round alarm clock, a neat stack of closed books and a tiny potted plant on top, no readable text or numbers",
+          "variants": [
+            "wooden cabinet, clock, books, tiny plant"
+          ]
+        },
+        {
+          "slug": "round-coffee-table-set",
+          "th": "โต๊ะกลมกาแฟพร้อมของขวัญ",
+          "cell": "64x64",
+          "what": "a round warm wooden coffee table seen in 3/4 top-down view, set with a dark coffee pot, two white mugs and a small wrapped gift box tied with a ribbon, no chairs",
+          "variants": [
+            "round wooden table, coffee pot, two mugs, gift box"
+          ]
+        }
+      ]
     }
   ]
 }
